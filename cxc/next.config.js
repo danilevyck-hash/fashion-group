@@ -49,6 +49,32 @@ const nextConfig = {
   // con los mismos módulos; "plata-entra", "plata-sale" y "productos" se
   // repartieron entre los grupos nuevos, así que van al home. Temporales
   // (307) para no quemar el redirect en el caché del navegador.
+  // El conector de Claude (28-nov-2026): los dos documentos de descubrimiento
+  // OAuth viven en /.well-known/… (RFC 8414 y RFC 9728) y se sirven desde rutas
+  // normales de la API. Con el interruptor apagado, ambas dan 404.
+  async rewrites() {
+    return [
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/conector-claude/metadata/servidor" },
+      { source: "/.well-known/oauth-authorization-server/:ruta*", destination: "/api/conector-claude/metadata/servidor" },
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/conector-claude/metadata/recurso" },
+      { source: "/.well-known/oauth-protected-resource/:ruta*", destination: "/api/conector-claude/metadata/recurso" },
+    ];
+  },
+  // La pantalla «Conectar Claude» no se deja meter en un marco (clickjacking:
+  // que alguien esconda el botón «Permitir acceso» debajo de otra página).
+  async headers() {
+    return [
+      {
+        source: "/conector-claude/:ruta*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: "/g/sistema", destination: "/g/administracion", permanent: false },

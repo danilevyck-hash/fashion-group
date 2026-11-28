@@ -389,6 +389,11 @@ export const TABLAS_BITACORA = [
   // arregla volviendo a entrar.
   "user_sessions",
   "login_attempts",
+  // 🔴 El conector de Claude (28-nov-2026): permisos de entrada vivos y las
+  // apps que se registran solas. Igual que `user_sessions`: son credenciales,
+  // no se reparten en un respaldo; si se pierden, se vuelve a conectar.
+  "conector_claude_clientes",
+  "conector_claude_tokens",
   // Quién ya cerró cada aviso de «qué cambió» (9-sep-2026). Es `bitacora` y no
   // `personas` a propósito: cerrar un aviso es UN CLIC, no un dato tecleado. Si
   // se perdiera, la tira vuelve a salir una vez y ya — nadie pierde trabajo. Y
