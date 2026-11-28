@@ -149,6 +149,8 @@ function UsuariosPageInner() {
   const [uModules, setUModules] = useState<string[]>([]);
   const [savingUser, setSavingUser] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<{ id: string; name: string; active: boolean } | null>(null);
+  // «Desconectar Claude» (28-nov-2026): revoca los permisos del conector de Claude de un admin.
+  const [desconectarTarget, setDesconectarTarget] = useState<{ id: string; name: string } | null>(null);
   const currentUserId = typeof window !== "undefined" ? sessionStorage.getItem("fg_user_id") : null;
 
   // Sesiones: colapsadas por defecto + filtro por día
@@ -293,6 +295,15 @@ function UsuariosPageInner() {
     } catch { showToast("Sin conexión. Verifica tu internet e intenta de nuevo."); }
     loadFgUsers();
   }
+  async function desconectarClaude(userId: string) {
+    try {
+      const res = await fetch("/api/admin/users/conector-claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setErrorForm(data.error || "No se pudo desconectar Claude."); return; }
+      showToast(data.revocados ? "Claude desconectado" : "Claude no tenía permisos activos");
+    } catch { setErrorForm("No se pudo desconectar Claude. Revisa la conexión."); }
+  }
+
   async function revokeSession(sessionId: string) {
     setRevokingSession(sessionId);
     try {
@@ -728,6 +739,20 @@ function UsuariosPageInner() {
 
                 {/* Mapeo vendedor Switch — solo en edición (necesita user id). */}
                 {editUserId && <VendedorSwitchSection userId={editUserId} showToast={showToast} />}
+
+                {/* Conector de Claude: solo existe para administradores. */}
+                {editUserId && uRole === "admin" && (
+                  <div data-testid="conector-claude" className="border-t border-gray-100 pt-4">
+                    <span className="text-xs font-medium text-gray-700 uppercase tracking-[0.08em] block mb-1.5">Conector de Claude</span>
+                    <button
+                      type="button"
+                      onClick={() => { setShowUserModal(false); setDesconectarTarget({ id: editUserId, name: uName }); }}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-gray-200 px-4 text-sm text-red-700 hover:bg-gray-100 active:scale-[0.97] transition"
+                    >
+                      Desconectar Claude
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* iPhone: Cancelar medía 91×37 y Guardar 94×37 — los dos por
@@ -925,6 +950,16 @@ function UsuariosPageInner() {
           </div>
         )}
       </ConfirmModal>
+
+      <ConfirmModal
+        open={!!desconectarTarget}
+        onClose={() => setDesconectarTarget(null)}
+        onConfirm={() => { if (desconectarTarget) { desconectarClaude(desconectarTarget.id); setDesconectarTarget(null); } }}
+        title="Desconectar Claude"
+        message={`Se revocan todos los permisos del conector de Claude de ${desconectarTarget?.name ?? ""}. Para volver a usarlo habrá que conectarlo de nuevo desde Claude.`}
+        confirmLabel="Desconectar"
+        destructive
+      />
 
       <ConfirmModal
         open={!!revokeTarget}
