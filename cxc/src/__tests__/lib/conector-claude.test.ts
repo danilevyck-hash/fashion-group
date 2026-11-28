@@ -2,7 +2,7 @@
 // El conector de Claude (28-nov-2026), fase 1 de solo lectura.
 // Candados: OAuth (PKCE, un solo uso, rotación, robo), la lista de usuarios,
 // la red cerrada mientras corre una herramienta, Boston aparte, ninguna ruta
-// que llame a Switch o escriba, y el interruptor apagado = 404.
+// que llame a Switch o escriba, y en una vista previa = 404; «Desconectar Claude» revoca sin borrar.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "fs";
@@ -42,7 +42,7 @@ process.env.SESSION_SECRET = "secreto-de-prueba";
 process.env.SUPABASE_URL = "https://base.supabase.co";
 
 import { redirectPermitido, CONECTOR_CLAUDE_2026_11, USUARIOS_DEL_CONECTOR } from "@/lib/conector-claude/config";
-import { canjearCodigo, emitirCodigo, renovar, pkceS256, huella, usuarioHabilitado, buscar } from "@/lib/conector-claude/tokens";
+import { canjearCodigo, emitirCodigo, renovar, pkceS256, huella, usuarioHabilitado, buscar, revocarDelUsuario } from "@/lib/conector-claude/tokens";
 import { enSoloLectura, permitido, SalidaBloqueada } from "@/lib/conector-claude/solo-lectura";
 import { aligerar } from "@/lib/conector-claude/llamar-ruta";
 
@@ -68,9 +68,10 @@ const canje = (code: string, extra: Partial<Parameters<typeof canjearCodigo>[0]>
   canjearCodigo({ code, clienteId: "c1", redirectUri: REDIRECT, verifier: VERIFIER, recurso: RECURSO, ...extra });
 
 describe("interruptor", () => {
-  it("se publica APAGADO", () => expect(CONECTOR_CLAUDE_2026_11).toBe(false));
+  it("prendido desde el 28-nov-2026 (Daniel: «sí»)", () => expect(CONECTOR_CLAUDE_2026_11).toBe(true));
 
-  it("apagado, todas las rutas contestan 404", async () => {
+  it("en una vista previa de Vercel, todas las rutas contestan 404", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
     const rutas = await Promise.all([
       import("@/app/api/mcp/route"), import("@/app/api/conector-claude/token/route"),
       import("@/app/api/conector-claude/registro/route"), import("@/app/api/conector-claude/autorizar/route"),
@@ -82,6 +83,34 @@ describe("interruptor", () => {
     }
     const meta = await Promise.all([import("@/app/api/conector-claude/metadata/recurso/route"), import("@/app/api/conector-claude/metadata/servidor/route")]);
     for (const m of meta) expect(m.GET(new Request("https://www.fashiongr.com/x") as never).status).toBe(404);
+    vi.unstubAllEnvs();
+  });
+});
+
+describe("Desconectar Claude (Usuarios)", () => {
+  it("marca revocados solo los permisos vivos de ese usuario y no borra filas", async () => {
+    const r = await canje(await codigo());
+    expect(r.ok).toBe(true);
+    base.tablas.conector_claude_tokens.push({ id: "ajeno", user_id: "otro-admin", tipo: "acceso", revocado_en: null });
+    const antes = base.tablas.conector_claude_tokens.length;
+    const n = await revocarDelUsuario(DANIEL);
+    expect(n).toBeGreaterThan(0);
+    expect(base.tablas.conector_claude_tokens.length).toBe(antes);
+    for (const f of base.tablas.conector_claude_tokens) {
+      if (f.user_id === DANIEL) expect(f.revocado_en).not.toBeNull();
+      else expect(f.revocado_en).toBeNull();
+    }
+    expect(await revocarDelUsuario(DANIEL)).toBe(0);
+  });
+
+  it("la ruta es solo de admin", async () => {
+    const { POST } = await import("@/app/api/admin/users/conector-claude/route");
+    const { NextRequest } = await import("next/server");
+    const res = await POST(new NextRequest("https://www.fashiongr.com/api/admin/users/conector-claude", { method: "POST", body: JSON.stringify({ userId: DANIEL }) }));
+    expect(res.status).toBe(401);
+    const src = readFileSync(path.join(process.cwd(), "src/app/api/admin/users/conector-claude/route.ts"), "utf8");
+    expect(src).toMatch(/requireRole\(req, \["admin"\]\)/);
+    expect(src).not.toMatch(/\.delete\(/);
   });
 });
 

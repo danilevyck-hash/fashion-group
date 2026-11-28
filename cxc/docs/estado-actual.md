@@ -2545,5 +2545,5 @@ Daniel quiere preguntarle todo al sistema desde claude.ai, el iPhone y Claude Co
 **Pendiente de Daniel:**
 
 - Aprobar el SQL de `supabase/migrations/20270203120000_conector_claude.sql` (dos tablas nuevas, nada existente cambia).
-- Con la migración aplicada, prender `CONECTOR_CLAUDE_2026_11` y agregar el conector en claude.ai con `https://www.fashiongr.com/api/mcp`.
+- ✅ 28-nov-2026: migración aplicada (dos tablas, RLS, sin filas), `CONECTOR_CLAUDE_2026_11` prendido y «Desconectar Claude» en Usuarios. Falta (Daniel): agregar el conector en claude.ai › Ajustes › Conectores con `https://www.fashiongr.com/api/mcp` y autorizar.
 - Definir una por una las gestiones de la fase 2 (preparar → confirmar, anotadas con origen «claude»).

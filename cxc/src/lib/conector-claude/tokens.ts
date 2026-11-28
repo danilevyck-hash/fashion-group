@@ -72,6 +72,16 @@ export async function revocarFamilia(familia: string): Promise<void> {
     .eq("familia", familia).is("revocado_en", null);
 }
 
+/** «Desconectar Claude» en Usuarios: revoca TODOS los permisos vivos de un
+ *  usuario. No borra filas: las marca. Devuelve cuántas marcó, o null si falló. */
+export async function revocarDelUsuario(userId: string): Promise<number | null> {
+  const { data, error } = await supabaseServer.from("conector_claude_tokens")
+    .update({ revocado_en: new Date().toISOString() })
+    .eq("user_id", userId).is("revocado_en", null)
+    .select("id");
+  return error ? null : (data ?? []).length;
+}
+
 /** Marca un token de un solo uso. Devuelve false si alguien ya lo usó
  *  (la condición `usado_en is null` va en el mismo UPDATE: sin carreras). */
 async function gastar(id: string): Promise<"ok" | "ya_usado" | "error"> {

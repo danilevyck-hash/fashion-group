@@ -9,7 +9,7 @@
 //      `fg_users` — se mira en CADA llamada, no solo al conectar.
 // ═══════════════════════════════════════════════════════════════════════════
 
-export const CONECTOR_CLAUDE_2026_11 = false;
+export const CONECTOR_CLAUDE_2026_11 = true;
 
 /** Prendido y NO en una vista previa de Vercel (comparte base y secreto con producción). */
 export function conectorPrendido(): boolean {
