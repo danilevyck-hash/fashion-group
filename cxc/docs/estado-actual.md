@@ -2537,3 +2537,13 @@ Publicado y prendido (`MULTIFASHION_BARRA_2026_10`). Daniel: *«dale aprobado, t
 - El % del año compara contra el mismo día del año pasado **entero**, no hasta la misma hora. Cambiarlo es SQL: pide su «sí».
 - Las lecturas de «Últimos 12 meses» deberían pasar a un procedimiento en la base. Hoy se leen una vez al día. Pide su «sí» al SQL.
 
+
+## 28-nov-2026 — Conector de Claude (fase 1, solo lectura), publicado APAGADO
+
+Daniel quiere preguntarle todo al sistema desde claude.ai, el iPhone y Claude Code, y más adelante hacer gestiones (*«quiero poder hacer todo»*). Fase 1: solo lectura, 28 herramientas que reusan las rutas GET de las pantallas (`lib/conector-claude/herramientas.ts`). Cuadre medido el 28-nov: ventas nov Active Shoes 122.091,00 · por cobrar Fashion Group 5.016.688,61 · saldo D-25 806.491,63 — iguales a la pantalla y a la base (`scripts/_verif-conector-claude.ts`).
+
+**Pendiente de Daniel:**
+
+- Aprobar el SQL de `supabase/migrations/20270203120000_conector_claude.sql` (dos tablas nuevas, nada existente cambia).
+- Con la migración aplicada, prender `CONECTOR_CLAUDE_2026_11` y agregar el conector en claude.ai con `https://www.fashiongr.com/api/mcp`.
+- Definir una por una las gestiones de la fase 2 (preparar → confirmar, anotadas con origen «claude»).

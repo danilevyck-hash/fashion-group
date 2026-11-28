@@ -41,6 +41,13 @@ const PUBLIC_PREFIXES = [
   // Los recordatorios de Marcación (16-nov-2026): los dispara la BASE cada 5
   // minutos (`pg_cron` + `pg_net`), sin cookie. Fail-closed con CRON_SECRET.
   "/api/recordatorios-marcacion",
+  // El conector de Claude (28-nov-2026): Claude llega con su propio token
+  // (Bearer, OAuth 2.1), nunca con la cookie. Cada ruta valida por su cuenta,
+  // fail-closed, y con `CONECTOR_CLAUDE_2026_11` apagado todas dan 404. La
+  // pantalla de autorizar revisa la sesión adentro (firma + user_sessions).
+  "/api/conector-claude/",
+  "/.well-known/oauth-authorization-server",
+  "/.well-known/oauth-protected-resource",
   // 🔴 `/api/catalogo/reebok/products` y `/api/catalogo/reebok/inventory`
   // SALIERON de esta lista el 7-sep-2026: eran el catálogo INTERNO de Reebok
   // legible sin sesión, la única marca de las cuatro con esa puerta. Las dos
@@ -195,6 +202,7 @@ export async function middleware(req: NextRequest) {
 
   // Allow public paths
   if (PUBLIC_PATHS.includes(pathname)) return NextResponse.next();
+  if (pathname === "/api/mcp" || pathname === "/conector-claude/autorizar") return NextResponse.next();
   for (const prefix of PUBLIC_PREFIXES) {
     if (pathname.startsWith(prefix)) return NextResponse.next();
   }

@@ -31,6 +31,10 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const expired = searchParams.get("expired") === "1";
+  // El conector de Claude (28-nov-2026) manda aquí a iniciar sesión y espera
+  // volver a su pantalla. Solo esa dirección: nada de redirigir a cualquier lado.
+  const siguienteCrudo = searchParams.get("siguiente") ?? "";
+  const siguiente = siguienteCrudo.startsWith("/conector-claude/autorizar?") ? siguienteCrudo : null;
   // Reanudar sesión (3-sep-2026): si la cookie de 7 días sigue viva, no se pide
   // la contraseña otra vez. Mientras se verifica, NO se muestra el formulario
   // (solo el logo); si el server dice que no hay sesión, aparece como hoy.
@@ -63,7 +67,7 @@ function LoginForm() {
         if (!data?.role) throw new Error("sin rol");
         if (cancelado) return;
         storeSession(data);
-        router.replace(data.role === "cliente" ? "/catalogo/reebok" : "/home");
+        router.replace(siguiente ?? (data.role === "cliente" ? "/catalogo/reebok" : "/home"));
       } catch {
         if (!cancelado) setVerificandoSesion(false);
       }
@@ -108,7 +112,7 @@ function LoginForm() {
       }
 
       storeSession(data);
-      router.push(data.role === "cliente" ? "/catalogo/reebok" : "/home");
+      router.push(siguiente ?? (data.role === "cliente" ? "/catalogo/reebok" : "/home"));
     } catch {
       setError("Sin conexión. Verifica tu internet e intenta de nuevo.");
     } finally {
