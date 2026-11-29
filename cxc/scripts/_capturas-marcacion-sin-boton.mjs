@@ -31,9 +31,9 @@ await ctx.addCookies([
 ]);
 const pg = await ctx.newPage();
 await pg.route("**/*", (r) => (["GET", "HEAD"].includes(r.request().method()) ? r.continue() : r.abort()));
-await pg.goto(BASE + "/marcacion", { waitUntil: "networkidle", timeout: 180000 }).catch((e) => console.log("goto:", e.message));
+await pg.goto(BASE + "/marcacion" + (process.env.RUTA_EXTRA || ""), { waitUntil: "networkidle", timeout: 180000 }).catch((e) => console.log("goto:", e.message));
 await pg.waitForTimeout(2500);
 const texto = await pg.evaluate(() => document.body.innerText);
 console.log("MARCAR_VISIBLE", /Marcar (entrada|salida)/.test(texto), "| DEL_DIA", texto.includes("Marcaciones del día"));
-await pg.screenshot({ path: OUT, fullPage: false });
+await pg.screenshot({ path: OUT, fullPage: process.env.FULL === "1" });
 await br.close();
