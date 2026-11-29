@@ -103,11 +103,11 @@ export const HERRAMIENTAS: readonly Herramienta[] = [
   {
     nombre: "vendido_por_tipo",
     titulo: "Vendido por tipo",
-    descripcion: `«Vendido por tipo» de la Vista general (ropa, calzado, accesorios…). ${EMPRESAS} Usa «grupo» para las seis juntas.`,
+    descripcion: `«Vendido por tipo» de la Vista general: venta, piezas y costo por artículo con su rubro / subrubro / marca de Switch. ${EMPRESAS} Usa «grupo» para las seis juntas.`,
     entrada: {
       empresa: z.string().max(30).optional().describe("«grupo» o una empresa."),
       periodo: z.string().regex(/^(anio|a\d{4}|mes|12m)$/).optional().describe("anio (año en curso), aAAAA (un año, ej. a2025), mes o 12m."),
-      buscar: z.string().max(60).optional().describe("Filtra artículos (código, descripción o tipo)."),
+      buscar: z.string().max(60).optional().describe("Filtra artículos (código, descripción, rubro, subrubro o marca)."),
     },
     llamadas: (a) => [{ handler: vendidoPorTipo, ruta: "/api/dashboard/vista-general/vendido-por-tipo", query: { empresa: s(a.empresa), periodo: s(a.periodo) } }],
     despues: (r, a) => filtrarFilas(r[0], a.buscar),

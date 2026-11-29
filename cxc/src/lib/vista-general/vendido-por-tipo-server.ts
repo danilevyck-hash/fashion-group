@@ -1,18 +1,22 @@
-// «Vendido por tipo» — las lecturas (28-nov-2026). SOLO LEE.
+// «Vendido por tipo» — las lecturas (28-nov-2026; 29-nov-2026 por el valor de
+// Switch). SOLO LEE.
 //   · Las seis del grupo: `switch_factura_lineas` del período (días de Panamá),
-//     facturas suman y notas de crédito restan (como `switch_productos_por_cliente`).
-//   · Multifashion: `switch_articulo_diario` (FA suma, NC resta) + la marca de
-//     `switch_articulo_marca` por artículo.
-// Devuelve un renglón por (empresa, código, tipo) con sus piezas netas; las
-// sumas por tipo las hace `agruparPorTipo` (módulo puro), en la pantalla y en
-// el cuadre.
+//     facturas suman y notas de crédito restan (piezas y venta: la MISMA fuente
+//     de siempre). El costo: el costo unitario del artículo en el período, de
+//     `switch_articulo_diario` (costo ÷ piezas de lo facturado), × las piezas
+//     netas. El valor (rubro / subrubro): la ficha `switch_articulo_info`
+//     por empresa + código; sin ficha, el del renglón de factura más reciente.
+//   · Multifashion: `switch_articulo_diario` (FA suma, NC resta: piezas, venta y
+//     costo) + la marca de `switch_articulo_marca` por artículo.
+// Devuelve un renglón por (empresa, código); las sumas las hace `agruparPorTipo`.
 
 import { supabaseServer } from "@/lib/supabase-server";
 import { leerTodoPaginado } from "@/lib/supabase-paginado";
-import { esMultifashion, tieneTipo, tipoDe, type ArticuloVendido } from "./vendido-por-tipo";
+import { campoDe } from "./inventario-por-tipo";
+import { esMultifashion, tieneTipo, type ArticuloVendido } from "./vendido-por-tipo";
 
 const NOTA_DE_CREDITO = "Nota de Crédito";
-/** Páginas que se piden a la vez (un año del grupo son ~50 páginas). */
+/** Páginas que se piden a la vez (un año del grupo son ~45 páginas). */
 const SIMULTANEAS = 6;
 
 const num = (v: unknown): number => {
@@ -28,17 +32,32 @@ function diaSiguiente(d: string): string {
   return t.toISOString().slice(0, 10);
 }
 
-class Acumulador {
-  private m = new Map<string, ArticuloVendido>();
-  sumar(empresa: string, codigo: string, descripcion: string, tipo: string, piezas: number) {
-    const k = `${empresa}|${codigo}|${tipo}`;
-    const a = this.m.get(k);
-    if (a) a.piezas += piezas;
-    else this.m.set(k, { empresa, codigo, descripcion, tipo, piezas });
-  }
-  lista(): ArticuloVendido[] {
-    return [...this.m.values()].filter((a) => a.piezas !== 0);
-  }
+interface FilaDiario {
+  empresa_key: string;
+  articulo_id: number;
+  codigo: string | null;
+  descripcion: string | null;
+  tipo: string;
+  cantidad_total: number | string;
+  venta_total: number | string;
+  costo_total: number | string;
+}
+
+function leerDiario(empresas: readonly string[], desde: string, hasta: string) {
+  return leerTodoPaginado<FilaDiario>(
+    "switch_articulo_diario (vendido por tipo)",
+    (c, d, h) =>
+      supabaseServer
+        .from("switch_articulo_diario")
+        .select("empresa_key, articulo_id, codigo, descripcion, tipo, cantidad_total, venta_total, costo_total", c ? { count: "exact" } : {})
+        .in("empresa_key", [...empresas])
+        .gte("fecha", desde)
+        .lte("fecha", hasta)
+        .order("id", { ascending: true })
+        .range(d, h),
+    undefined,
+    SIMULTANEAS,
+  );
 }
 
 interface FilaLinea {
@@ -46,50 +65,84 @@ interface FilaLinea {
   tipo_comprobante: string;
   codigo: string | null;
   descripcion: string | null;
+  cantidad: number | string;
+  subtotal_con_descuento: number | string;
+  fecha: string;
   rubro: string | null;
   subrubro: string | null;
-  cantidad: number | string;
 }
 
-async function leerGrupo(empresas: readonly string[], desde: string, hasta: string, acc: Acumulador) {
-  if (empresas.length === 0) return;
-  const filas = await leerTodoPaginado<FilaLinea>(
-    "switch_factura_lineas (vendido por tipo)",
-    (c, d, h) =>
-      supabaseServer
-        .from("switch_factura_lineas")
-        .select("empresa_key, tipo_comprobante, codigo, descripcion, rubro, subrubro, cantidad", c ? { count: "exact" } : {})
-        .in("empresa_key", [...empresas])
-        .gte("fecha", inicioDia(desde))
-        .lt("fecha", inicioDia(diaSiguiente(hasta)))
-        .order("id", { ascending: true })
-        .range(d, h),
-    undefined,
-    SIMULTANEAS,
-  );
-  for (const f of filas) {
-    const signo = f.tipo_comprobante === NOTA_DE_CREDITO ? -1 : 1;
-    const tipo = tipoDe(f.empresa_key, [f.subrubro, f.rubro], f.descripcion);
-    acc.sumar(f.empresa_key, f.codigo ?? "(sin código)", f.descripcion ?? "", tipo, signo * num(f.cantidad));
-  }
-}
-
-async function leerMultifashion(empresa: string, desde: string, hasta: string, acc: Acumulador) {
-  const [dias, marcas] = await Promise.all([
-    leerTodoPaginado<{ articulo_id: number; codigo: string | null; descripcion: string | null; tipo: string; cantidad_total: number | string }>(
-      "switch_articulo_diario (vendido por tipo)",
+async function leerGrupo(empresas: readonly string[], desde: string, hasta: string): Promise<ArticuloVendido[]> {
+  if (empresas.length === 0) return [];
+  const [lineas, diario, fichas] = await Promise.all([
+    leerTodoPaginado<FilaLinea>(
+      "switch_factura_lineas (vendido por tipo)",
       (c, d, h) =>
         supabaseServer
-          .from("switch_articulo_diario")
-          .select("articulo_id, codigo, descripcion, tipo, cantidad_total", c ? { count: "exact" } : {})
-          .eq("empresa_key", empresa)
-          .gte("fecha", desde)
-          .lte("fecha", hasta)
+          .from("switch_factura_lineas")
+          .select("empresa_key, tipo_comprobante, codigo, descripcion, cantidad, subtotal_con_descuento, fecha, rubro, subrubro", c ? { count: "exact" } : {})
+          .in("empresa_key", [...empresas])
+          .gte("fecha", inicioDia(desde))
+          .lt("fecha", inicioDia(diaSiguiente(hasta)))
           .order("id", { ascending: true })
           .range(d, h),
       undefined,
       SIMULTANEAS,
     ),
+    leerDiario(empresas, desde, hasta),
+    leerTodoPaginado<{ empresa_key: string; codigo: string; rubro: string | null; subrubro: string | null }>(
+      "switch_articulo_info (vendido por tipo)",
+      (c, d, h) =>
+        supabaseServer
+          .from("switch_articulo_info")
+          .select("empresa_key, codigo, rubro, subrubro", c ? { count: "exact" } : {})
+          .in("empresa_key", [...empresas])
+          .order("empresa_key", { ascending: true })
+          .order("articulo_id", { ascending: true })
+          .range(d, h),
+      undefined,
+      SIMULTANEAS,
+    ),
+  ]);
+  // La regla de Inventario: Active Shoes por rubro, el resto por subrubro.
+  const valor = new Map(fichas.map((f) => [`${f.empresa_key}|${f.codigo}`, campoDe(f.empresa_key) === "Rubro" ? f.rubro : f.subrubro]));
+  // Costo unitario de lo FACTURADO en el período (las NC no mueven el promedio).
+  const cu = new Map<string, { q: number; c: number }>();
+  for (const f of diario) {
+    if (f.tipo === "NC") continue;
+    const k = `${f.empresa_key}|${f.codigo}`;
+    const a = cu.get(k) ?? { q: 0, c: 0 };
+    a.q += num(f.cantidad_total);
+    a.c += num(f.costo_total);
+    cu.set(k, a);
+  }
+  const m = new Map<string, ArticuloVendido>();
+  // Sin ficha (código que ya no existe en Switch): el valor de su renglón de
+  // factura MÁS RECIENTE del período, mismo campo. Solo para agrupar; no se escribe nada.
+  const deLaFactura = new Map<string, { fecha: string; v: string }>();
+  for (const f of lineas) {
+    const signo = f.tipo_comprobante === NOTA_DE_CREDITO ? -1 : 1;
+    const codigo = f.codigo ?? "(sin código)";
+    const k = `${f.empresa_key}|${codigo}`;
+    const a = m.get(k) ?? { empresa: f.empresa_key, codigo, descripcion: f.descripcion ?? "", tipo: valor.get(k)?.trim() || null, piezas: 0, venta: 0, costo: null };
+    a.piezas += signo * num(f.cantidad);
+    a.venta += signo * num(f.subtotal_con_descuento);
+    m.set(k, a);
+    const v = (campoDe(f.empresa_key) === "Rubro" ? f.rubro : f.subrubro)?.trim();
+    const prev = deLaFactura.get(k);
+    if (v && (!prev || f.fecha > prev.fecha)) deLaFactura.set(k, { fecha: f.fecha, v });
+  }
+  for (const [k, a] of m) {
+    const c = cu.get(k);
+    a.costo = c && c.q > 0 && c.c > 0 ? a.piezas * (c.c / c.q) : null;
+    a.tipo ??= deLaFactura.get(k)?.v ?? null;
+  }
+  return [...m.values()].filter((a) => a.piezas !== 0 || a.venta !== 0);
+}
+
+async function leerMultifashion(empresa: string, desde: string, hasta: string): Promise<ArticuloVendido[]> {
+  const [dias, marcas] = await Promise.all([
+    leerDiario([empresa], desde, hasta),
     leerTodoPaginado<{ articulo_id: number; marca_nombre: string | null }>(
       "switch_articulo_marca (vendido por tipo)",
       (c, d, h) =>
@@ -103,21 +156,37 @@ async function leerMultifashion(empresa: string, desde: string, hasta: string, a
       SIMULTANEAS,
     ),
   ]);
-  const marca = new Map(marcas.map((m) => [m.articulo_id, m.marca_nombre]));
+  const marca = new Map(marcas.map((x) => [x.articulo_id, x.marca_nombre]));
+  const m = new Map<number, ArticuloVendido & { conCosto: boolean }>();
   for (const f of dias) {
     const signo = f.tipo === "NC" ? -1 : 1;
-    const tipo = tipoDe(empresa, [marca.get(f.articulo_id)]);
-    acc.sumar(empresa, f.codigo ?? String(f.articulo_id), f.descripcion ?? "", tipo, signo * num(f.cantidad_total));
+    const a = m.get(f.articulo_id) ?? {
+      empresa,
+      codigo: f.codigo ?? String(f.articulo_id),
+      descripcion: f.descripcion ?? "",
+      tipo: marca.get(f.articulo_id)?.trim() || null,
+      piezas: 0,
+      venta: 0,
+      costo: 0,
+      conCosto: false,
+    };
+    a.piezas += signo * num(f.cantidad_total);
+    a.venta += signo * num(f.venta_total);
+    a.costo = (a.costo ?? 0) + signo * num(f.costo_total);
+    if (signo > 0 && num(f.costo_total) > 0) a.conCosto = true;
+    m.set(f.articulo_id, a);
   }
+  return [...m.values()]
+    .filter((a) => a.piezas !== 0 || a.venta !== 0)
+    .map(({ conCosto, ...a }) => ({ ...a, costo: conCosto ? a.costo : null }));
 }
 
 /** Los artículos vendidos de esas empresas en el rango (días de Panamá, inclusive). */
 export async function leerVendidoPorTipo(empresas: readonly string[], desde: string, hasta: string): Promise<ArticuloVendido[]> {
-  const acc = new Acumulador();
   const conTipo = empresas.filter(tieneTipo);
-  await Promise.all([
-    leerGrupo(conTipo.filter((e) => !esMultifashion(e)), desde, hasta, acc),
-    ...conTipo.filter(esMultifashion).map((e) => leerMultifashion(e, desde, hasta, acc)),
+  const partes = await Promise.all([
+    leerGrupo(conTipo.filter((e) => !esMultifashion(e)), desde, hasta),
+    ...conTipo.filter(esMultifashion).map((e) => leerMultifashion(e, desde, hasta)),
   ]);
-  return acc.lista();
+  return partes.flat();
 }

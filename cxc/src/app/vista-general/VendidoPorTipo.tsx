@@ -1,9 +1,10 @@
 "use client";
 
 // «Vendido por tipo» (28-nov-2026, `VG_UTILIDAD_Y_VENDIDO_POR_TIPO_2026_11`):
-// piezas por tipo de artículo, con SU período (el resto de la Vista general es
-// «hoy»). Tocar una barra abre los artículos de ese tipo, para revisar la
-// clasificación. Las reglas viven en `lib/vista-general/vendido-por-tipo.ts`.
+// venta, piezas y utilidad por el valor de Switch (rubro / subrubro / marca, la
+// regla de Inventario; 29-nov-2026), con SU período (el resto de la Vista
+// general es «hoy»). Tocar una fila abre sus artículos. Las reglas viven en
+// `lib/vista-general/vendido-por-tipo.ts`.
 
 import { useMemo, useState } from "react";
 import useSWR from "swr";
@@ -13,17 +14,19 @@ import { useUrlState } from "@/lib/hooks/useUrlState";
 import { hoyPanama } from "@/lib/fecha-panama";
 import { nombreCortoEmpresa } from "@/lib/empresa-mapping";
 import { VALOR_GRUPO, empresasDe } from "@/lib/vista-general/hoy";
+import { rotuloCampo } from "@/lib/vista-general/inventario-por-tipo";
 import {
-  OTROS,
   agruparPorTipo,
   articulosDeFila,
   esBoston,
+  margenTexto,
   opcionesPeriodoTipo,
-  parteTexto,
   periodoTipoValido,
   piezasTexto,
   type ArticuloVendido,
+  type FilaTipo,
 } from "@/lib/vista-general/vendido-por-tipo";
+import { money, moneyK } from "./formato";
 
 interface Respuesta {
   desde: string;
@@ -34,10 +37,27 @@ interface Respuesta {
 
 const fetcher = (url: string) => fetch(url).then((r) => { if (!r.ok) throw new Error("err"); return r.json(); });
 
+/** Nombre · Venta · Piezas · Utilidad · %: las mismas columnas en el encabezado y en cada fila. */
+const COLUMNAS = "grid grid-cols-[minmax(0,1fr)_3.6rem_3.6rem_3.6rem_2.6rem] items-baseline gap-x-1.5";
+
+function Celdas({ f, fuerte = false }: { f: FilaTipo; fuerte?: boolean }) {
+  return (
+    <>
+      <span className="text-right font-semibold text-gray-900">{moneyK(f.venta)}</span>
+      <span className={`text-right ${fuerte ? "font-semibold text-gray-900" : "text-gray-600"}`}>{piezasTexto(f.piezas)}</span>
+      <span className={`text-right ${fuerte ? "font-semibold" : ""} ${f.utilidad != null && f.utilidad < 0 ? "text-red-700" : "text-gray-900"}`}>
+        {f.utilidad == null ? "—" : moneyK(f.utilidad)}
+      </span>
+      <span className="text-right text-gray-500">{margenTexto(f.margen)}</span>
+    </>
+  );
+}
+
 export default function VendidoPorTipo({ empresa, className = "" }: { empresa: string; className?: string }) {
   const hoy = hoyPanama();
   const [periodoUrl, setPeriodo] = useUrlState("periodoTipo", "anio");
-  const opciones = opcionesPeriodoTipo(hoy, empresasDe(empresa));
+  const empresas = empresasDe(empresa);
+  const opciones = opcionesPeriodoTipo(hoy, empresas);
   // Un año que esta empresa no tiene (Joystep 2024) abre en el año en curso.
   const pedido = periodoTipoValido(periodoUrl, hoy);
   const periodo = opciones.some((o) => o.valor === pedido) ? pedido : "anio";
@@ -48,8 +68,8 @@ export default function VendidoPorTipo({ empresa, className = "" }: { empresa: s
   );
   const r = useMemo(() => (data ? agruparPorTipo(data.articulos) : null), [data]);
   const [abierto, setAbierto] = useState<string | null>(null);
-  const max = r ? Math.max(0, ...r.filas.map((f) => f.piezas)) : 0;
-  const vacio = r != null && (r.total <= 0 || r.filas.length === 0);
+  const max = r ? Math.max(0, ...r.filas.map((f) => f.venta)) : 0;
+  const vacio = r != null && (r.total.venta <= 0 || r.filas.length === 0);
 
   return (
     <section className={`block rounded-[14px] border border-gray-200 bg-white p-4 ${className}`} data-vendido-por-tipo>
@@ -69,35 +89,40 @@ export default function VendidoPorTipo({ empresa, className = "" }: { empresa: s
         </div>
       ) : data?.sinTipo ? (
         <p className="mt-2 text-sm text-gray-500">
-          {esBoston(empresa) ? "Confecciones Boston" : "Esta empresa"} no tiene el tipo de artículo en Switch.
+          {esBoston(empresa) ? "Confecciones Boston" : "Esta empresa"} no tiene el detalle por artículo en Switch.
         </p>
       ) : vacio || !r ? (
         <p className="mt-2 text-sm text-gray-500">
-          Sin ventas en este período{r && r.total < 0 ? `. Solo notas de crédito: ${piezasTexto(r.total)} piezas.` : "."}
+          Sin ventas en este período{r && r.total.venta < 0 ? `. Solo notas de crédito: ${money(r.total.venta)}.` : "."}
         </p>
       ) : (
-        <>
-          <p className="text-sm tabular-nums text-gray-500">{piezasTexto(r.total)} piezas</p>
-          <ul className="mt-1">
+        <div className="mt-2 text-sm tabular-nums" data-vendido-tabla>
+          <div className={`${COLUMNAS} pb-1 text-[12px] font-semibold text-gray-500`}>
+            <span className="truncate">{rotuloCampo(empresas)}</span>
+            <span className="text-right">Venta</span>
+            <span className="text-right">Piezas</span>
+            <span className="text-right">Utilidad</span>
+            <span className="text-right">%</span>
+          </div>
+          <ul>
             {r.filas.map((f) => {
-              const otros = f.tipo === OTROS;
+              const gris = f.tipo.startsWith("Sin ") || f.tipo.startsWith("+");
               return (
                 <li key={f.tipo}>
                   <button
                     type="button"
                     onClick={() => setAbierto(f.tipo)}
                     className="block min-h-[44px] w-full rounded-md py-1.5 text-left transition active:bg-gray-50"
-                    aria-label={`${f.tipo}: ${piezasTexto(f.piezas)} piezas. Ver artículos`}
+                    aria-label={`${f.tipo}: venta ${money(f.venta)}, ${piezasTexto(f.piezas)} piezas. Ver artículos`}
                   >
-                    <span className={`flex items-baseline gap-2 text-sm ${otros ? "text-gray-500" : "text-gray-900"}`}>
-                      <span className="min-w-0 truncate">{f.tipo}</span>
-                      <span className="ml-auto font-semibold tabular-nums text-gray-900">{piezasTexto(f.piezas)}</span>
-                      <span className="w-10 text-right tabular-nums text-gray-500">{parteTexto(f.parte)}</span>
+                    <span className={COLUMNAS}>
+                      <span className={`truncate ${gris ? "text-gray-500" : "text-gray-900"}`}>{f.tipo}</span>
+                      <Celdas f={f} />
                     </span>
                     <span className="mt-1 block h-2 overflow-hidden rounded-full bg-gray-100">
                       <span
-                        className={`block h-full rounded-full ${otros ? "bg-gray-300" : "bg-gray-900"}`}
-                        style={{ width: `${max > 0 ? Math.max((f.piezas / max) * 100, 1.5) : 0}%` }}
+                        className={`block h-full rounded-full ${gris ? "bg-gray-300" : "bg-gray-900"}`}
+                        style={{ width: `${max > 0 && f.venta > 0 ? Math.max((f.venta / max) * 100, 1.5) : 0}%` }}
                       />
                     </span>
                   </button>
@@ -105,19 +130,11 @@ export default function VendidoPorTipo({ empresa, className = "" }: { empresa: s
               );
             })}
           </ul>
-          {r.otrosNegativo < 0 && (
-            <button
-              type="button"
-              data-otros-negativo
-              onClick={() => setAbierto(OTROS)}
-              className="mt-1 flex min-h-[44px] w-full items-baseline gap-2 rounded-md py-1.5 text-left text-sm text-gray-500 transition active:bg-gray-50"
-            >
-              <span>Otros (ajustes y devoluciones sin tipo)</span>
-              <span className="ml-auto font-semibold tabular-nums text-gray-900">{piezasTexto(r.otrosNegativo)}</span>
-              <span className="w-10" />
-            </button>
-          )}
-        </>
+          <div className={`${COLUMNAS} mt-1 border-t border-gray-200 pt-2`} data-vendido-total>
+            <span className="font-semibold text-gray-900">Total</span>
+            <Celdas f={r.total} fuerte />
+          </div>
+        </div>
       )}
 
       {r && data && (
@@ -146,14 +163,15 @@ function ArticulosDelTipo({
   periodo: string;
   onCerrar: () => void;
 }) {
-  const total = articulos.reduce((s, a) => s + a.piezas, 0);
+  const venta = articulos.reduce((s, a) => s + a.venta, 0);
+  const piezas = articulos.reduce((s, a) => s + a.piezas, 0);
   return (
     <BottomSheet open={tipo != null} onClose={onCerrar} abreCompleta>
       <div className="flex items-center justify-between px-1 pb-2">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold text-gray-900">{tipo}</h2>
           <p className="text-sm tabular-nums text-gray-500">
-            {periodo} · {piezasTexto(total)} piezas · {articulos.length.toLocaleString("en-US")} artículos
+            {periodo} · {money(venta)} · {piezasTexto(piezas)} piezas · {articulos.length.toLocaleString("en-US")} artículos
           </p>
         </div>
         <button type="button" onClick={onCerrar} className="min-h-[44px] px-2 text-[16px] text-blue-600">
@@ -164,12 +182,13 @@ function ArticulosDelTipo({
         <thead>
           <tr className="text-left text-[12px] font-semibold text-gray-500">
             <th className="py-2 pr-2">Artículo</th>
+            <th className="py-2 pr-2 text-right">Venta</th>
             <th className="py-2 text-right">Piezas</th>
           </tr>
         </thead>
         <tbody>
           {articulos.map((a) => (
-            <tr key={`${a.empresa}|${a.codigo}|${a.tipo}`} className="border-t border-gray-100 align-top">
+            <tr key={`${a.empresa}|${a.codigo}`} className="border-t border-gray-100 align-top">
               <td className="py-2 pr-2">
                 <span className="block text-gray-900">{a.descripcion || "(sin descripción)"}</span>
                 <span className="block text-[12px] text-gray-500">
@@ -177,9 +196,10 @@ function ArticulosDelTipo({
                   {variasEmpresas ? ` · ${nombreCortoEmpresa(a.empresa)}` : ""}
                 </span>
               </td>
-              <td className={`whitespace-nowrap py-2 text-right font-semibold ${a.piezas < 0 ? "text-red-700" : "text-gray-900"}`}>
-                {piezasTexto(a.piezas)}
+              <td className={`whitespace-nowrap py-2 pr-2 text-right font-semibold ${a.venta < 0 ? "text-red-700" : "text-gray-900"}`}>
+                {money(a.venta)}
               </td>
+              <td className={`whitespace-nowrap py-2 text-right ${a.piezas < 0 ? "text-red-700" : "text-gray-600"}`}>{piezasTexto(a.piezas)}</td>
             </tr>
           ))}
         </tbody>
