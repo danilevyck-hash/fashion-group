@@ -15,16 +15,21 @@ import { AsyncLocalStorage } from "node:async_hooks";
 //   GET revisadas una por una (ver `herramientas.ts`).
 // ═══════════════════════════════════════════════════════════════════════════
 
-const contexto = new AsyncLocalStorage<{ base: string }>();
+//   Las GESTIONES (tanda 1) corren con `enEscrituraDeLaBase`: la ruta de la
+//   pantalla puede escribir en la base —es su trabajo—, pero sigue sin poder
+//   salir a ninguna otra parte (ni Switch, ni Telegram, ni correo).
+
+const contexto = new AsyncLocalStorage<{ base: string; escribe: boolean }>();
 
 export class SalidaBloqueada extends Error {
   constructor() { super("salida bloqueada por el conector de solo lectura"); }
 }
 
-export function permitido(base: string, url: string, metodo: string): boolean {
+export function permitido(base: string, url: string, metodo: string, escribe = false): boolean {
   let u: URL; let b: URL;
   try { u = new URL(url); b = new URL(base); } catch { return false; }
   if (u.origin !== b.origin) return false;
+  if (escribe) return u.pathname.startsWith("/rest/v1/");
   const m = metodo.toUpperCase();
   if (m === "GET" || m === "HEAD") return true;
   return m === "POST" && u.pathname.startsWith("/rest/v1/rpc/");
@@ -41,7 +46,7 @@ function instalar(): void {
     if (ctx) {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       const metodo = init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET");
-      if (!permitido(ctx.base, url, metodo)) return Promise.reject(new SalidaBloqueada());
+      if (!permitido(ctx.base, url, metodo, ctx.escribe)) return Promise.reject(new SalidaBloqueada());
     }
     return original(input, init);
   }) as typeof fetch;
@@ -53,8 +58,17 @@ function instalar(): void {
 
 /** Corre `fn` con la red cerrada salvo lecturas a la base. */
 export function enSoloLectura<T>(fn: () => Promise<T>): Promise<T> {
+  return correr(fn, false);
+}
+
+/** Corre `fn` pudiendo escribir en la base, y sin salir a ningún otro lado. */
+export function enEscrituraDeLaBase<T>(fn: () => Promise<T>): Promise<T> {
+  return correr(fn, true);
+}
+
+function correr<T>(fn: () => Promise<T>, escribe: boolean): Promise<T> {
   const base = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!base) return Promise.reject(new Error("sin base configurada"));
   instalar();
-  return contexto.run({ base }, fn);
+  return contexto.run({ base, escribe }, fn);
 }

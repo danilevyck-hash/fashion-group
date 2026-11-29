@@ -2547,3 +2547,9 @@ Daniel quiere preguntarle todo al sistema desde claude.ai, el iPhone y Claude Co
 - Aprobar el SQL de `supabase/migrations/20270203120000_conector_claude.sql` (dos tablas nuevas, nada existente cambia).
 - ✅ 28-nov-2026: migración aplicada (dos tablas, RLS, sin filas), `CONECTOR_CLAUDE_2026_11` prendido y «Desconectar Claude» en Usuarios. Falta (Daniel): agregar el conector en claude.ai › Ajustes › Conectores con `https://www.fashiongr.com/api/mcp` y autorizar.
 - Definir una por una las gestiones de la fase 2 (preparar → confirmar, anotadas con origen «claude»).
+
+## 28-nov-2026 — Conector de Claude: gestiones, tanda 1 (publicado APAGADO)
+
+- Seis gestiones, sin plata y sin borrar: crear y editar recordatorio, editar contacto/notas del cliente, editar observaciones del reclamo, mover un pedido un paso (Preparado exige bultos) y cambiar los bultos de un pedido. Cada una escribe por la misma ruta de la pantalla.
+- Dos pasos: `preparar_*` dice antes → después y deja un pase de un uso (10 min); Claude espera el «sí» de Daniel y llama `confirmar`. Alcance OAuth nuevo `escribir`; los permisos de hoy son solo `leer` y se rechazan.
+- Pendiente (Daniel): aplicar `supabase/migrations/20270204120000_conector_claude_confirmaciones.sql`, prender `CONECTOR_CLAUDE_ESCRIBIR_2026_11` y reconectar Claude (desconectar y volver a conectar) para que la pantalla pida el permiso de gestiones.

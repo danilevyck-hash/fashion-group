@@ -22,9 +22,28 @@ export const USUARIOS_DEL_CONECTOR: readonly string[] = [
   "10948974-05bb-4e58-b708-a450cfd45d6c", // daniel
 ];
 
+/** Tanda 1 de gestiones (28-nov-2026): Claude puede HACER cosas sencillas, sin
+ *  plata y sin borrar, en dos pasos (preparar → «sí» de Daniel → confirmar).
+ *  🔴 Apagado hasta aplicar `20270204120000_conector_claude_confirmaciones.sql`:
+ *  sin esa migración no hay dónde guardar el pase de confirmación. */
+export const CONECTOR_CLAUDE_ESCRIBIR_2026_11 = false;
+
+export function escribirPrendido(): boolean {
+  return CONECTOR_CLAUDE_ESCRIBIR_2026_11 && conectorPrendido();
+}
+
 export const RUTA_MCP = "/api/mcp";
 export const ALCANCE_LEER = "leer";
-export const ALCANCES: readonly string[] = [ALCANCE_LEER];
+export const ALCANCE_ESCRIBIR = "escribir";
+export const ALCANCES: readonly string[] = CONECTOR_CLAUDE_ESCRIBIR_2026_11 ? [ALCANCE_LEER, ALCANCE_ESCRIBIR] : [ALCANCE_LEER];
+
+/** ¿El permiso (texto OAuth «leer escribir») deja hacer gestiones? */
+export function puedeEscribir(alcance: string | null | undefined): boolean {
+  return String(alcance ?? "").split(" ").includes(ALCANCE_ESCRIBIR);
+}
+
+/** El pase de «confirmar» vence a los 10 minutos. */
+export const VIDA_CONFIRMACION_S = 10 * 60;
 
 export const VIDA_CODIGO_S = 5 * 60;
 export const VIDA_ACCESO_S = 60 * 60;
