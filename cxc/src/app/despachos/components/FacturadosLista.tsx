@@ -15,7 +15,10 @@ import { fmtDate } from "@/lib/format";
 import { horaPanama } from "@/lib/guias/pedidos-bultos";
 import { nombreConMayuscula } from "@/lib/ui/revision-110-despachos";
 import { GESTOS_IPHONE_2026_11 } from "@/lib/ui/gestos-iphone-2026-11";
-import { rotuloDiasHabiles } from "@/lib/ui/facturados-anteriores-2026-11";
+import { rotuloDiasHabiles, diasHabilesDesde } from "@/lib/ui/facturados-anteriores-2026-11";
+import {
+  FACTURADOS_POR_CLIENTE_2026_11, HABILES_AVISO, agruparPorCliente, bultosDe, bultosDelCliente, lineaMontoYBultos, rotuloHabiles,
+} from "@/lib/ui/facturados-por-cliente-2026-11";
 
 export interface Facturado {
   empresa_key: string;
@@ -26,6 +29,8 @@ export interface Facturado {
   cliente_nombre: string | null;
   /** Bultos de su etiqueta; null = sin etiquetar. */
   bultos: number | null;
+  /** Bultos del pedido amarrado por `pedido_referencia` (`FACTURADOS_POR_CLIENTE_2026_11`); null = sin dato. */
+  bultos_pedido?: number | null;
   /** Solo viaja para quien ve montos (`montoDelPedido`). */
   monto?: number | null;
 }
@@ -65,7 +70,9 @@ const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 function Accion({ f, alta }: { f: Facturado; alta?: boolean }) {
   const h = alta ? "h-11 px-3.5 text-[14px]" : "h-7 px-2.5 text-xs";
-  return f.bultos ? (
+  // Por cliente (29-nov-2026): un solo botón, «Etiquetar»; «Crear guía» sale de esta lista.
+  if (FACTURADOS_POR_CLIENTE_2026_11 && f.bultos) return <span className="shrink-0 text-[13px] text-gray-500 sm:text-xs">Etiquetada</span>;
+  return f.bultos && !FACTURADOS_POR_CLIENTE_2026_11 ? (
     <a href="/despachos/nueva" className={`inline-flex shrink-0 items-center rounded-full border border-gray-900 bg-gray-900 font-medium text-white transition active:scale-[0.97] ${h}`}>Crear guía</a>
   ) : (
     <a href="/despachos?vista=etiquetas" className={`inline-flex shrink-0 items-center rounded-full border border-gray-300 bg-white font-medium text-gray-900 transition active:scale-[0.97] ${h}`}>Etiquetar</a>
@@ -142,7 +149,75 @@ function VerAnteriores({ anteriores, hoy, onQuitar, celular }: { anteriores: rea
   );
 }
 
+/** Una fila por cliente y empresa; tocarla abre sus facturas (`FACTURADOS_POR_CLIENTE_2026_11`). */
+function FilaCliente({ fs, vieja, monto, hoy, onQuitar, celular }: { fs: Facturado[]; vieja: string; monto: number | null; hoy: string; onQuitar?: (f: Facturado) => void; celular?: boolean }) {
+  const [abierto, setAbierto] = useState(false);
+  const aviso = diasHabilesDesde(vieja, hoy) >= HABILES_AVISO;
+  return (
+    <li>
+      <button type="button" onClick={() => setAbierto((x) => !x)} aria-expanded={abierto} className="flex min-h-[44px] w-full items-center gap-3 px-4 py-2.5 text-left">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-gray-900 sm:text-sm">{fs[0].cliente_nombre}</span>
+            <span data-monto-bultos className="shrink-0 whitespace-nowrap text-[14px] tabular-nums text-gray-700 sm:text-sm">{lineaMontoYBultos(monto, bultosDelCliente(fs))}</span>
+          </div>
+          <p className="mt-0.5 truncate text-[13px] text-gray-500 sm:text-xs">
+            {fs.length} {fs.length === 1 ? "factura" : "facturas"} · <span className={aviso ? "font-medium text-amber-700" : ""}>{rotuloHabiles(vieja, hoy)}</span>
+          </p>
+        </div>
+        <span aria-hidden className={`shrink-0 text-[18px] text-gray-400 transition-transform ${abierto ? "rotate-90" : ""}`}>›</span>
+      </button>
+      {abierto && (
+        <ul className="divide-y divide-gray-100 border-t border-gray-100 bg-gray-50/60">
+          {fs.map((f) => {
+            const b = bultosDe(f);
+            const quitar = celular && GESTOS_IPHONE_2026_11 && onQuitar ? { label: "Quitar", color: "bg-red-600", onAction: () => onQuitar(f) } : undefined;
+            return (
+              <li key={f.empresa_key + f.secuencial}>
+                <SwipeableRow rightAction={quitar}>
+                  <div className="flex min-h-[56px] items-center gap-3 py-2 pl-8 pr-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] text-gray-900 sm:text-sm">
+                        Factura {facturaParaMostrar(f.secuencial)}
+                        <span className="text-gray-500"> · {lineaMontoYBultos(f.monto, b)}{b && !f.bultos ? " del pedido" : ""}</span>
+                      </p>
+                      <p className="mt-0.5 truncate text-[13px] text-gray-500 sm:text-xs">{rotuloHabiles(f.fecha, hoy)}</p>
+                    </div>
+                    <Accion f={f} alta={celular} />
+                    {!celular && onQuitar && <OverflowMenu ariaLabel={`Más opciones de la factura ${facturaParaMostrar(f.secuencial)}`} items={[{ label: "Quitar", destructive: true, onClick: () => onQuitar(f) }]} />}
+                  </div>
+                </SwipeableRow>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 export default function FacturadosLista({ filas, hoy, celular, onQuitar, quitadas = [], onDevolver, anteriores = [], plegarClave = 0 }: Props) {
+  if (FACTURADOS_POR_CLIENTE_2026_11) {
+    const porEmpresa = B2B_EMPRESA_KEYS.map((k) => ({ k, clientes: agruparPorCliente(filas.filter((f) => f.empresa_key === k)) })).filter((g) => g.clientes.length > 0);
+    return (
+      <>
+      <div className="-mx-4 border-y border-gray-200 bg-white sm:mx-0 sm:overflow-hidden sm:rounded-lg sm:border-x">
+        {porEmpresa.map((g) => (
+          <section key={g.k}>
+            <h3 className="bg-gray-50 px-4 py-2 text-[13px] font-semibold text-gray-900 sm:text-sm">
+              {nombreCortoEmpresa(g.k)} · {g.clientes.length} {g.clientes.length === 1 ? "cliente" : "clientes"}
+            </h3>
+            <ul className="divide-y divide-gray-100">
+              {g.clientes.map((c) => <FilaCliente key={c.clave} fs={c.facturas} vieja={c.vieja} monto={c.monto} hoy={hoy} onQuitar={onQuitar} celular={celular} />)}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <VerAnteriores key={`a${plegarClave}`} anteriores={anteriores} hoy={hoy} onQuitar={onQuitar} celular={celular} />
+      <VerQuitadas key={plegarClave} quitadas={quitadas} onDevolver={onDevolver} celular={celular} />
+      </>
+    );
+  }
   const conMonto = filas.some((f) => typeof f.monto === "number");
   const grupos = B2B_EMPRESA_KEYS.map((k) => ({
     k,
