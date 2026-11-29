@@ -75,8 +75,11 @@ describe("la ficha se pide cada noche, una por clase", () => {
       { codigoBarra: "v2", codigos: ["v2", "a1"] },
     ]);
   });
-  it("las 6 de Fashion Group, sin Multifashion", () => {
-    expect([...EMPRESAS_CON_FICHA].sort()).toEqual(["active_shoes", "active_wear", "fashion_shoes", "fashion_wear", "joystep", "vistana"]);
+  // 29-nov-2026 (Daniel): cambió de dirección. Multifashion SÍ tiene rubro y
+  // subrubro en Switch y quedaban vacíos por no estar en esta lista. Boston sigue afuera.
+  it("las 6 de Fashion Group y Multifashion; Boston no", () => {
+    expect([...EMPRESAS_CON_FICHA].sort()).toEqual(["active_shoes", "active_wear", "american_classic", "fashion_shoes", "fashion_wear", "joystep", "vistana"]);
+    expect(EMPRESAS_CON_FICHA).not.toContain("confecciones_boston");
   });
 });
 

@@ -105,9 +105,11 @@ export const EMPRESAS_ARTICULO_INFO: readonly string[] = [...B2B_EMPRESA_KEYS, "
 
 /** Las 6 de Fashion Group (29-nov-2026, Daniel: la Vista general desglosa el
  *  inventario por rubro / subrubro de la FICHA, y lo que él corrige en Switch
- *  tiene que verse al día siguiente). Multifashion no: su marca sale de
+ *  tiene que verse al día siguiente) y, desde el mismo día, Multifashion: en
+ *  Switch sus artículos SÍ tienen rubro y subrubro, y quedaban vacíos porque esta
+ *  lista la dejaba afuera. Su tarjeta sigue agrupando por la marca de
  *  `switch_articulo_marca`. */
-export const EMPRESAS_CON_FICHA: readonly string[] = [...B2B_EMPRESA_KEYS];
+export const EMPRESAS_CON_FICHA: readonly string[] = [...B2B_EMPRESA_KEYS, "american_classic"];
 
 /** De a cuántas fichas en paralelo. Por debajo del 8 de `/stock`: esta fase
  *  corre DESPUÉS del barrido de páginas dentro de la misma sesión, y la regla
