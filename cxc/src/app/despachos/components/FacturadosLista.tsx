@@ -15,6 +15,7 @@ import { fmtDate } from "@/lib/format";
 import { horaPanama } from "@/lib/guias/pedidos-bultos";
 import { nombreConMayuscula } from "@/lib/ui/revision-110-despachos";
 import { GESTOS_IPHONE_2026_11 } from "@/lib/ui/gestos-iphone-2026-11";
+import { rotuloDiasHabiles } from "@/lib/ui/facturados-anteriores-2026-11";
 
 export interface Facturado {
   empresa_key: string;
@@ -48,6 +49,8 @@ interface Props {
   onQuitar?: (f: Facturado) => void;
   quitadas?: readonly FacturadoQuitado[];
   onDevolver?: (q: FacturadoQuitado) => void;
+  /** Las que pasaron el corte de días hábiles (`FACTURADOS_ANTERIORES_2026_11`). */
+  anteriores?: readonly Facturado[];
   /** Cambia en cada lectura de la lista: «Ver quitadas» vuelve a plegarse. */
   plegarClave?: number;
   hoy: string;
@@ -102,7 +105,44 @@ function VerQuitadas({ quitadas, onDevolver, celular }: { quitadas: readonly Fac
   );
 }
 
-export default function FacturadosLista({ filas, hoy, celular, onQuitar, quitadas = [], onDevolver, plegarClave = 0 }: Props) {
+/** «Ver anteriores (N)»: las que pasaron el corte, con su antigüedad en días hábiles en ámbar, y «Quitar». */
+function VerAnteriores({ anteriores, hoy, onQuitar, celular }: { anteriores: readonly Facturado[]; hoy: string; onQuitar?: (f: Facturado) => void; celular?: boolean }) {
+  const [abierto, setAbierto] = useState(false);
+  if (anteriores.length === 0) return null;
+  const orden = [...anteriores].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.secuencial.localeCompare(b.secuencial));
+  return (
+    <div className={celular ? "mt-3" : "mt-4"}>
+      <button type="button" onClick={() => setAbierto((x) => !x)} aria-expanded={abierto} className="min-h-[44px] text-sm font-medium text-gray-600 hover:text-gray-900 sm:min-h-0">
+        {abierto ? "Ocultar anteriores" : `Ver anteriores (${anteriores.length})`}
+      </button>
+      {abierto && (
+        <ul className={`mt-1 divide-y divide-gray-100 border-y border-gray-200 bg-white ${celular ? "-mx-4" : "sm:rounded-lg sm:border-x"}`}>
+          {orden.map((f) => (
+            <li key={f.empresa_key + f.secuencial} className="flex items-center gap-3 px-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-gray-900 sm:text-sm">{f.cliente_nombre}</span>
+                  {typeof f.monto === "number" && <span className="shrink-0 text-[14px] tabular-nums text-gray-700 sm:text-sm">{usd(f.monto)}</span>}
+                </div>
+                <p className="mt-0.5 truncate text-[13px] text-gray-500 sm:text-xs">
+                  {nombreCortoEmpresa(f.empresa_key)} · Factura {facturaParaMostrar(f.secuencial)} · <span className="font-medium text-amber-700">{rotuloDiasHabiles(f.fecha, hoy)}</span>
+                </p>
+              </div>
+              <Accion f={f} alta={celular} />
+              {onQuitar && (
+                <button type="button" onClick={() => onQuitar(f)} className="inline-flex h-11 shrink-0 items-center rounded-full border border-gray-300 bg-white px-3.5 text-[14px] font-medium text-red-600 transition active:scale-[0.97] sm:h-7 sm:px-2.5 sm:text-xs">
+                  Quitar
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default function FacturadosLista({ filas, hoy, celular, onQuitar, quitadas = [], onDevolver, anteriores = [], plegarClave = 0 }: Props) {
   const conMonto = filas.some((f) => typeof f.monto === "number");
   const grupos = B2B_EMPRESA_KEYS.map((k) => ({
     k,
@@ -148,6 +188,7 @@ export default function FacturadosLista({ filas, hoy, celular, onQuitar, quitada
           </section>
         ))}
       </div>
+      <VerAnteriores key={`a${plegarClave}`} anteriores={anteriores} hoy={hoy} onQuitar={onQuitar} celular />
       <VerQuitadas key={plegarClave} quitadas={quitadas} onDevolver={onDevolver} celular />
       </>
     );
@@ -210,6 +251,7 @@ export default function FacturadosLista({ filas, hoy, celular, onQuitar, quitada
         ))}
       </table>
     </div>
+    <VerAnteriores key={`a${plegarClave}`} anteriores={anteriores} hoy={hoy} onQuitar={onQuitar} />
     <VerQuitadas key={plegarClave} quitadas={quitadas} onDevolver={onDevolver} />
     </>
   );
