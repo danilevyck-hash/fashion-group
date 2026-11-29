@@ -56,10 +56,10 @@ function rpc(cuerpo: unknown, token = "fgc_a_bueno") {
 }
 
 describe("/api/mcp prendido", () => {
-  it("las gestiones se publican APAGADAS hasta aplicar su migración", async () => {
+  it("las gestiones están PRENDIDAS (migración 20270204120000 aplicada)", async () => {
     const { CONECTOR_CLAUDE_ESCRIBIR_2026_11, ALCANCES } = await vi.importActual<typeof import("@/lib/conector-claude/config")>("@/lib/conector-claude/config");
-    expect(CONECTOR_CLAUDE_ESCRIBIR_2026_11).toBe(false);
-    expect(ALCANCES).toEqual(["leer"]);
+    expect(CONECTOR_CLAUDE_ESCRIBIR_2026_11).toBe(true);
+    expect(ALCANCES).toEqual(["leer", "escribir"]);
   });
 
   it("sin pase válido: 401 con resource_metadata", async () => {
@@ -76,8 +76,8 @@ describe("/api/mcp prendido", () => {
     const lista = await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
     expect(lista.result.tools[0].name).toBe("prueba");
     expect(lista.result.tools[0].annotations.readOnlyHint).toBe(true);
-    // Las gestiones (tanda 1) no se ofrecen mientras su interruptor siga apagado.
-    expect(lista.result.tools.map((t: { name: string }) => t.name)).not.toContain("confirmar");
+    // Las gestiones (tanda 1) se ofrecen: su interruptor está prendido.
+    expect(lista.result.tools.map((t: { name: string }) => t.name)).toContain("confirmar");
 
     const malo = await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "prueba", arguments: { year: "x" } } })).json();
     expect(malo.result?.isError ?? !!malo.error).toBe(true);
