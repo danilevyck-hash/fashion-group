@@ -33,6 +33,7 @@ import { leerTodoPaginado } from "@/lib/supabase-paginado";
 import { B2B_EMPRESA_KEYS, EMPRESA_KEY_TO_NAME } from "@/lib/empresa-mapping";
 import { esFuncionAusente } from "@/lib/multifashion/productos-lectura";
 import { sumarDias } from "@/lib/cheques-aviso-ventana";
+import type { FilaInventarioTipo } from "@/lib/vista-general/inventario-por-tipo";
 import {
   agregarEmpresa,
   agregarInventario,
@@ -246,4 +247,22 @@ export async function leerAntiguedadInventario(
       .filter((f) => set.has(f.e))
       .map((f) => [f.e, { nuevo: r2(f.nuevo), viejo: r2(f.viejo), sinFecha: r2(f.sin_fecha) }]),
   );
+}
+
+export const RPC_POR_TIPO = "inventario_por_tipo_v1";
+
+/**
+ * El inventario por los valores de Switch que deciden su TIPO (Vista general ›
+ * «Dónde está tu plata»). Mismas reglas que la tarjeta: existencia > 0, sin costo
+ * = 0 y lo que no vino en la última corrida buena no suma. El tipo lo pone
+ * `agruparInventarioPorTipo` (módulo puro), con el diccionario de «Vendido por tipo».
+ */
+export async function leerInventarioPorTipo(empresas: readonly string[] = EMPRESAS_CON_INVENTARIO): Promise<Map<string, FilaInventarioTipo[]>> {
+  const corridas = await leerUltimasCorridas(empresas);
+  const cortes = Object.fromEntries([...corridas].map(([k, c]) => [k, c.inicio]));
+  const { data, error } = await supabaseServer.rpc(RPC_POR_TIPO, { p_cortes: cortes });
+  if (error) throw new Error(`${RPC_POR_TIPO}: ${error.message}`);
+  const out = new Map<string, FilaInventarioTipo[]>(empresas.map((k) => [k, []]));
+  for (const f of (data as FilaInventarioTipo[] | null) ?? []) out.get(f.e)?.push(f);
+  return out;
 }

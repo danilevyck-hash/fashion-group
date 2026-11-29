@@ -29,6 +29,7 @@ Cuando Daniel corrija un nombre («eso no se dice así»), para que quede atrapa
 | Cartera de proveedores | Cuentas por pagar | Por pagar (CXP) |
 | El grupo completo | Fashion Group · Intercompañía (ventas internas) | Grupo · 6 empresas, Del grupo, también en el grupo |
 | Razón social | Empresa | Compañía |
+| Tarjeta de capital de trabajo de la Vista general (Daniel aprobó el mockup v7, 28-nov-2026) | Dónde está tu plata · Valor de venta | Tu dinero, Tu capital |
 | Cierre estimado | Proyección de cierre | Cierre del año, Cierra, Cierra en |
 | Documentos abiertos del cliente | Estado de cuenta · Enviar estado de cuenta | Ver los documentos, Cobrar |
 | Texto libre / razón | Observaciones · Motivo (también en Caja menuda; la columna de la base no cambia) | Nota, Por qué, Qué pasó |

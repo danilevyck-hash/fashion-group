@@ -21,7 +21,9 @@ import { cobroCuenta } from "@/lib/cxc/cobros-del-dia";
 import { fetchAllProveedorRows } from "@/lib/proveedores/lista";
 import { leerAmarresProveedor } from "@/lib/proveedores/amarre-lectura";
 import { buildPorEmpresa } from "@/lib/proveedores/por-empresa";
-import { leerAntiguedadInventario, leerInventarioValorizado } from "@/lib/inventario/leer";
+import { leerAntiguedadInventario, leerInventarioPorTipo, leerInventarioValorizado } from "@/lib/inventario/leer";
+import { VG_PLATA_2026_11 } from "@/lib/ui/vista-general-plata-2026-11";
+import { ventana12m, type Ritmo12m } from "./plata";
 import { DIAS_INVENTARIO_NUEVO, INVENTARIO_90_DIAS_2026_11 } from "@/lib/ui/inventario-90-dias-2026-11";
 import { estadoFlujoSimpleLeido } from "@/lib/guias/pedidos-flujo-simple";
 import { diasDesde } from "@/lib/guias/pedidos-bodega";
@@ -214,19 +216,90 @@ export async function leerCxp(): Promise<Map<string, Cartera>> {
 
 async function leerInventario(ahoraMs: number, hoy: string): Promise<Map<string, Inventario>> {
   const empresas = [...B2B_EMPRESA_KEYS, MULTIFASHION];
-  const [inv, ant] = await Promise.all([
+  const [inv, ant, tipos] = await Promise.all([
     leerInventarioValorizado(ahoraMs, empresas),
     // La antigüedad falla ABIERTO: sin ella la tarjeta queda como antes.
     INVENTARIO_90_DIAS_2026_11 ? seguro("inventario/antigüedad", () => leerAntiguedadInventario(hoy, DIAS_INVENTARIO_NUEVO, empresas)) : null,
+    // El desglose por tipo también: sin él, «No se pudo medir» en el desglose.
+    VG_PLATA_2026_11 ? seguro("inventario/por tipo", () => leerInventarioPorTipo(empresas)) : null,
   ]);
-  return new Map(inv.porEmpresa.map((e) => [e.key, { costo: e.costo, unidades: e.unidades, antiguedad: ant ? (ant.get(e.key) ?? { nuevo: 0, viejo: 0, sinFecha: 0 }) : undefined }]));
+  return new Map(
+    inv.porEmpresa.map((e) => [
+      e.key,
+      {
+        costo: e.costo,
+        unidades: e.unidades,
+        antiguedad: ant ? (ant.get(e.key) ?? { nuevo: 0, viejo: 0, sinFecha: 0 }) : undefined,
+        ...(VG_PLATA_2026_11 ? { precio: e.precio, porTipo: tipos?.get(e.key) } : {}),
+      },
+    ]),
+  );
+}
+
+/**
+ * Venta, venta con ITBMS y costo de los 12 meses cerrados, por empresa. Venta y
+ * costo salen de Ventas › Resumen (la MISMA lectura de la tarjeta Ventas: año
+ * pasado y año en curso); el ITBMS, de la proporción total ÷ subtotal de las
+ * facturas de esos meses en `switch_facturas`.
+ */
+async function leerRitmo12m(hoy: string): Promise<Map<string, Ritmo12m>> {
+  const { desde, hasta } = ventana12m(hoy);
+  const anioDesde = Number(desde.slice(0, 4));
+  const anioHasta = Number(hasta.slice(0, 4));
+  const [resumenes, facturas] = await Promise.all([
+    Promise.all([...new Set([anioDesde, anioHasta])].map(async (a) => ({ a, r: await fetchVentasResumen({ year: a }) }))),
+    leerTodoPaginado<{ empresa_key: string; total: number | string; subtotal_descuento: number | string }>("switch_facturas (ITBMS 12 meses)", (c, d, h) =>
+      supabaseServer
+        .from("switch_facturas")
+        .select("empresa_key, total, subtotal_descuento", c ? { count: "exact" } : {})
+        .eq("tipo_comprobante", "Factura")
+        .gte("fecha", `${desde}T00:00:00-05:00`)
+        .lt("fecha", `${sumarUnDia(hasta)}T00:00:00-05:00`)
+        .order("id", { ascending: true })
+        .range(d, h),
+    ),
+  ]);
+  const itbms = new Map<string, { t: number; s: number }>();
+  for (const f of facturas) {
+    const a = itbms.get(f.empresa_key) ?? { t: 0, s: 0 };
+    itbms.set(f.empresa_key, { t: a.t + n(f.total), s: a.s + n(f.subtotal_descuento) });
+  }
+  const mesDesde = Number(desde.slice(5, 7)) - 1;
+  const mesHasta = Number(hasta.slice(5, 7)) - 1;
+  const out = new Map<string, { venta: number; costo: number }>();
+  for (const { a, r } of resumenes) {
+    const [i0, i1] = [a === anioDesde ? mesDesde : 0, a === anioHasta ? mesHasta : 11];
+    for (const e of r.empresas) {
+      const key = VENTAS_ID_TO_EMPRESA_KEY[e.empresa.id];
+      if (!key) continue;
+      const vm = e.ventasParaMargen ?? e.ventas2026;
+      const acc = out.get(key) ?? { venta: 0, costo: 0 };
+      for (let i = i0; i <= i1; i++) {
+        acc.venta += n(e.ventas2026[i]);
+        if (vm[i] != null && e.utilidad2026[i] != null) acc.costo += n(vm[i]) - n(e.utilidad2026[i]);
+      }
+      out.set(key, acc);
+    }
+  }
+  return new Map(
+    [...out].map(([k, v]) => {
+      const x = itbms.get(k);
+      return [k, { ...v, ventaConItbms: v.venta * (x && x.s > 0 ? x.t / x.s : 1) }];
+    }),
+  );
+}
+
+function sumarUnDia(d: string): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + 1);
+  return t.toISOString().slice(0, 10);
 }
 
 export async function leerVistaGeneralHoy(ahora: Date = new Date()): Promise<VistaGeneralHoyData> {
   const hoy = hoyPanama(ahora);
   const anio = Number(hoy.slice(0, 4));
   const mes = Number(hoy.slice(5, 7));
-  const [ventas, cobros, pedidos, cxc, cxp, inventario] = await Promise.all([
+  const [ventas, cobros, pedidos, cxc, cxp, inventario, ritmo] = await Promise.all([
     seguro("ventas", () => leerVentas(anio)),
     // UNA lectura del año: de ahí salen el mes y el año (misma regla, mismos recibos).
     seguro("cobros", () => leerCobrosMesYAnio(`${anio}-01-01`, `${hoy.slice(0, 7)}-01`, hoy)),
@@ -234,6 +307,7 @@ export async function leerVistaGeneralHoy(ahora: Date = new Date()): Promise<Vis
     seguro("cxc", leerCxc),
     seguro("cxp", leerCxp),
     seguro("inventario", () => leerInventario(ahora.getTime(), hoy)),
+    VG_PLATA_2026_11 ? seguro("ritmo 12 meses", () => leerRitmo12m(hoy)) : null,
   ]);
 
   const poner = <T,>(e: EmpresaHoy, k: string, d: "cobros" | "pedidos" | "cxc" | "cxp" | "inventario", m: PorEmpresa<T>, cero: T) => {
@@ -250,6 +324,7 @@ export async function leerVistaGeneralHoy(ahora: Date = new Date()): Promise<Vis
     poner<Cartera>(e, k, "cxp", cxp, { total: 0, mas120: 0 });
     // Inventario: una empresa del sync sin filas es un hueco, no un cero.
     if (loManeja(k, "inventario")) e.inventario = inventario?.get(k) ?? null;
+    if (VG_PLATA_2026_11) e.ritmo12m = ritmo?.get(k) ?? null;
     empresas[k] = e;
   }
 

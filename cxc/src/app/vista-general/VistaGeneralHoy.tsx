@@ -14,6 +14,9 @@ import { AvisoMesAMes, ERROR_TARJETA, TarjetaMesAMes, useLecturaDeTarjeta } from
 import { VG_MARGEN_COBROS_MES_A_MES_2026_11 } from "@/lib/ui/vista-general-mes-a-mes-2026-11";
 import { VG_UTILIDAD_Y_VENDIDO_POR_TIPO_2026_11 } from "@/lib/ui/vista-general-utilidad-tipo-2026-11";
 import VendidoPorTipo from "./VendidoPorTipo";
+import DondeEstaTuPlata from "./DondeEstaTuPlata";
+import { VG_PLATA_2026_11 } from "@/lib/ui/vista-general-plata-2026-11";
+import { resumirPlata } from "@/lib/vista-general/plata";
 import { VG_VENTAS_CON_UTILIDAD_Y_ANIOS_2026_11 } from "@/lib/ui/vista-general-ventas-anios-2026-11";
 import { VG_ORDEN_TARJETAS_2026_11, ordenTarjetas } from "@/lib/ui/vista-general-orden-2026-11";
 import { type MesesContraAnioPasado } from "@/lib/mes-contra-anio-pasado";
@@ -116,6 +119,7 @@ function Tarjetas({ data, empresa, puede, onEmpresa }: { data: VistaGeneralHoyDa
   const mantenerCobros = useMantenerPresionado(extras ? () => cobrosMesAMes.abrir(empresa) : null);
   const margen = useMemo(() => (extras ? margenMesAMes(keys, data) : null), [extras, keys, data]);
   const nombreEmpresa = opcionesEmpresaHoy().find((o) => o.valor === empresa)?.etiqueta ?? "";
+  const plata = useMemo(() => (VG_PLATA_2026_11 ? resumirPlata(keys, r, data) : null), [keys, r, data]);
 
   const noManeja = [
     r.pedidos.estado === "no-maneja" && "Pedidos",
@@ -289,7 +293,25 @@ function Tarjetas({ data, empresa, puede, onEmpresa }: { data: VistaGeneralHoyDa
             <p className="mt-1 text-base text-gray-500">No disponible por ahora</p>
           </Tarjeta>
         );
-        const tarjetas = orden
+        // «Dónde está tu plata» (v7): arriba, y reemplaza Por cobrar, Por pagar e Inventario.
+        const tarjetaPlata =
+          plata && (plata.costo.estado !== "no-maneja" || plata.cxc.estado !== "no-maneja" || plata.cxp.estado !== "no-maneja") ? (
+            <DondeEstaTuPlata
+              key="plata"
+              plata={plata}
+              r={r}
+              keys={keys}
+              nombreEmpresa={nombreEmpresa}
+              rotuloMes={(MESES_LARGOS[data.mes - 1] ?? "").toLowerCase()}
+              anio={data.anio}
+              enlaceCxc={destino("cxc")}
+              enlaceCxp={destino("cxp")}
+              enlaceInventario={destino("inventario")}
+            />
+          ) : null;
+        const tarjetas = plata
+          ? [tarjetaPlata, ventas, utilidad, pedidos, tipo].filter(Boolean)
+          : orden
           ? [...(urgente ? [pedidos] : []), ...ordenTarjetas({ ventas, utilidad, cxc, cxp, inventario, tipo, pedidos: urgente ? null : pedidos })]
           : [ventas, utilidad, tipo, cobros, pedidos, cxc, cxp, inventario, disponibilidad];
         return <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tarjetas}</div>;
