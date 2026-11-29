@@ -72,6 +72,8 @@ export interface Inventario {
   antiguedad?: { nuevo: number; viejo: number; sinFecha: number };
   /** A precio de etiqueta (`VG_PLATA_2026_11`). */
   precio?: number;
+  /** A precio de etiqueta, sobre la disponibilidad (existencia − apartado en pedidos). */
+  precioDisponible?: number;
   /** Las filas de `inventario_por_tipo_v1` de la empresa; ausente si no se pudo leer. */
   porTipo?: FilaInventarioTipo[];
 }
@@ -258,6 +260,7 @@ export function resumir(keys: readonly string[], data: Pick<VistaGeneralHoyData,
             }
           : undefined,
       precio: a.precio != null && b.precio != null ? a.precio + b.precio : undefined,
+      precioDisponible: a.precioDisponible != null && b.precioDisponible != null ? a.precioDisponible + b.precioDisponible : undefined,
       porTipo: a.porTipo && b.porTipo ? [...a.porTipo, ...b.porTipo] : undefined,
     })),
   };

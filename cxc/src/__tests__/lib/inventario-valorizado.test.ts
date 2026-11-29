@@ -307,7 +307,15 @@ function agruparComoPostgres(filas: readonly FilaArticuloInfo[]): InventarioEmpr
       sinCostoArticulos: sinCosto.length,
       sinCostoUnidades: suma(sinCosto, (f) => num(f.existencia)!),
       unidadesNegativas: suma(fs.filter((f) => (num(f.existencia) ?? 0) < 0), (f) => num(f.existencia)!),
-      medidoEn: sellos[0] ?? null,
+      // Sin existencia del panel en la muestra, disponible = existencia.
+      precioDisponible:
+        Math.round(
+          suma(
+            conStock.filter((f) => num(f.precio_etiqueta) !== null),
+            (f) => num(f.existencia)! * num(f.precio_etiqueta)!,
+          ) * 100,
+        ) / 100,
+      medidoEn: sellos[sellos.length - 1] ?? null,
     } satisfies InventarioEmpresa;
   });
 }

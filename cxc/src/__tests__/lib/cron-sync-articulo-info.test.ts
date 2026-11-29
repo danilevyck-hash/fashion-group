@@ -42,6 +42,8 @@ vi.mock("@/lib/switch-api/alert-policy", () => ({
 }));
 // «Pausar Switch»: sin pausa, el cron sigue de largo.
 vi.mock("@/lib/switch-api/pausa-cron", () => ({ respuestaSiSwitchEnPausa: () => null }));
+// La existencia física (panel web) tiene su propio test: aquí no abre sesión.
+vi.mock("@/lib/switch-api/sync-existencia-web", () => ({ syncExistenciaFisica: vi.fn(async (empresaKey: string) => ({ empresaKey, filasReporte: 0, escritas: 0, sinFila: 0, fueraDelReporte: 0 })) }));
 vi.mock("@/lib/cron-telemetry", async (orig) => {
   const real = await (orig() as Promise<Record<string, unknown>>);
   return { ...real, recordCronHeartbeat: vi.fn(async () => {}) };

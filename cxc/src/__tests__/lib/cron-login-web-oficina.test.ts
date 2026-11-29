@@ -93,6 +93,8 @@ const PUERTAS_LOGIN_WEB = [
   "fetchCarteraAntiguedad",
   "fetchEgresosVarios",
   "fetchIngresosMercancia",
+  "fetchExistenciaInventario",
+  "syncExistenciaFisica",
   "syncEmpresaUtilidad",
   "syncAllUtilidad",
   "syncCarteraWeb",
@@ -274,6 +276,10 @@ describe("C. quién importa web-client", () => {
       // boston-cartera.
       path.join("lib", "switch-api", "sync-egresos-varios.ts"),
       path.join("lib", "switch-api", "sync-estadocuenta-web.ts"),
+      // EXISTENCIA FÍSICA (29-nov-2026): Stock › Reporte de inventario, dentro
+      // del cron `sync-articulo-info` (04:00–04:50 UTC = 23:00–23:50 Panamá).
+      // No es colateral de la reconciliación; el botón de Referencia no lo llama.
+      path.join("lib", "switch-api", "sync-existencia-web.ts"),
       // 🔴 `sync-mayor.ts` SE RETIRÓ el 13-ago-2026 (Daniel: *"y entonces borra
       // Mayor contable en el sistema"*) y con él su login web de las 09:05 UTC:
       // una sesión menos por día contra Switch, que es un login menos que puede
@@ -392,6 +398,7 @@ describe("E. un cron que abre el login web NO corre en horario de oficina", () =
     expect(cronsConLoginWeb()).toEqual([
       "boston-cartera",
       "estado-cuenta-semanal", // 27-nov-2026: lunes 10:50 y 11:20 UTC
+      "sync-articulo-info", // 29-nov-2026: existencia física, 04:00–04:50 UTC
       "sync-egresos-varios",
       "sync-ingresos-mercancia",
       "sync-utilidad",
