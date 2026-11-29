@@ -14,6 +14,8 @@
 
 import { B2B_EMPRESA_KEYS, nombreCortoEmpresa } from "@/lib/empresa-mapping";
 import { variacionPct } from "@/lib/variacion";
+import type { FilaInventarioTipo } from "./inventario-por-tipo";
+import type { Ritmo12m } from "./plata";
 
 export const VALOR_GRUPO = "grupo";
 export const ROTULO_GRUPO = "Fashion Group";
@@ -68,6 +70,10 @@ export interface Inventario {
   unidades: number;
   /** Por antigüedad (`INVENTARIO_90_DIAS_2026_11`); ausente si no se pudo leer. */
   antiguedad?: { nuevo: number; viejo: number; sinFecha: number };
+  /** A precio de etiqueta (`VG_PLATA_2026_11`). */
+  precio?: number;
+  /** Las filas de `inventario_por_tipo_v1` de la empresa; ausente si no se pudo leer. */
+  porTipo?: FilaInventarioTipo[];
 }
 
 export interface EmpresaHoy {
@@ -79,6 +85,8 @@ export interface EmpresaHoy {
   cxc?: Cartera | null;
   cxp?: Cartera | null;
   inventario?: Inventario | null;
+  /** 12 meses cerrados, para meses de inventario y días de cobro (`VG_PLATA_2026_11`). */
+  ritmo12m?: Ritmo12m | null;
 }
 
 export interface VistaGeneralHoyData {
@@ -249,6 +257,8 @@ export function resumir(keys: readonly string[], data: Pick<VistaGeneralHoyData,
               sinFecha: a.antiguedad.sinFecha + b.antiguedad.sinFecha,
             }
           : undefined,
+      precio: a.precio != null && b.precio != null ? a.precio + b.precio : undefined,
+      porTipo: a.porTipo && b.porTipo ? [...a.porTipo, ...b.porTipo] : undefined,
     })),
   };
 }

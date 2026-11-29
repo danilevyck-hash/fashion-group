@@ -79,15 +79,17 @@ export const EXISTENCIA_MAX = 500_000;
  * la da es `/apiarticulos/info`, y va **de a UNO** por código de barra.
  *
  * Por eso la ficha se pide en una SEGUNDA fase, con tres frenos:
- *   1. **Solo las empresas que la usan** (`EMPRESAS_CON_FICHA`). Pedirle la
- *      ficha a los 8.254 artículos de vistana serían 8.254 requests para un
- *      dato que nadie lee.
- *   2. **Solo a quien todavía no la tiene** (`ficha_at IS NULL`), y primero a
- *      los que tienen existencia — que son los que se ven en el catálogo. El
- *      rubro de un artículo no cambia solo; el catálogo sí crece. En régimen
- *      esta fase pide 0 fichas. Es la MISMA estrategia con la que
- *      `sync-articulo-marca` traduce los marcaId nuevos (33 la primera vez, 0
- *      después).
+ *   1. **Solo las 6 de Fashion Group** (`EMPRESAS_CON_FICHA`, desde el
+ *      29-nov-2026; antes solo active_shoes) y **solo artículos CON
+ *      existencia**: pedirle la ficha a los 8.254 de vistana serían 8.254
+ *      requests para un dato que nadie lee.
+ *   2. **Una ficha por CLASE, no por artículo** (29-nov-2026). La lista SÍ
+ *      trae `rubroId`, `subrubroId` y `marcaId` (solo faltan los nombres), y
+ *      los artículos con los mismos tres ids tienen los mismos nombres —
+ *      medido en active_wear, fashion_wear y vistana, cero diferencias. Así,
+ *      cada noche se piden ~decenas de fichas por empresa (no miles) y TODO
+ *      lo que tiene existencia queda al día: lo que Daniel corrige en Switch
+ *      cambia el id en la lista y llega esa misma noche. Tope 400 por noche.
  *   3. **Un presupuesto duro**, de cantidad y de reloj. La función tiene 800 s
  *      y el barrido de páginas ya se come una parte; si la primera corrida no
  *      alcanza a drenar la cola, drena la de mañana. Nunca al revés: preferimos
@@ -101,22 +103,26 @@ export const EXISTENCIA_MAX = 500_000;
  *  el 5-oct-2026, Multifashion (Stock en Multifashion › Productos). Boston no. */
 export const EMPRESAS_ARTICULO_INFO: readonly string[] = [...B2B_EMPRESA_KEYS, "american_classic"];
 
-export const EMPRESAS_CON_FICHA: readonly string[] = ["active_shoes"];
+/** Las 6 de Fashion Group (29-nov-2026, Daniel: la Vista general desglosa el
+ *  inventario por rubro / subrubro de la FICHA, y lo que él corrige en Switch
+ *  tiene que verse al día siguiente). Multifashion no: su marca sale de
+ *  `switch_articulo_marca`. */
+export const EMPRESAS_CON_FICHA: readonly string[] = [...B2B_EMPRESA_KEYS];
 
 /** De a cuántas fichas en paralelo. Por debajo del 8 de `/stock`: esta fase
  *  corre DESPUÉS del barrido de páginas dentro de la misma sesión, y la regla
  *  de la casa con un ERP ajeno es quedarse por debajo del borde. */
 const FICHA_CONCURRENCIA = 4;
 
-/** Tope de fichas por corrida. 400 cubre de una vez el universo con existencia
- *  de active_shoes (237 el 2-sep-2026) con aire, y frena en seco el día que
- *  alguien agregue una empresa de 8.000 artículos a `EMPRESAS_CON_FICHA`. */
+/** Tope de fichas (una por clase) por empresa y por noche. */
 const FICHA_MAX_POR_CORRIDA = 400;
 
 /** Reloj de pared para la fase de fichas. Se corta apenas se pasa y lo que
  *  quedó se pide mañana. NO es un timeout por llamada: es el presupuesto del
  *  bloque, que es lo que protege el techo de la función. */
-const FICHA_PRESUPUESTO_MS = 240_000;
+// Dos empresas por entrada con techo de 800 s: vistana barre en ~257 s
+// (medido 14 días al 29-nov-2026); 257 + 180 + 19 + 180 = 636 s, con aire.
+const FICHA_PRESUPUESTO_MS = 180_000;
 
 /** Un renglón del catálogo, con lo que este sync consume. */
 export interface ArticuloInfoCrudo {
@@ -130,6 +136,27 @@ export interface ArticuloInfoCrudo {
   /** EAN — la llave de `/apiarticulos/info`, que va por código de barra y no
    *  por id. Sin él no hay forma de pedir la ficha de ese artículo. */
   codigoBarra?: string | null;
+  /** Los ids de la clasificación SÍ vienen en la lista (medido el 29-nov-2026
+   *  en active_wear); los NOMBRES solo en `/apiarticulos/info`. */
+  rubroId?: number | null;
+  subrubroId?: number | null;
+  marcaId?: number | null;
+}
+
+/** Lo que la 2.ª fase necesita de cada artículo del barrido. */
+export interface ArticuloUniverso {
+  codigo: string;
+  existencia: number | null;
+  codigoBarra: string | null;
+  /** `rubroId|subrubroId|marcaId`; null si falta alguno (ese artículo pide su propia ficha). */
+  clase: string | null;
+}
+
+/** La clase de un artículo: con los tres ids, los artículos que la comparten
+ *  tienen el MISMO rubro, subrubro y marca (son llaves de Switch). PURA. */
+export function claseDe(a: Pick<ArticuloInfoCrudo, "rubroId" | "subrubroId" | "marcaId">): string | null {
+  const ids = [a.rubroId, a.subrubroId, a.marcaId];
+  return ids.every((x) => typeof x === "number" && x > 0) ? ids.join("|") : null;
 }
 
 /** Fila lista para el upsert. PURO — testeable sin base. */
@@ -218,23 +245,30 @@ export async function fichaColumnasListas(): Promise<boolean> {
 }
 
 /**
- * A quién le falta la ficha, en el ORDEN en que conviene pedirla: primero los
- * que tienen existencia (los que se ven en el catálogo), después el resto.
- * PURA — recibe el universo y lo ya guardado, no lee nada.
+ * Qué fichas pedir esta noche, y a quién se le copia cada una. Solo artículos
+ * con existencia. Los que comparten clase (`rubroId|subrubroId|marcaId`, que la
+ * lista sí trae) comparten nombres: se pide UNA ficha por clase y se copia a
+ * todos. Sin clase completa, el artículo pide la suya. Primero las clases con
+ * algún artículo sin ficha; el tope corta lo demás. PURA — no lee nada.
  */
-export function pendientesDeFicha(
-  universo: readonly { codigo: string; existencia: number | null; codigoBarra: string | null }[],
-  yaConFicha: ReadonlySet<string>,
+export function planDeFichas(
+  universo: readonly ArticuloUniverso[],
+  fichaAt: ReadonlyMap<string, string>,
   tope: number,
-): Array<{ codigo: string; codigoBarra: string }> {
-  const faltan = universo.filter(
-    (a) => !yaConFicha.has(a.codigo) && !!a.codigoBarra,
-  );
-  const conExistencia = faltan.filter((a) => (a.existencia ?? 0) >= 1);
-  const resto = faltan.filter((a) => (a.existencia ?? 0) < 1);
-  return [...conExistencia, ...resto]
+): Array<{ codigoBarra: string; codigos: string[] }> {
+  const grupos = new Map<string, ArticuloUniverso[]>();
+  for (const a of universo) {
+    if ((a.existencia ?? 0) < 1) continue;
+    const k = a.clase ?? `art:${a.codigo}`;
+    grupos.set(k, [...(grupos.get(k) ?? []), a]);
+  }
+  const planes = [...grupos.values()].flatMap((xs) => {
+    const conBarra = xs.find((x) => x.codigoBarra);
+    return conBarra ? [{ codigoBarra: conBarra.codigoBarra as string, codigos: xs.map((x) => x.codigo), falta: xs.some((x) => !fichaAt.has(x.codigo)) }] : [];
+  });
+  return [...planes.filter((p) => p.falta), ...planes.filter((p) => !p.falta)]
     .slice(0, tope)
-    .map((a) => ({ codigo: a.codigo, codigoBarra: a.codigoBarra as string }));
+    .map(({ codigoBarra, codigos }) => ({ codigoBarra, codigos }));
 }
 
 /** Resultado de la fase de fichas (telemetría; va al resultado del sync). */
@@ -253,7 +287,7 @@ export interface FichasResult {
 export async function traerFichas(
   empresaKey: string,
   client: SwitchClient,
-  universo: readonly { codigo: string; existencia: number | null; codigoBarra: string | null }[],
+  universo: readonly ArticuloUniverso[],
 ): Promise<FichasResult> {
   const vacio: FichasResult = {
     columnasListas: false, pendientes: 0, pedidas: 0, escritas: 0,
@@ -276,7 +310,7 @@ export async function traerFichas(
   //
   // Medido el 5-sep-2026 en active_shoes: **1.408 fichas traídas de 1.763
   // artículos**. La consulta devolvía 1.000, así que 408 artículos que ya
-  // tenían ficha entraban otra vez a `pendientesDeFicha` — se le pedían a
+  // tenían ficha entraban otra vez como pendientes — se le pedían a
   // Switch ~400 fichas por día que ya estaban, y como el presupuesto por
   // corrida es fijo, **los 355 que faltan de verdad no llegaban nunca**. El
   // 2-sep eran 400 fichas y todo andaba: el defecto se estrenó al cruzar el
@@ -290,20 +324,20 @@ export async function traerFichas(
   // lectura sale incompleta, así que un truncado futuro se ve en vez de
   // convertirse en trabajo repetido. El `.order("codigo")` es obligatorio: sin
   // orden estable, paginar puede repetir y saltear filas.
-  let yaConFicha: Set<string>;
+  let fichaAt: Map<string, string>;
   try {
-    const filas = await leerTodoPaginado<{ codigo: unknown }>(
+    const filas = await leerTodoPaginado<{ codigo: unknown; ficha_at: unknown }>(
       `switch_articulo_info fichas ${empresaKey}`,
       (pedirCount, desde, hasta) =>
         supabaseServer
           .from("switch_articulo_info")
-          .select("codigo", pedirCount ? { count: "exact" } : {})
+          .select("codigo, ficha_at", pedirCount ? { count: "exact" } : {})
           .eq("empresa_key", empresaKey)
           .not("ficha_at", "is", null)
           .order("codigo", { ascending: true })
           .range(desde, hasta),
     );
-    yaConFicha = new Set(filas.map((r) => String(r.codigo)));
+    fichaAt = new Map(filas.map((r) => [String(r.codigo), String(r.ficha_at)]));
   } catch (e) {
     // No poder leer lo ya hecho NO es "no hay nada hecho": pedir todo de nuevo
     // sería castigar a Switch por un error nuestro. Se salta la fase.
@@ -311,8 +345,12 @@ export async function traerFichas(
     return { ...vacio, columnasListas: true };
   }
 
-  const pendientesTodos = universo.filter((a) => !yaConFicha.has(a.codigo) && !!a.codigoBarra).length;
-  const aPedir = pendientesDeFicha(universo, yaConFicha, FICHA_MAX_POR_CORRIDA);
+  // «Pendientes» = con existencia y SIN ficha (las releídas no cuentan).
+  const pendientesTodos = universo.filter(
+    (a) => (a.existencia ?? 0) >= 1 && !fichaAt.has(a.codigo) && !!a.codigoBarra,
+  ).length;
+  const plan = planDeFichas(universo, fichaAt, Number.POSITIVE_INFINITY);
+  const aPedir = plan.slice(0, FICHA_MAX_POR_CORRIDA);
   if (aPedir.length === 0) {
     return { columnasListas: true, pendientes: pendientesTodos, pedidas: 0, escritas: 0, fallidas: 0, cortadaPorPresupuesto: false };
   }
@@ -328,22 +366,22 @@ export async function traerFichas(
       const info = await client.getArticuloInfo(a.codigoBarra);
       const art = info?.articulo;
       if (!art) { fallidas++; return null; }
-      return {
+      return a.codigos.map((codigo): FilaFicha => ({
         empresa_key: empresaKey,
-        codigo: a.codigo,
+        codigo,
         rubro: texto(art.rubro),
         subrubro: texto(art.subrubro),
         marca: texto(art.marca),
         ficha_at: ahoraIso,
-      } as FilaFicha;
+      }));
     } catch {
-      // Una ficha que falla no tumba el sync: se reintenta mañana.
+      // Una ficha que falla no tumba el sync: esa clase se reintenta mañana.
       fallidas++;
       return null;
     }
   });
 
-  const buenas = fichas.filter((f): f is FilaFicha => f !== null);
+  const buenas = fichas.flatMap((f) => f ?? []);
   let escritas = 0;
   for (let i = 0; i < buenas.length; i += UPSERT_BATCH) {
     const { error: upErr } = await supabaseServer
@@ -362,7 +400,7 @@ export async function traerFichas(
     pedidas: aPedir.length,
     escritas,
     fallidas,
-    cortadaPorPresupuesto: sinPresupuesto || pendientesTodos > aPedir.length,
+    cortadaPorPresupuesto: sinPresupuesto || plan.length > aPedir.length,
   };
 }
 
@@ -435,7 +473,7 @@ export async function syncArticuloInfo(
     // Universo para la 2.ª fase: el `codigoBarra` solo viene en la LISTA y es la
     // única llave con la que se le puede pedir la ficha a Switch. Se junta acá
     // para no volver a barrer las páginas.
-    const universo: Array<{ codigo: string; existencia: number | null; codigoBarra: string | null }> = [];
+    const universo: ArticuloUniverso[] = [];
     let renglones = 0;
     for (let pagina = 1; pagina <= MAX_PAGES; pagina++) {
       const data = await client.getArticulos({ porPagina: PER_PAGE, paginaActual: pagina });
@@ -446,7 +484,7 @@ export async function syncArticuloInfo(
         const fila = filaDeArticulo(empresaKey, a, ahoraIso);
         if (fila) {
           crudas.push(fila);
-          universo.push({ codigo: fila.codigo, existencia: fila.existencia, codigoBarra: a.codigoBarra ?? null });
+          universo.push({ codigo: fila.codigo, existencia: fila.existencia, codigoBarra: a.codigoBarra ?? null, clase: claseDe(a) });
         }
       }
       if (pagina === MAX_PAGES) {

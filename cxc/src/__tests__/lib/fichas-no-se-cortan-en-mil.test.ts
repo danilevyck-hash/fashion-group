@@ -39,7 +39,7 @@ const BLOQUE = FUENTE.slice(FUENTE.indexOf("switch_articulo_info fichas"));
 describe("las fichas ya traídas se leen paginadas", () => {
   it("1 · usa leerTodoPaginado, que verifica contra el COUNT", () => {
     expect(FUENTE).toContain('from "@/lib/supabase-paginado"');
-    expect(FUENTE).toContain("leerTodoPaginado<{ codigo: unknown }>");
+    expect(FUENTE).toContain("leerTodoPaginado<{ codigo: unknown; ficha_at: unknown }>");
     expect(BLOQUE).toContain("pedirCount");
     expect(BLOQUE).toContain('{ count: "exact" }');
   });
