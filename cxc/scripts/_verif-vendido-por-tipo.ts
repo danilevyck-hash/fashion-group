@@ -1,12 +1,12 @@
-// ¿«Vendido por tipo» suma TODAS las piezas del período? SOLO LEE.
+// ¿«Vendido por tipo» suma TODA la venta y TODAS las piezas del período? SOLO LEE.
 //
 //   npx tsx scripts/_verif-vendido-por-tipo.ts [anio|a2025|a2024|mes|12m]
 //
-// Por empresa: el total de la tarjeta (`leerVendidoPorTipo` + `agruparPorTipo`)
-// contra la suma cruda de la fuente, leída aparte y SIN clasificar (renglones de
-// factura para las seis, venta diaria por artículo para Multifashion; facturas
-// suman, notas de crédito restan). Y que las filas + lo que no se dibuja den el
-// total. Sale con código 1 si una sola pieza no cuadra.
+// Por empresa (y Fashion Group = las seis): el total de la tarjeta
+// (`leerVendidoPorTipo` + `agruparPorTipo`) contra la suma cruda de la fuente,
+// leída aparte y SIN agrupar (renglones de factura para las seis, venta diaria
+// por artículo para Multifashion; facturas suman, notas de crédito restan). Y
+// que las filas den el total. Sale con código 1 si una pieza o un centavo no cuadra.
 import fs from "fs";
 
 for (const l of fs.readFileSync(".env.local", "utf8").split("\n")) {
@@ -20,7 +20,7 @@ for (const l of fs.readFileSync(".env.local", "utf8").split("\n")) {
   const { leerTodoPaginado } = await import("../src/lib/supabase-paginado");
   const { hoyPanama } = await import("../src/lib/fecha-panama");
   const { B2B_EMPRESA_KEYS } = await import("../src/lib/empresa-mapping");
-  const { agruparPorTipo, periodoTipoValido, rangoPeriodoTipo, OTROS } = await import("../src/lib/vista-general/vendido-por-tipo");
+  const { agruparPorTipo, periodoTipoValido, rangoPeriodoTipo, margenTexto } = await import("../src/lib/vista-general/vendido-por-tipo");
   const { leerVendidoPorTipo } = await import("../src/lib/vista-general/vendido-por-tipo-server");
 
   const periodo = periodoTipoValido(process.argv[2], hoyPanama());
@@ -29,44 +29,45 @@ for (const l of fs.readFileSync(".env.local", "utf8").split("\n")) {
   siguiente.setUTCDate(siguiente.getUTCDate() + 1);
   const finExcl = `${siguiente.toISOString().slice(0, 10)}T00:00:00-05:00`;
 
-  async function crudo(empresa: string): Promise<number> {
+  async function crudo(empresa: string): Promise<{ piezas: number; venta: number }> {
     if (empresa === "american_classic") {
-      const f = await leerTodoPaginado<{ tipo: string; cantidad_total: number }>("diario", (c, d, h) =>
-        supabaseServer.from("switch_articulo_diario").select("tipo, cantidad_total", c ? { count: "exact" } : {})
+      const f = await leerTodoPaginado<{ tipo: string; cantidad_total: number; venta_total: number }>("diario", (c, d, h) =>
+        supabaseServer.from("switch_articulo_diario").select("tipo, cantidad_total, venta_total", c ? { count: "exact" } : {})
           .eq("empresa_key", empresa).gte("fecha", desde).lte("fecha", hasta).order("id").range(d, h), undefined, 6);
-      return f.reduce((s, r) => s + (r.tipo === "NC" ? -1 : 1) * Number(r.cantidad_total), 0);
+      const s = (r: { tipo: string }) => (r.tipo === "NC" ? -1 : 1);
+      return { piezas: f.reduce((a, r) => a + s(r) * Number(r.cantidad_total), 0), venta: f.reduce((a, r) => a + s(r) * Number(r.venta_total), 0) };
     }
-    const f = await leerTodoPaginado<{ tipo_comprobante: string; cantidad: number }>("lineas", (c, d, h) =>
-      supabaseServer.from("switch_factura_lineas").select("tipo_comprobante, cantidad", c ? { count: "exact" } : {})
+    const f = await leerTodoPaginado<{ tipo_comprobante: string; cantidad: number; subtotal_con_descuento: number }>("lineas", (c, d, h) =>
+      supabaseServer.from("switch_factura_lineas").select("tipo_comprobante, cantidad, subtotal_con_descuento", c ? { count: "exact" } : {})
         .eq("empresa_key", empresa).gte("fecha", `${desde}T00:00:00-05:00`).lt("fecha", finExcl).order("id").range(d, h), undefined, 6);
-    return f.reduce((s, r) => s + (r.tipo_comprobante === "Nota de Crédito" ? -1 : 1) * Number(r.cantidad), 0);
+    const s = (r: { tipo_comprobante: string }) => (r.tipo_comprobante === "Nota de Crédito" ? -1 : 1);
+    return { piezas: f.reduce((a, r) => a + s(r) * Number(r.cantidad), 0), venta: f.reduce((a, r) => a + s(r) * Number(r.subtotal_con_descuento), 0) };
   }
 
   console.log(`Vendido por tipo · ${periodo} · ${desde} → ${hasta}`);
   let malas = 0;
-  for (const empresa of [...B2B_EMPRESA_KEYS, "american_classic"]) {
-    const arts = await leerVendidoPorTipo([empresa], desde, hasta);
-    const r = agruparPorTipo(arts);
-    const fuente = await crudo(empresa);
-    const dibujado = r.filas.reduce((s, f) => s + f.piezas, 0);
-    const otros = arts.filter((a) => r.visible(a.tipo) === OTROS).reduce((s, a) => s + a.piezas, 0);
-    // Lo que se ve en la tarjeta: las barras + la línea de «Otros» negativo (`otrosNegativo`).
-    // Un «Otros» en 0 exacto no se dibuja ni se dice (no cambia la suma).
-    const ok = Math.abs(r.total - fuente) < 0.001 && Math.abs(dibujado + r.otrosNegativo - r.total) < 0.001;
+  const casos: [string, readonly string[]][] = [
+    ...[...B2B_EMPRESA_KEYS, "american_classic"].map((e) => [e, [e]] as [string, readonly string[]]),
+    ["Fashion Group", B2B_EMPRESA_KEYS],
+  ];
+  for (const [nombre, empresas] of casos) {
+    const r = agruparPorTipo(await leerVendidoPorTipo(empresas, desde, hasta));
+    const fuente = { piezas: 0, venta: 0 };
+    for (const e of empresas) {
+      const c = await crudo(e);
+      fuente.piezas += c.piezas;
+      fuente.venta += c.venta;
+    }
+    const filasP = r.filas.reduce((s, f) => s + f.piezas, 0);
+    const filasV = r.filas.reduce((s, f) => s + f.venta, 0);
+    const ok =
+      Math.abs(r.total.piezas - fuente.piezas) < 0.001 && Math.abs(r.total.venta - fuente.venta) < 0.01 &&
+      Math.abs(filasP - r.total.piezas) < 0.001 && Math.abs(filasV - r.total.venta) < 0.01;
     if (!ok) malas += 1;
-    const pct = r.total > 0 ? ((otros / r.total) * 100).toFixed(1) : "—";
-    // 28-nov-2026: con las formas viejas clasificadas, Active Wear y Joystep tienen menos de 2 % en «Otros» en 2025.
-    if (periodo === "a2025" && (empresa === "active_wear" || empresa === "joystep") && otros / r.total > 0.02) malas += 1;
-    console.log(`${ok ? "✓" : "✗"} ${empresa.padEnd(18)} tarjeta ${r.total.toFixed(0).padStart(7)} · fuente ${fuente.toFixed(0).padStart(7)} · Otros ${otros.toFixed(0)} (${pct}%) · ${r.filas.map((f) => `${f.tipo} ${f.piezas}`).join(" · ")}`);
+    console.log(
+      `${ok ? "✓" : "✗"} ${nombre.padEnd(18)} piezas ${r.total.piezas.toFixed(0)} (fuente ${fuente.piezas.toFixed(0)}) · venta ${r.total.venta.toFixed(2)} (fuente ${fuente.venta.toFixed(2)}) · utilidad ${(r.total.utilidad ?? 0).toFixed(0)} ${margenTexto(r.total.margen)}`,
+    );
+    for (const f of r.filas) console.log(`     ${f.tipo.padEnd(28)} ${f.venta.toFixed(0).padStart(9)} · ${f.piezas.toFixed(0).padStart(7)} pzs · ${(f.utilidad ?? 0).toFixed(0).padStart(8)} ${margenTexto(f.margen)}`);
   }
-  // Fashion Group: las seis juntas, con los tipos del mismo nombre sumados y
-  // «Camisetas» dentro de «Ropa» (SE_SUMA_A). El total = la suma de las seis.
-  const seis = await leerVendidoPorTipo(B2B_EMPRESA_KEYS, desde, hasta);
-  const g = agruparPorTipo(seis);
-  let fuenteSeis = 0;
-  for (const e of B2B_EMPRESA_KEYS) fuenteSeis += await crudo(e);
-  const okG = Math.abs(g.total - fuenteSeis) < 0.001 && !g.filas.some((f) => f.tipo === "Camisetas");
-  if (!okG) malas += 1;
-  console.log(`${okG ? "✓" : "✗"} ${"Fashion Group".padEnd(18)} tarjeta ${g.total.toFixed(0).padStart(7)} · fuente ${fuenteSeis.toFixed(0).padStart(7)} · ${g.filas.map((f) => `${f.tipo} ${f.piezas}`).join(" · ")}`);
   process.exit(malas ? 1 : 0);
 })();

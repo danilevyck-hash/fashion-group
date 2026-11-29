@@ -32,7 +32,6 @@ import {
   cambioEnPuntos,
   margenMesAMes,
   DIAS_PEDIDO_ATRASADO,
-  MULTIFASHION,
   VALOR_GRUPO,
   empresaValida,
   empresasDe,
@@ -98,13 +97,13 @@ export default function VistaGeneralHoy() {
           </button>
         </div>
       ) : (
-        <Tarjetas data={data} empresa={empresa} puede={puede} onEmpresa={setEmpresaUrl} />
+        <Tarjetas data={data} empresa={empresa} puede={puede} />
       )}
     </div>
   );
 }
 
-function Tarjetas({ data, empresa, puede, onEmpresa }: { data: VistaGeneralHoyData; empresa: string; puede: (k: string) => boolean; onEmpresa: (v: string) => void }) {
+function Tarjetas({ data, empresa, puede }: { data: VistaGeneralHoyData; empresa: string; puede: (k: string) => boolean }) {
   const keys = useMemo(() => empresasDe(empresa), [empresa]);
   const r = useMemo(() => resumir(keys, data), [keys, data]);
   const destino = (d: Destino) => (puede(moduloDe(d, empresa)) ? enlaceDe(d, empresa) : null);
@@ -321,12 +320,7 @@ function Tarjetas({ data, empresa, puede, onEmpresa }: { data: VistaGeneralHoyDa
         <p data-no-lo-maneja className="mt-3 text-sm text-gray-500">No lo maneja en el sistema: {noManeja.join(" · ")}</p>
       )}
 
-      {empresa === VALOR_GRUPO && (
-        <div className="mt-4 divide-y divide-gray-100 overflow-hidden rounded-[14px] border border-gray-200 bg-white">
-          <FilaAparte data={data} k={BOSTON} nombre="Confecciones Boston" onEmpresa={onEmpresa} />
-          <FilaAparte data={data} k={MULTIFASHION} nombre="Multifashion" onEmpresa={onEmpresa} />
-        </div>
-      )}
+      {/* Boston y Multifashion solo se ven al elegirlas en el selector (Daniel, 29-nov-2026): sin filas aparte bajo «Fashion Group». */}
 
       <p className="mt-4 text-center text-sm text-gray-500">▲▼ contra los mismos días de {data.anio - 1}</p>
     </>
@@ -470,40 +464,6 @@ function Paso({ n, rotulo }: { n: number; rotulo: string }) {
 
 function SinMedir() {
   return <p className="mt-1 text-sm text-gray-500">No se pudo medir</p>;
-}
-
-/** Boston y Multifashion, aparte del grupo. Tocar la fila elige esa empresa. */
-function FilaAparte({ data, k, nombre, onEmpresa }: { data: VistaGeneralHoyData; k: string; nombre: string; onEmpresa: (v: string) => void }) {
-  const r = resumir([k], data);
-  const extra =
-    k === BOSTON
-      ? `Por cobrar ${r.cxc.estado === "ok" ? montoCorto(r.cxc.valor.total) : "—"}`
-      : `Inventario ${r.inventario.estado === "ok" ? montoCorto(r.inventario.valor.costo) : "—"}`;
-  return (
-    <button
-      type="button"
-      data-fila-aparte={k}
-      onClick={() => {
-        onEmpresa(k);
-        window.scrollTo({ top: 0 });
-      }}
-      className="flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-gray-50"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-gray-900">{nombre}</span>
-        <span className="block text-sm tabular-nums text-gray-500">{extra}</span>
-      </span>
-      <span className="text-right">
-        <span className="block text-base font-semibold tabular-nums text-gray-900">{r.ventasMes ? montoCorto(r.ventasMes.actual) : "—"}</span>
-        {r.ventasMes?.pct != null && (
-          <span className={`block text-sm font-medium tabular-nums ${r.ventasMes.pct >= 0 ? "text-green-700" : "text-red-700"}`}>
-            {r.ventasMes.pct >= 0 ? "▲ +" : "▼ −"}
-            {porcentaje(Math.abs(r.ventasMes.pct))}
-          </span>
-        )}
-      </span>
-    </button>
-  );
 }
 
 function Esqueleto() {
