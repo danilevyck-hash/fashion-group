@@ -953,6 +953,96 @@ export async function fetchIngresosMercancia(
  * despojo sin necesidad. Best-effort: nunca lanza — el trabajo ya está hecho y
  * un fallo al cerrar no puede convertir una corrida buena en una fallida.
  */
+// ─── EXISTENCIA FÍSICA (29-nov-2026, Vista general › Inventario) ─────────────
+//
+// Stock › Reporte de inventario (`/reportestock/listadoinventario`, DataTables).
+// Es la única vía en bloque a la EXISTENCIA: `/apiarticulos/lista` solo trae la
+// disponibilidad (existencia − apartado en pedidos) y `/stock` va de a uno.
+// Medido el 29-nov-2026 en active_shoes (100297251): `saldoTotal` = 180 es la
+// existencia, `total` = 120 la disponibilidad; `costoTotal` = saldoTotal ×
+// costoPromedio. Los números llegan con coma de miles («3,951.00»).
+
+export interface FilaExistencia {
+  codigo: string;
+  existencia: number | null;
+  disponible: number | null;
+  costoPromedio: number | null;
+}
+
+const REPORTE_INVENTARIO = "/reportestock/listadoinventario";
+const INVENTARIO_PAGINA = 2000;
+
+/** «3,951.00» → 3951. PURA. */
+export function numeroDelPanel(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const n = Number(String(v).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Una fila del reporte → la forma nuestra. PURA. */
+export function filaDeExistencia(r: Record<string, unknown>): FilaExistencia | null {
+  const codigo = String(r.codigo ?? "").trim();
+  if (!codigo) return null;
+  return {
+    codigo,
+    existencia: numeroDelPanel(r.saldoTotal),
+    disponible: numeroDelPanel(r.total),
+    costoPromedio: numeroDelPanel(r.costoPromedio),
+  };
+}
+
+/** El reporte entero, sucursal principal. Lanza si lo leído no cuadra con `recordsTotal`. */
+export async function fetchExistenciaInventario(session: WebSession): Promise<FilaExistencia[]> {
+  const { empresaKey, baseUrl, cookies } = session;
+  const { res: pgRes, text: pgHtml } = await webFetch(`${baseUrl}${REPORTE_INVENTARIO}`, cookies, { headers: { Accept: "text/html" } });
+  if (pgRes.status !== 200) throw new SwitchWebError(empresaKey, "inventario-page", `${REPORTE_INVENTARIO} devolvió ${pgRes.status}`);
+  const token = extractToken(pgHtml);
+  if (!token) throw new SwitchWebError(empresaKey, "inventario-token", "no se encontró el _token del reporte");
+
+  const pedir = async (start: number) => {
+    const p = new URLSearchParams({
+      draw: "1", start: String(start), length: String(INVENTARIO_PAGINA),
+      "order[0][column]": "0", "order[0][dir]": "asc",
+      currentPage: String(Math.floor(start / INVENTARIO_PAGINA) + 1), _token: token,
+      // `sucursalId` es un <select multiple>: el servidor exige un ARRAY JSON.
+      sucursalId: '["1"]', ordenadoPor: "01", articuloTipo: "",
+      proveedores: "[]", articulos: "[]", marcas: "[]", rubros: "[]", subrubros: "[]",
+      costos: "true", filtroInventario: "",
+    });
+    const { res, text } = await webFetch(`${baseUrl}${REPORTE_INVENTARIO}`, cookies, {
+      method: "POST",
+      body: p.toString(),
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        "X-Requested-With": "XMLHttpRequest", Accept: "application/json",
+        Origin: baseUrl, Referer: `${baseUrl}${REPORTE_INVENTARIO}`,
+      },
+    });
+    return jsonDeSwitch(empresaKey, "inventario-datos", text, res.status);
+  };
+
+  const primera = await pedir(0);
+  const total = Number(primera.recordsTotal ?? 0);
+  const filas: FilaExistencia[] = [];
+  let leidas = 0;
+  for (let start = 0, pagina = primera; ; ) {
+    const lote = Array.isArray(pagina.data) ? (pagina.data as Record<string, unknown>[]) : [];
+    if (lote.length === 0) break;
+    leidas += lote.length;
+    for (const r of lote) {
+      const f = filaDeExistencia(r);
+      if (f) filas.push(f);
+    }
+    start += INVENTARIO_PAGINA;
+    if (start >= total) break;
+    pagina = await pedir(start);
+  }
+  if (total === 0 || leidas !== total) {
+    throw new SwitchWebError(empresaKey, "inventario-datos", `el reporte trajo ${leidas} de ${total} filas — no se escribe a medias`);
+  }
+  return filas;
+}
+
 export async function cerrarSesionWeb(session: WebSession): Promise<void> {
   try {
     await webFetch(`${session.baseUrl}/users/logout`, session.cookies, {

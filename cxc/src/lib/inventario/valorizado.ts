@@ -69,6 +69,10 @@ export interface FilaArticuloInfo {
   costo_api: number | string | null;
   precio_etiqueta: number | string | null;
   synced_at: string | null;
+  /** Del panel (`syncExistenciaFisica`); valen si `existencia_at >= synced_at`. */
+  existencia_fisica?: number | string | null;
+  costo_promedio?: number | string | null;
+  existencia_at?: string | null;
 }
 
 /** El inventario de UNA empresa. */
@@ -91,6 +95,8 @@ export interface InventarioEmpresa {
   sinCostoUnidades: number;
   /** Sobreventa registrada en Switch (negativo). Nunca entra al valor. */
   unidadesNegativas: number;
+  /** A precio de etiqueta, sobre la DISPONIBILIDAD (existencia − apartado en pedidos). */
+  precioDisponible?: number;
   /** Cuándo se trajo de Switch (ISO), o `null`. */
   medidoEn: string | null;
 }
@@ -163,13 +169,19 @@ export function agregarEmpresa(key: string, filas: readonly FilaArticuloInfo[]):
     sinCostoArticulos: 0,
     sinCostoUnidades: 0,
     unidadesNegativas: 0,
+    precioDisponible: 0,
     medidoEn: null,
   };
   for (const f of filas) {
     acc.articulos += 1;
-    const e = num(f.existencia);
-    const c = num(f.costo_api);
+    // La MISMA regla que las funciones SQL: lo del panel vale si es de la misma corrida.
+    const fresca = !!f.existencia_at && !!f.synced_at && Date.parse(String(f.existencia_at)) >= Date.parse(String(f.synced_at));
+    const d = num(f.existencia);
+    const e = fresca ? (num(f.existencia_fisica) ?? d) : d;
+    const cp = num(f.costo_promedio);
+    const c = fresca && cp !== null && cp !== 0 ? cp : num(f.costo_api);
     const p = num(f.precio_etiqueta);
+    if (e !== null && e > 0 && d !== null && d > 0 && p !== null) acc.precioDisponible = (acc.precioDisponible ?? 0) + Math.min(d, e) * p;
     if (e !== null && e > 0) {
       acc.conStock += 1;
       acc.unidades += e;
@@ -183,9 +195,12 @@ export function agregarEmpresa(key: string, filas: readonly FilaArticuloInfo[]):
       acc.unidadesNegativas += e;
     }
     const s = f.synced_at ? String(f.synced_at) : null;
-    // El sello de la EMPRESA es el más VIEJO de sus filas: si una parte del
-    // catálogo quedó sin refrescar, la frescura del conjunto es la de esa parte.
-    if (s && (acc.medidoEn === null || s < acc.medidoEn)) acc.medidoEn = s;
+    // El sello de la EMPRESA es el de su ÚLTIMA corrida (el más nuevo), igual
+    // que la RPC desde el 29-nov-2026: los artículos que Switch ya no lista
+    // conservan su sello viejo para siempre, y con el más viejo Vistana parecía
+    // parada en el 9-sep con el cron corriendo bien cada noche. Una corrida es
+    // todo o nada (guard de barrido corto), así que el más nuevo es la corrida.
+    if (s && (acc.medidoEn === null || s > acc.medidoEn)) acc.medidoEn = s;
   }
   return redondearEmpresa(acc);
 }
@@ -199,7 +214,7 @@ export function agregarEmpresa(key: string, filas: readonly FilaArticuloInfo[]):
  * filas suman un centavo distinto que el total y la pantalla se contradice.
  */
 function redondearEmpresa(e: InventarioEmpresa): InventarioEmpresa {
-  return { ...e, costo: Math.round(e.costo * 100) / 100, precio: Math.round(e.precio * 100) / 100 };
+  return { ...e, costo: Math.round(e.costo * 100) / 100, precio: Math.round(e.precio * 100) / 100, precioDisponible: Math.round((e.precioDisponible ?? 0) * 100) / 100 };
 }
 
 /** Filas crudas (todas las empresas) → el agregado completo. PURO. */
@@ -310,6 +325,7 @@ export function descontarFantasmas(
     sinCostoArticulos: e.sinCostoArticulos - (f?.sinCostoArticulos ?? 0),
     sinCostoUnidades: e.sinCostoUnidades - (f?.sinCostoUnidades ?? 0),
     unidadesNegativas: e.unidadesNegativas - (f?.unidadesNegativas ?? 0),
+    precioDisponible: r2((e.precioDisponible ?? 0) - (f?.precioDisponible ?? 0)),
     medidoEn: medidoEn ?? e.medidoEn,
   };
 }

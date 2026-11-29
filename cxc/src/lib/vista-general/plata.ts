@@ -22,6 +22,8 @@ export interface Ritmo12m {
 export interface Plata {
   /** Inventario a precio de etiqueta. */
   venta: Celda<number>;
+  /** Inventario a la venta sobre la disponibilidad; `null` si no se midió. */
+  ventaDisponible: number | null;
   costo: Celda<number>;
   cxc: Celda<number>;
   cxp: Celda<number>;
@@ -54,8 +56,10 @@ export function resumirPlata(keys: readonly string[], r: Resumen, data: Pick<Vis
   const ritmo = ritmos.every((x) => x != null)
     ? (ritmos as Ritmo12m[]).reduce((a, b) => ({ venta: a.venta + b.venta, ventaConItbms: a.ventaConItbms + b.ventaConItbms, costo: a.costo + b.costo }))
     : null;
+  const pd = r.inventario.estado === "ok" ? r.inventario.valor.precioDisponible : undefined;
   return {
     venta,
+    ventaDisponible: pd ?? null,
     costo,
     cxc,
     cxp,
@@ -67,4 +71,9 @@ export function resumirPlata(keys: readonly string[], r: Resumen, data: Pick<Vis
 
 /** «2,8 meses de inventario» (coma decimal, como el mockup aprobado). */
 export const mesesTexto = (m: number): string => `${m.toFixed(1).replace(".", ",")} meses de inventario`;
+/** «Apartado en pedidos $X (disponible $Y)», o null si no hay nada apartado. */
+export function apartadoTexto(venta: number, disponible: number, fmt: (n: number) => string): string | null {
+  const apartado = venta - disponible;
+  return apartado >= 1 ? `Apartado en pedidos ${fmt(apartado)} (disponible ${fmt(disponible)})` : null;
+}
 export const diasTexto = (d: number): string => `${Math.round(d)} días de cobro`;

@@ -230,7 +230,7 @@ async function leerInventario(ahoraMs: number, hoy: string): Promise<Map<string,
         costo: e.costo,
         unidades: e.unidades,
         antiguedad: ant ? (ant.get(e.key) ?? { nuevo: 0, viejo: 0, sinFecha: 0 }) : undefined,
-        ...(VG_PLATA_2026_11 ? { precio: e.precio, porTipo: tipos?.get(e.key) } : {}),
+        ...(VG_PLATA_2026_11 ? { precio: e.precio, precioDisponible: e.precioDisponible, porTipo: tipos?.get(e.key) } : {}),
       },
     ]),
   );

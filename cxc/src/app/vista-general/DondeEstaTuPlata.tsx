@@ -12,7 +12,7 @@ import Link from "next/link";
 import { BottomSheet } from "@/components/ui";
 import { DIAS_INVENTARIO_NUEVO } from "@/lib/ui/inventario-90-dias-2026-11";
 import { montoCorto, type Celda, type Resumen } from "@/lib/vista-general/hoy";
-import { diasTexto, mesesTexto, type Plata } from "@/lib/vista-general/plata";
+import { apartadoTexto, diasTexto, mesesTexto, type Plata } from "@/lib/vista-general/plata";
 import { agruparInventarioPorTipo, rotuloCampo } from "@/lib/vista-general/inventario-por-tipo";
 
 type Detalle = "inventario" | "cxc" | "cxp" | null;
@@ -55,6 +55,10 @@ export default function DondeEstaTuPlata({
         <Renglon onTocar={() => setAbierto("inventario")} etiqueta="Inventario">
           <Linea rotulo="Inventario a la venta" c={plata.venta} grande />
           <Linea rotulo="Inventario al costo" c={plata.costo} />
+          {plata.venta.estado === "ok" && plata.ventaDisponible != null && (() => {
+            const t = apartadoTexto(plata.venta.valor, plata.ventaDisponible, montoCorto);
+            return t ? <p className="text-sm tabular-nums text-gray-500">{t}</p> : null;
+          })()}
           {plata.meses != null && <p className="text-sm tabular-nums text-gray-500">{mesesTexto(plata.meses)}</p>}
         </Renglon>
       )}

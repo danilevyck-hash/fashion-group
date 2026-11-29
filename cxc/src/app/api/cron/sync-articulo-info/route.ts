@@ -43,6 +43,7 @@ import { logoutAllSwitchSessions } from "@/lib/switch-api/client";
 import { EMPRESAS_ARTICULO_INFO, syncArticuloInfo, type ArticuloInfoSyncResult } from "@/lib/switch-api/sync-articulo-info";
 import { recordCronHeartbeat } from "@/lib/cron-telemetry";
 import { alertSwitchCronErrors } from "@/lib/switch-api/alert-policy";
+import { syncExistenciaFisica, type ExistenciaResult } from "@/lib/switch-api/sync-existencia-web";
 
 export const dynamic = "force-dynamic";
 // Techo del plan (Pro + Fluid). Medido: 155 s por empresa del tamaño de
@@ -56,6 +57,7 @@ interface ResultadoEmpresa {
   ok: boolean;
   error?: string;
   resultado?: ArticuloInfoSyncResult;
+  existencia?: ExistenciaResult;
 }
 
 async function handleCron(req: NextRequest): Promise<NextResponse> {
@@ -94,7 +96,10 @@ async function handleCron(req: NextRequest): Promise<NextResponse> {
   for (const empresaKey of crudas) {
     try {
       const r = await syncArticuloInfo(empresaKey, "cron");
-      results.push({ empresaKey, ok: true, resultado: r });
+      // La EXISTENCIA física (Vista general) por el panel web, después del API
+      // de la misma empresa: solo aquí, nunca desde el botón de Referencia.
+      const existencia = r.syncedAt ? await syncExistenciaFisica(empresaKey, r.syncedAt) : undefined;
+      results.push({ empresaKey, ok: true, resultado: r, existencia });
       if (!r.tablaLista) {
         // Patrón tommy-catalogo: mientras la DDL no corra, se omite limpio sin
         // tocar Switch (el propio sync ya lo dejó anotado en el log/console).

@@ -75,6 +75,7 @@ interface FilaRpc {
   scu: number | string;
   neg: number | string;
   m: string | null;
+  pd?: number | string;
 }
 
 const n0 = (v: unknown): number => num(v) ?? 0;
@@ -93,6 +94,7 @@ function deRpc(r: FilaRpc): InventarioEmpresa {
     sinCostoArticulos: n0(r.sca),
     sinCostoUnidades: n0(r.scu),
     unidadesNegativas: n0(r.neg),
+    precioDisponible: Math.round(n0(r.pd) * 100) / 100,
     medidoEn: r.m,
   };
 }
@@ -134,7 +136,7 @@ async function leerFantasmas(empresa: string, inicio: string): Promise<FilaArtic
   return leerTodoPaginado<FilaArticuloInfo>(`switch_articulo_info (no vino en la corrida, ${empresa})`, (pedirCount, desde, hasta) =>
     supabaseServer
       .from("switch_articulo_info")
-      .select("empresa_key, existencia, costo_api, precio_etiqueta, synced_at", pedirCount ? { count: "exact" } : {})
+      .select("empresa_key, existencia, costo_api, precio_etiqueta, synced_at, existencia_fisica, costo_promedio, existencia_at", pedirCount ? { count: "exact" } : {})
       .eq("empresa_key", empresa)
       .lt("synced_at", inicio)
       .order("codigo", { ascending: true })
@@ -194,7 +196,7 @@ export async function leerInventarioValorizado(
       supabaseServer
         .from("switch_articulo_info")
         .select(
-          "empresa_key, existencia, costo_api, precio_etiqueta, synced_at",
+          "empresa_key, existencia, costo_api, precio_etiqueta, synced_at, existencia_fisica, costo_promedio, existencia_at",
           pedirCount ? { count: "exact" } : {},
         )
         // Orden ESTABLE para paginar: la PK es (empresa_key, codigo).
