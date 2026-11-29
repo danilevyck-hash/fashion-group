@@ -11,6 +11,8 @@ import { FACTURADOS_QUITAR_2026_11, claveQuitada, separarQuitadas } from "@/lib/
 import { FACTURADOS_ANTERIORES_2026_11, esAnterior } from "@/lib/ui/facturados-anteriores-2026-11";
 import { FACTURADOS_POR_CLIENTE_2026_11 } from "@/lib/ui/facturados-por-cliente-2026-11";
 import { pedidoDeReferencia } from "@/lib/guias/pedidos-flujo-simple";
+import { FACTURADOS_SIN_ANULADAS_2026_11, claveAnulada, facturasAnuladas } from "@/lib/ui/facturados-anuladas-nc-2026-11";
+import { TIPO_VENTA_RESTA } from "@/lib/ventas/tipos-comprobante";
 
 export interface FacturadoLeido {
   empresa_key: string;
@@ -47,6 +49,7 @@ interface FilaFactura {
   secuencial: string;
   fecha: string;
   subtotal: number | string | null;
+  total: number | string | null;
   cliente_switch_id: number | null;
   cliente_nombre: string | null;
   pedido_referencia: string | null;
@@ -114,11 +117,11 @@ export async function leerFacturadosSinGuia(
   desdeDia: string = primerDiaDeFacturados(hoyPanama()),
 ): Promise<FacturadoLeido[]> {
   if (empresas.length === 0) return [];
-  const [facturas, renglones] = await Promise.all([
+  const [facturas, renglones, notas] = await Promise.all([
     leerTodoPaginado<FilaFactura>("switch_facturas (facturados)", (pedirCount, desde, hasta) =>
       supabaseServer
         .from("switch_facturas")
-        .select("id, empresa_key, secuencial, fecha, subtotal, cliente_switch_id, cliente_nombre, pedido_referencia, pedido_leido_en", pedirCount ? { count: "exact" } : {})
+        .select("id, empresa_key, secuencial, fecha, subtotal, total, cliente_switch_id, cliente_nombre, pedido_referencia, pedido_leido_en", pedirCount ? { count: "exact" } : {})
         .in("empresa_key", [...empresas])
         .eq("tipo_comprobante", TIPO_FACTURA)
         .gte("fecha", desdeIso(desdeDia))
@@ -126,9 +129,12 @@ export async function leerFacturadosSinGuia(
         .range(desde, hasta),
     ),
     leerRenglonesVivos(),
+    leerNotasDeCredito(empresas, desdeDia),
   ]);
   const indice = indiceEnGuia(renglones);
-  const sinGuia = facturas.filter((f) => !esCobroSuelto(f) && !estaEnGuia(indice, f.empresa_key, f.secuencial));
+  // La anulada con nota de crédito sale sola (`FACTURADOS_SIN_ANULADAS_2026_11`); se empareja ANTES del filtro de guía.
+  const anuladas = facturasAnuladas(facturas, notas);
+  const sinGuia = facturas.filter((f) => !anuladas.has(claveAnulada(f)) && !esCobroSuelto(f) && !estaEnGuia(indice, f.empresa_key, f.secuencial));
   if (sinGuia.length === 0) return [];
 
   // El CÓDIGO del cliente sale del puente por ID, nunca del nombre.
@@ -187,6 +193,22 @@ export async function leerFacturadosSinGuia(
     })
     // Sin código no se puede saber si es el mostrador o D-108: se muestra (falla abierta).
     .filter((f) => f.cliente_codigo == null || entraEnFacturados(f.cliente_codigo));
+}
+
+/** Las notas de crédito de la ventana (solo con `FACTURADOS_SIN_ANULADAS_2026_11`). */
+// ponytail: una NC del primer día que anuló una factura de ANTES de la ventana podría emparejar otra igual de adentro; leer facturas 7 días antes si llega a pasar.
+async function leerNotasDeCredito(empresas: readonly string[], desdeDia: string): Promise<FilaFactura[]> {
+  if (!FACTURADOS_SIN_ANULADAS_2026_11) return [];
+  return leerTodoPaginado<FilaFactura>("switch_facturas (facturados, NC)", (pedirCount, desde, hasta) =>
+    supabaseServer
+      .from("switch_facturas")
+      .select("id, empresa_key, secuencial, fecha, subtotal, total, cliente_switch_id, cliente_nombre, pedido_referencia, pedido_leido_en", pedirCount ? { count: "exact" } : {})
+      .in("empresa_key", [...empresas])
+      .eq("tipo_comprobante", TIPO_VENTA_RESTA)
+      .gte("fecha", desdeIso(desdeDia))
+      .order("id", { ascending: true })
+      .range(desde, hasta),
+  );
 }
 
 /**
