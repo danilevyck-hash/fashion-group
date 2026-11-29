@@ -9,6 +9,8 @@ import { TIPO_FACTURA } from "@/lib/guias/atajos-facturas";
 import { entraEnFacturados, primerDiaDeFacturados, esCobroSuelto, estaEnGuia, indiceEnGuia } from "@/lib/guias/facturados-sin-guia";
 import { FACTURADOS_QUITAR_2026_11, claveQuitada, separarQuitadas } from "@/lib/ui/facturados-quitar-2026-11";
 import { FACTURADOS_ANTERIORES_2026_11, esAnterior } from "@/lib/ui/facturados-anteriores-2026-11";
+import { FACTURADOS_POR_CLIENTE_2026_11 } from "@/lib/ui/facturados-por-cliente-2026-11";
+import { pedidoDeReferencia } from "@/lib/guias/pedidos-flujo-simple";
 
 export interface FacturadoLeido {
   empresa_key: string;
@@ -19,6 +21,8 @@ export interface FacturadoLeido {
   cliente_nombre: string | null;
   /** Bultos de sus etiquetas vivas; null = sin etiquetar. */
   bultos: number | null;
+  /** Bultos que bodega anotó en su pedido (por `pedido_referencia` exacto, misma empresa); null = sin dato. */
+  bultos_pedido?: number | null;
 }
 
 /** Una factura quitada a mano de Facturados (`guias_facturas_quitadas`). */
@@ -157,6 +161,7 @@ export async function leerFacturadosSinGuia(
           .range(desde, hasta),
     ),
   ]);
+  const delPedido = FACTURADOS_POR_CLIENTE_2026_11 ? await bultosDePedidos(empresas, sinGuia) : null;
   const cliente = new Map(clientes.map((c) => [`${c.empresa_key}:${c.cliente_switch_id}`, c]));
   const bultos = new Map<string, number>();
   for (const e of etiquetas) {
@@ -177,8 +182,40 @@ export async function leerFacturadosSinGuia(
         cliente_codigo: c?.codigo ?? null,
         cliente_nombre: c?.nombre ?? f.cliente_nombre,
         bultos: b ? b : null,
+        ...(delPedido ? { bultos_pedido: delPedido.get(`${f.empresa_key}|${pedidoDeReferencia(f.pedido_referencia)}`) ?? null } : {}),
       };
     })
     // Sin código no se puede saber si es el mostrador o D-108: se muestra (falla abierta).
     .filter((f) => f.cliente_codigo == null || entraEnFacturados(f.cliente_codigo));
+}
+
+/**
+ * Los bultos que bodega anotó al marcar Preparado, amarrados por el N.° de
+ * pedido EXACTO de la factura (`16-000002463` = pedido 2463 de la MISMA
+ * empresa), como en Etiquetas: Preparado o Recibido (al facturarse se cierra
+ * solo). Falla ABIERTA: sin lectura, sin bultos del pedido («—»).
+ */
+async function bultosDePedidos(empresas: readonly string[], facturas: readonly FilaFactura[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const ids = [...new Set(facturas.map((f) => pedidoDeReferencia(f.pedido_referencia)).filter((n): n is number => n != null))];
+  if (ids.length === 0) return out;
+  try {
+    const filas = await leerTodoPaginado<{ empresa_key: string; pedido_switch_id: number; bultos: number | null }>(
+      "pedidos_bodega_estado (facturados)",
+      (pedirCount, desde, hasta) =>
+        supabaseServer
+          .from("pedidos_bodega_estado")
+          .select("empresa_key, pedido_switch_id, bultos", pedirCount ? { count: "exact" } : {})
+          .in("empresa_key", [...empresas])
+          .in("pedido_switch_id", ids)
+          .in("estado", ["preparado", "recibido"])
+          .order("empresa_key", { ascending: true })
+          .order("pedido_switch_id", { ascending: true })
+          .range(desde, hasta),
+    );
+    for (const r of filas) if (r.bultos) out.set(`${r.empresa_key}|${r.pedido_switch_id}`, r.bultos);
+  } catch (e) {
+    console.error("[guias/facturados] bultos del pedido:", e instanceof Error ? e.message : String(e));
+  }
+  return out;
 }

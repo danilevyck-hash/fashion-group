@@ -55,6 +55,7 @@ import PipelinePedidos from "./PipelinePedidos";
 import FacturadosLista, { type Facturado, type FacturadoQuitado } from "./FacturadosLista";
 import { claveQuitada } from "@/lib/ui/facturados-quitar-2026-11";
 import { FACTURADOS_ANTERIORES_2026_11, esAnterior } from "@/lib/ui/facturados-anteriores-2026-11";
+import { FACTURADOS_POR_CLIENTE_2026_11, agruparPorCliente, rotuloHabiles } from "@/lib/ui/facturados-por-cliente-2026-11";
 import { facturaParaMostrar } from "@/lib/guias/numero-factura";
 import {
   PEDIDOS_BULTOS_2026_10 as BULTOS,
@@ -749,8 +750,11 @@ export default function PedidosView({
   );
   const vacioDelCentro = `Sin pedidos ${CHIPS.find((c) => c.value === filtro)?.label.toLowerCase() ?? ""}`.trim();
   const etiquetadas = facturadosVisibles.filter((f) => f.bultos).length;
+  const nClientes = FACTURADOS_POR_CLIENTE_2026_11 ? agruparPorCliente(facturadosVisibles).length : 0;
   const lineaDeArriba = esFacturados
-    ? (facturadosVisibles.length === 0 ? "Sin facturas pendientes de guía" : `${facturadosVisibles.length} ${facturadosVisibles.length === 1 ? "factura sin guía" : "facturas sin guía"}${etiquetadas ? ` · ${etiquetadas} ${etiquetadas === 1 ? "etiquetada" : "etiquetadas"}` : ""}`)
+    ? (facturadosVisibles.length === 0 ? "Sin facturas pendientes de guía" : FACTURADOS_POR_CLIENTE_2026_11
+      ? `${nClientes} ${nClientes === 1 ? "cliente" : "clientes"} · ${facturadosVisibles.length} ${facturadosVisibles.length === 1 ? "factura sin guía" : "facturas sin guía"}`
+      : `${facturadosVisibles.length} ${facturadosVisibles.length === 1 ? "factura sin guía" : "facturas sin guía"}${etiquetadas ? ` · ${etiquetadas} ${etiquetadas === 1 ? "etiquetada" : "etiquetadas"}` : ""}`)
     : conConteos
     ? lineaDeResumen(deLaEmpresa, filtro, NOMBRE_DE_LA_PESTANA[filtro as EstadoFlujoSimple], { corta: barra })
     : SIMPLE && PEDIDOS_LINEA_DE_LA_PESTANA
@@ -760,7 +764,7 @@ export default function PedidosView({
     ? facturadosVisibles.map((f) => f.fecha).reduce((m, f) => (f < m ? f : m))
     : null;
   const segundaLinea = esFacturados
-    ? [masViejaFacturada ? `la más vieja, ${haceDiasCorto(masViejaFacturada, hoy)}` : null, ROTULO_VENTANA_FACTURADOS, !barra && facturadosVisibles.some((f) => typeof f.monto === "number") ? "montos sin ITBMS" : null].filter(Boolean).join(" · ")
+    ? [masViejaFacturada ? `la más vieja, ${FACTURADOS_POR_CLIENTE_2026_11 ? rotuloHabiles(masViejaFacturada, hoy) : haceDiasCorto(masViejaFacturada, hoy)}` : null, ROTULO_VENTANA_FACTURADOS, !barra && facturadosVisibles.some((f) => typeof f.monto === "number") ? "montos sin ITBMS" : null].filter(Boolean).join(" · ")
     : lineaMasViejo(deLaEmpresa, filtro, hoy);
   const filaEmpresaCelular = pedidosCelular && NUEVO && hayQueElegirEmpresa && !conConteos ? (
     <div data-fila-empresa className="mb-2 flex">
