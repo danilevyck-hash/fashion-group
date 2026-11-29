@@ -18,13 +18,17 @@ export async function GET(req: NextRequest) {
   const auth = requireRole(req, [...PEDIDOS_VER_ROLES]);
   if (auth instanceof NextResponse) return auth;
   try {
-    const { facturados: filas, quitadas } = await leerFacturadosYQuitadas(empresasQueVe(auth.userName, auth.role));
+    const { facturados: filas, anteriores: viejas, quitadas } = await leerFacturadosYQuitadas(empresasQueVe(auth.userName, auth.role));
     // 🔴 La plata la decide el SERVIDOR: el monto solo viaja para quien ve montos.
-    const facturados = filas.map(({ subtotal, ...f }) => ({ ...f, ...montoDelPedido(auth.userName, subtotal) }));
+    const conMonto = ({ subtotal, ...f }: (typeof filas)[number]) => ({ ...f, ...montoDelPedido(auth.userName, subtotal) });
+    const facturados = filas.map(conMonto);
+    // «Ver anteriores» (29-nov-2026): las que pasaron el corte, aparte; la lista y el número del paso no cambian.
+    const anteriores = viejas.map(conMonto);
     // «Quitar» y «Ver quitadas»: solo admin y secretaria (27-nov-2026).
     const puedeQuitar = puedeQuitarFacturados(auth.role);
     return NextResponse.json({
       facturados,
+      anteriores,
       puedeQuitar,
       quitadas: puedeQuitar ? quitadas.map(({ subtotal: _s, ...q }) => q) : [],
     });

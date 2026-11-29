@@ -8,6 +8,7 @@ import { hoyPanama } from "@/lib/fecha-panama";
 import { TIPO_FACTURA } from "@/lib/guias/atajos-facturas";
 import { entraEnFacturados, primerDiaDeFacturados, esCobroSuelto, estaEnGuia, indiceEnGuia } from "@/lib/guias/facturados-sin-guia";
 import { FACTURADOS_QUITAR_2026_11, claveQuitada, separarQuitadas } from "@/lib/ui/facturados-quitar-2026-11";
+import { FACTURADOS_ANTERIORES_2026_11, esAnterior } from "@/lib/ui/facturados-anteriores-2026-11";
 
 export interface FacturadoLeido {
   empresa_key: string;
@@ -49,7 +50,7 @@ interface FilaFactura {
 }
 
 // La ventana sale de UN solo lugar (`primerDiaDeFacturados`): 5 días hábiles con el corte.
-const desdeIso = (hoy: string) => new Date(`${primerDiaDeFacturados(hoy)}T00:00:00-05:00`).toISOString();
+const desdeIso = (dia: string) => new Date(`${dia}T00:00:00-05:00`).toISOString();
 
 async function leerRenglonesVivos(): Promise<Array<{ empresa: string | null; facturas: string | null }>> {
   const guias = await leerTodoPaginado<{ guia_items: Array<{ empresa: string | null; facturas: string | null; deleted: boolean | null }> | null }>(
@@ -67,7 +68,7 @@ async function leerRenglonesVivos(): Promise<Array<{ empresa: string | null; fac
 }
 
 /** Las quitadas activas de la ventana (solo con `FACTURADOS_QUITAR_2026_11`). */
-async function leerQuitadas(empresas: readonly string[]): Promise<FilaQuitada[]> {
+async function leerQuitadas(empresas: readonly string[], desdeDia: string): Promise<FilaQuitada[]> {
   if (!FACTURADOS_QUITAR_2026_11) return [];
   return leerTodoPaginado<FilaQuitada>("guias_facturas_quitadas", (pedirCount, desde, hasta) =>
     supabaseServer
@@ -75,21 +76,28 @@ async function leerQuitadas(empresas: readonly string[]): Promise<FilaQuitada[]>
       .select("id, empresa_key, secuencial, fecha_factura, quitada_por, quitada_en", pedirCount ? { count: "exact" } : {})
       .in("empresa_key", [...empresas])
       .eq("deleted", false)
-      .gte("fecha_factura", primerDiaDeFacturados(hoyPanama()))
+      .gte("fecha_factura", desdeDia)
       .order("id", { ascending: true })
       .range(desde, hasta),
   );
 }
 
-/** Facturados y, aparte, las que se quitaron a mano (para «Ver quitadas»). */
+/**
+ * Facturados y, aparte, las que se quitaron a mano (para «Ver quitadas») y las
+ * que ya pasaron el corte (para «Ver anteriores», `FACTURADOS_ANTERIORES_2026_11`):
+ * UNA lectura de la ventana larga, partida por `esAnterior`, con las mismas reglas.
+ */
 export async function leerFacturadosYQuitadas(
   empresas: readonly string[],
-): Promise<{ facturados: FacturadoLeido[]; quitadas: QuitadaLeida[] }> {
-  const [filas, quitadas] = await Promise.all([leerFacturadosSinGuia(empresas), empresas.length ? leerQuitadas(empresas) : []]);
+): Promise<{ facturados: FacturadoLeido[]; anteriores: FacturadoLeido[]; quitadas: QuitadaLeida[] }> {
+  const hoy = hoyPanama();
+  const desdeDia = FACTURADOS_ANTERIORES_2026_11 ? primerDiaDeFacturados(hoy, false) : primerDiaDeFacturados(hoy);
+  const [filas, quitadas] = await Promise.all([leerFacturadosSinGuia(empresas, desdeDia), empresas.length ? leerQuitadas(empresas, desdeDia) : []]);
   const porClave = new Map(quitadas.map((q) => [claveQuitada({ ...q, fecha: q.fecha_factura }), q]));
   const partes = separarQuitadas(filas, new Set(porClave.keys()));
   return {
-    facturados: partes.visibles,
+    facturados: partes.visibles.filter((f) => !esAnterior(f.fecha, hoy)),
+    anteriores: partes.visibles.filter((f) => esAnterior(f.fecha, hoy)),
     quitadas: partes.quitadas.map((f) => {
       const q = porClave.get(claveQuitada(f))!;
       return { ...f, quitada_id: q.id, quitada_por: q.quitada_por, quitada_en: q.quitada_en };
@@ -97,7 +105,10 @@ export async function leerFacturadosYQuitadas(
   };
 }
 
-export async function leerFacturadosSinGuia(empresas: readonly string[]): Promise<FacturadoLeido[]> {
+export async function leerFacturadosSinGuia(
+  empresas: readonly string[],
+  desdeDia: string = primerDiaDeFacturados(hoyPanama()),
+): Promise<FacturadoLeido[]> {
   if (empresas.length === 0) return [];
   const [facturas, renglones] = await Promise.all([
     leerTodoPaginado<FilaFactura>("switch_facturas (facturados)", (pedirCount, desde, hasta) =>
@@ -106,7 +117,7 @@ export async function leerFacturadosSinGuia(empresas: readonly string[]): Promis
         .select("id, empresa_key, secuencial, fecha, subtotal, cliente_switch_id, cliente_nombre, pedido_referencia, pedido_leido_en", pedirCount ? { count: "exact" } : {})
         .in("empresa_key", [...empresas])
         .eq("tipo_comprobante", TIPO_FACTURA)
-        .gte("fecha", desdeIso(hoyPanama()))
+        .gte("fecha", desdeIso(desdeDia))
         .order("id", { ascending: true })
         .range(desde, hasta),
     ),

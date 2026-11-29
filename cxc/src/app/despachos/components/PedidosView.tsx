@@ -54,6 +54,7 @@ import { PEDIDOS_PIPELINE_2026_11, ROTULO_VENTANA_FACTURADOS } from "@/lib/guias
 import PipelinePedidos from "./PipelinePedidos";
 import FacturadosLista, { type Facturado, type FacturadoQuitado } from "./FacturadosLista";
 import { claveQuitada } from "@/lib/ui/facturados-quitar-2026-11";
+import { FACTURADOS_ANTERIORES_2026_11, esAnterior } from "@/lib/ui/facturados-anteriores-2026-11";
 import { facturaParaMostrar } from "@/lib/guias/numero-factura";
 import {
   PEDIDOS_BULTOS_2026_10 as BULTOS,
@@ -201,6 +202,8 @@ export default function PedidosView({
   const [errorFacturados, setErrorFacturados] = useState(false);
   // «Quitar» (27-nov-2026, `FACTURADOS_QUITAR_2026_11`): lo dice el SERVIDOR.
   const [quitadas, setQuitadas] = useState<FacturadoQuitado[]>([]);
+  // «Ver anteriores» (29-nov-2026): las que pasaron el corte; no cuentan en el paso.
+  const [anteriores, setAnteriores] = useState<Facturado[]>([]);
   const [puedeQuitar, setPuedeQuitar] = useState(false);
   // «Ver quitadas» arranca SIEMPRE plegado (Daniel, 27-nov-2026): cada lectura
   // de la lista —entrar, cambiar de paso, volver, «Actualizar», deslizar— lo
@@ -229,8 +232,9 @@ export default function PedidosView({
     try {
       const r = await fetch("/api/guias/pedidos/facturados", { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
-      const d = (await r.json()) as { facturados: Facturado[]; quitadas?: FacturadoQuitado[]; puedeQuitar?: boolean };
+      const d = (await r.json()) as { facturados: Facturado[]; anteriores?: Facturado[]; quitadas?: FacturadoQuitado[]; puedeQuitar?: boolean };
       setFacturados(d.facturados);
+      setAnteriores(FACTURADOS_ANTERIORES_2026_11 ? d.anteriores ?? [] : []);
       setQuitadas(d.quitadas ?? []);
       setPuedeQuitar(!!d.puedeQuitar);
       setErrorFacturados(false);
@@ -435,13 +439,19 @@ export default function PedidosView({
   // «Deshacer» la devuelve sin tocar nada. No borra la factura.
   const deshacerQuitar = useUndoAction();
   const sinEsta = (f: Facturado) => (xs: Facturado[] | null) => (xs ?? []).filter((x) => claveQuitada(x) !== claveQuitada(f));
+  // Una factura vive en la lista o en «Ver anteriores», según el corte.
+  const devolverA = (f: Facturado) => (cambio: (xs: Facturado[] | null) => Facturado[]) =>
+    FACTURADOS_ANTERIORES_2026_11 && esAnterior(f.fecha, hoyPanama()) ? setAnteriores(cambio) : setFacturados(cambio);
   const quitarFacturado = (f: Facturado) => {
     deshacerQuitar.scheduleAction({
       id: claveQuitada(f),
       message: `Factura ${facturaParaMostrar(f.secuencial)} quitada`,
-      onOptimistic: () => setFacturados(sinEsta(f)),
+      onOptimistic: () => {
+        setFacturados(sinEsta(f));
+        setAnteriores(sinEsta(f));
+      },
       onRevert: () => {
-        setFacturados((xs) => [...sinEsta(f)(xs), f]);
+        devolverA(f)((xs) => [...sinEsta(f)(xs), f]);
         toast("No se pudo quitar la factura", "error");
       },
       execute: async () => {
@@ -458,7 +468,7 @@ export default function PedidosView({
   async function devolverFacturado(q: FacturadoQuitado) {
     const antes = quitadas;
     setQuitadas((xs) => xs.filter((x) => x.quitada_id !== q.quitada_id));
-    setFacturados((xs) => [...sinEsta(q)(xs), q]);
+    devolverA(q)((xs) => [...sinEsta(q)(xs), q]);
     try {
       const r = await fetch("/api/guias/pedidos/facturados/quitadas", {
         method: "PATCH",
@@ -468,7 +478,7 @@ export default function PedidosView({
       if (!r.ok) throw new Error(String(r.status));
     } catch {
       setQuitadas(antes);
-      setFacturados(sinEsta(q));
+      devolverA(q)(sinEsta(q));
       toast("No se pudo devolver la factura", "error");
     }
     void cargarFacturados();
@@ -623,6 +633,7 @@ export default function PedidosView({
   const esFacturados = PIPELINE && filtro === "facturado";
   const facturadosVisibles = (facturados ?? []).filter((f) => !NUEVO || empresa === "todas" || f.empresa_key === empresa);
   const quitadasVisibles = quitadas.filter((f) => !NUEVO || empresa === "todas" || f.empresa_key === empresa);
+  const anterioresVisibles = anteriores.filter((f) => !NUEVO || empresa === "todas" || f.empresa_key === empresa);
   const pasos = [
     ...CHIPS.map((c) => ({ valor: c.value, rotulo: c.label, corto: c.value === "en_preparacion" ? "Preparación" : undefined, cuenta: pedidos ? conteos[c.value as EstadoFlujoSimple] : null })),
     { valor: "facturado", rotulo: "Facturados", cuenta: facturados ? facturadosVisibles.length : null },
@@ -1664,7 +1675,7 @@ export default function PedidosView({
           <Aviso tono="error">No se pudieron leer las facturas. Intenta de nuevo.</Aviso>
         ) : !facturados ? (
           <p className="py-10 text-center text-sm text-gray-500">Cargando…</p>
-        ) : facturadosVisibles.length === 0 && quitadasVisibles.length === 0 ? null : (
+        ) : facturadosVisibles.length === 0 && quitadasVisibles.length === 0 && anterioresVisibles.length === 0 ? null : (
           <FacturadosLista
             filas={facturadosVisibles}
             hoy={hoy}
@@ -1672,6 +1683,7 @@ export default function PedidosView({
             onQuitar={puedeQuitar ? quitarFacturado : undefined}
             quitadas={quitadasVisibles}
             onDevolver={puedeQuitar ? devolverFacturado : undefined}
+            anteriores={anterioresVisibles}
             plegarClave={plegarQuitadas}
           />
         )
