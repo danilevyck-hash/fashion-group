@@ -34,6 +34,7 @@ import { verifySession } from "@/lib/session-cookie";
 import { leerEmpleadoCodigo } from "@/lib/marcacion/acceso";
 import { armarEstadoDeLaPantalla, nombreDeLaFicha } from "@/lib/marcacion/estado-server";
 import { AVISO_SIN_CODIGO } from "@/lib/marcacion/marcacion";
+import { MARCACION_TODOS_DEL_DIA, ROLES_TODOS_DEL_DIA } from "@/lib/ui/marcacion-todos-del-dia-2026-11";
 import MarcacionClient, { type EstadoServidor } from "./MarcacionClient";
 
 export const dynamic = "force-dynamic";
@@ -61,5 +62,8 @@ async function semillaDeLaPantalla(): Promise<EstadoServidor | null> {
 }
 
 export default async function Page() {
-  return <MarcacionClient inicial={await semillaDeLaPantalla()} />;
+  // «Marcaciones del día» (29-nov-2026): solo admin; la ruta lo vuelve a decidir.
+  const rol = verifySession((await cookies()).get("cxc_session")?.value)?.role ?? "";
+  const verTodos = MARCACION_TODOS_DEL_DIA && (ROLES_TODOS_DEL_DIA as readonly string[]).includes(rol);
+  return <MarcacionClient inicial={await semillaDeLaPantalla()} verTodos={verTodos} />;
 }

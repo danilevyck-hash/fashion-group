@@ -72,11 +72,12 @@ import { CAMPO_APARATO, selloDeEsteAparato } from "@/lib/marcacion/sello-del-apa
 import PantallaUnToque from "./PantallaUnToque";
 import PantallaDeAntes from "./PantallaDeAntes";
 import MisMarcaciones from "./MisMarcaciones";
+import MarcacionesDelDia from "./MarcacionesDelDia";
+import { pedirUbicacionDelTelefono } from "@/lib/marcacion/ubicacion";
 import Recordatorios from "./Recordatorios";
 import AvisoActivarAvisos from "./AvisoActivarAvisos";
 import { MARCACION_HISTORIAL_Y_AVISOS_2026_11 } from "@/lib/ui/marcacion-historial-avisos-2026-11";
 import {
-  AVISO_UBICACION_NEGADA,
   botonUnToque,
   CAPTURE_CAMARA,
   CLASES_AIRE_PARA_EL_BOTON,
@@ -120,7 +121,14 @@ function instanteDeLaSemilla(inicial: EstadoServidor | null): number | null {
   return Number.isFinite(t) ? t : null;
 }
 
-export default function MarcacionClient({ inicial = null }: { inicial?: EstadoServidor | null }) {
+export default function MarcacionClient({
+  inicial = null,
+  verTodos = false,
+}: {
+  inicial?: EstadoServidor | null;
+  /** Admin: «Marcaciones del día» de todos (29-nov-2026). */
+  verTodos?: boolean;
+}) {
   // ───────────────────────────────────────────────────────────────────────────
   // 🔴 EL PRIMER PINTADO ES EL DE VERDAD (19-sep-2026). `inicial` viene del
   // SERVIDOR (ver `page.tsx`): con él, el saludo, la hora y el botón se dibujan
@@ -420,38 +428,27 @@ export default function MarcacionClient({ inicial = null }: { inicial?: EstadoSe
     void pedirUbicacion();
   }
 
-  function pedirUbicacion() {
-    return new Promise<GeolocationCoordinates | null>((resolve) => {
-      if (typeof navigator === "undefined" || !navigator.geolocation) {
-        setAviso({ tono: "error", texto: "Este teléfono no puede dar la ubicación, y sin ella no se puede marcar." });
-        resolve(null);
-        return;
-      }
-      setBuscandoUbicacion(true);
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setBuscandoUbicacion(false);
-          setUbicacion(pos.coords);
-          setAviso(null);
-          resolve(pos.coords);
-        },
-        () => {
-          setBuscandoUbicacion(false);
-          setUbicacion(null);
-          // 🔴 CON EL INTERRUPTOR NUEVO SE DICE DÓNDE SE ARREGLA. En iPhone un
-          // permiso negado no se vuelve a preguntar: el texto de antes se
-          // repetía para siempre sin salida.
-          setAviso({
-            tono: "error",
-            texto: MARCACION_UN_TOQUE
-              ? AVISO_UBICACION_NEGADA
-              : "Falta la ubicación. Acepta el permiso de ubicación para poder marcar.",
-          });
-          resolve(null);
-        },
-        { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
-      );
+  // 🔴 UNA SOLA PUERTA (29-nov-2026, `lib/marcacion/ubicacion.ts`): solo un
+  // permiso negado de verdad (código 1) dice «permiso»; un GPS lento reintenta
+  // y avisa otra cosa. Dos pedidos a la vez comparten el mismo.
+  async function pedirUbicacion(): Promise<GeolocationCoordinates | null> {
+    setBuscandoUbicacion(true);
+    const r = await pedirUbicacionDelTelefono();
+    setBuscandoUbicacion(false);
+    if (r.ok) {
+      setUbicacion(r.coords);
+      setAviso(null);
+      return r.coords;
+    }
+    setUbicacion(null);
+    setAviso({
+      tono: "error",
+      texto:
+        r.permisoNegado && !MARCACION_UN_TOQUE
+          ? "Falta la ubicación. Acepta el permiso de ubicación para poder marcar."
+          : r.aviso,
     });
+    return null;
   }
 
   function cancelarFoto() {
@@ -675,13 +672,15 @@ export default function MarcacionClient({ inicial = null }: { inicial?: EstadoSe
 
         {MARCACION_HISTORIAL_Y_AVISOS_2026_11 && estado?.codigo && <AvisoActivarAvisos />}
 
-        {sinCodigo && (
+        {sinCodigo && !verTodos && (
           <Aviso
             tono="aviso"
           >
             {estado?.aviso}
           </Aviso>
         )}
+
+        {verTodos && <MarcacionesDelDia />}
 
         {/* «Probar aviso» sin ficha (17-nov-2026): quien entra sin código de
             colaborador (Daniel, admin) ve solo la parte de avisos. */}
