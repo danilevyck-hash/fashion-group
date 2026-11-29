@@ -245,8 +245,9 @@ export async function fichaColumnasListas(): Promise<boolean> {
 }
 
 /**
- * Qué fichas pedir esta noche, y a quién se le copia cada una. Solo artículos
- * con existencia. Los que comparten clase (`rubroId|subrubroId|marcaId`, que la
+ * Qué fichas pedir esta noche, y a quién se le copia cada una. Artículos con
+ * existencia y, desde el 29-nov-2026 (Daniel, opción b), los VENDIDOS sin ficha
+ * aunque estén agotados: lo vendido y el inventario leen el mismo dato. Los que comparten clase (`rubroId|subrubroId|marcaId`, que la
  * lista sí trae) comparten nombres: se pide UNA ficha por clase y se copia a
  * todos. Sin clase completa, el artículo pide la suya. Primero las clases con
  * algún artículo sin ficha; el tope corta lo demás. PURA — no lee nada.
@@ -255,10 +256,11 @@ export function planDeFichas(
   universo: readonly ArticuloUniverso[],
   fichaAt: ReadonlyMap<string, string>,
   tope: number,
+  vendidosSinFicha: ReadonlySet<string> = new Set(),
 ): Array<{ codigoBarra: string; codigos: string[] }> {
   const grupos = new Map<string, ArticuloUniverso[]>();
   for (const a of universo) {
-    if ((a.existencia ?? 0) < 1) continue;
+    if ((a.existencia ?? 0) < 1 && !vendidosSinFicha.has(a.codigo)) continue;
     const k = a.clase ?? `art:${a.codigo}`;
     grupos.set(k, [...(grupos.get(k) ?? []), a]);
   }
@@ -283,11 +285,31 @@ export interface FichasResult {
   cortadaPorPresupuesto: boolean;
 }
 
+/** Lo vendido sin ficha (`articulos_vendidos_sin_ficha`, un arreglo: no la corta
+ *  el tope de 1.000). Falla ABIERTA a vacío: sin la lista, la noche sigue con lo
+ *  que tiene existencia, como antes. */
+async function vendidosSinFicha(empresaKey: string): Promise<Set<string>> {
+  const { data, error } = await supabaseServer.rpc("articulos_vendidos_sin_ficha", { p_empresa: empresaKey });
+  if (error) {
+    console.error(`[sync-articulo-info] ${empresaKey}: no pude leer lo vendido sin ficha: ${error.message}`);
+    return new Set();
+  }
+  return new Set(Array.isArray(data) ? data.map(String) : []);
+}
+
+/** Frenos de la fase de fichas. La noche usa los de siempre; la carga única
+ *  (`scripts/_cargar-fichas-vendidos.ts`) los abre. */
+export interface FrenosFichas {
+  tope?: number;
+  presupuestoMs?: number;
+}
+
 /** Pide las fichas que falten y las guarda. NUNCA lanza: devuelve qué pasó. */
 export async function traerFichas(
   empresaKey: string,
   client: SwitchClient,
   universo: readonly ArticuloUniverso[],
+  frenos: FrenosFichas = {},
 ): Promise<FichasResult> {
   const vacio: FichasResult = {
     columnasListas: false, pendientes: 0, pedidas: 0, escritas: 0,
@@ -345,17 +367,18 @@ export async function traerFichas(
     return { ...vacio, columnasListas: true };
   }
 
-  // «Pendientes» = con existencia y SIN ficha (las releídas no cuentan).
+  // «Pendientes» = con existencia o vendidos, y SIN ficha (las releídas no cuentan).
+  const vendidos = await vendidosSinFicha(empresaKey);
   const pendientesTodos = universo.filter(
-    (a) => (a.existencia ?? 0) >= 1 && !fichaAt.has(a.codigo) && !!a.codigoBarra,
+    (a) => ((a.existencia ?? 0) >= 1 || vendidos.has(a.codigo)) && !fichaAt.has(a.codigo) && !!a.codigoBarra,
   ).length;
-  const plan = planDeFichas(universo, fichaAt, Number.POSITIVE_INFINITY);
-  const aPedir = plan.slice(0, FICHA_MAX_POR_CORRIDA);
+  const plan = planDeFichas(universo, fichaAt, Number.POSITIVE_INFINITY, vendidos);
+  const aPedir = plan.slice(0, frenos.tope ?? FICHA_MAX_POR_CORRIDA);
   if (aPedir.length === 0) {
     return { columnasListas: true, pendientes: pendientesTodos, pedidas: 0, escritas: 0, fallidas: 0, cortadaPorPresupuesto: false };
   }
 
-  const limite = Date.now() + FICHA_PRESUPUESTO_MS;
+  const limite = Date.now() + (frenos.presupuestoMs ?? FICHA_PRESUPUESTO_MS);
   let fallidas = 0;
   let sinPresupuesto = false;
   const ahoraIso = new Date().toISOString();
@@ -442,6 +465,7 @@ async function filasGuardadas(empresaKey: string): Promise<number | null> {
 export async function syncArticuloInfo(
   empresaKey: string,
   triggeredBy: SwitchSyncTriggeredBy = "manual",
+  frenos: FrenosFichas = {},
 ): Promise<ArticuloInfoSyncResult> {
   // Las 6 de Fashion Group y Multifashion (Boston afuera).
   if (!EMPRESAS_ARTICULO_INFO.includes(empresaKey)) {
@@ -530,7 +554,7 @@ export async function syncArticuloInfo(
     // ── 2.ª fase: la ficha de cada artículo (rubro/subrubro/marca). Va DESPUÉS
     //    del upsert de la lista: si algo falla acá, el snapshot de precios y
     //    existencias ya está guardado. NUNCA lanza.
-    const fichas = await traerFichas(empresaKey, client, universo);
+    const fichas = await traerFichas(empresaKey, client, universo, frenos);
     if (fichas.pedidas > 0) {
       console.warn(
         `[sync-articulo-info] ${empresaKey}: fichas pedidas ${fichas.pedidas} · guardadas ${fichas.escritas} · ` +

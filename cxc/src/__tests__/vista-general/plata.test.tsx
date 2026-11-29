@@ -67,6 +67,14 @@ describe("la ficha se pide cada noche, una por clase", () => {
     ]);
     expect(planDeFichas(universo, fichaAt, 1)).toHaveLength(1);
   });
+  it("lo vendido sin ficha entra aunque esté agotado, y se junta con su clase", () => {
+    const universo = [u("v1", 0, "9|9|9"), u("v2", 0, "1|2|3"), u("a1", 2, "1|2|3"), u("nada", 0, "8|8|8")];
+    const fichaAt = new Map([["a1", "2026-11-28T00:00:00Z"]]);
+    expect(planDeFichas(universo, fichaAt, 10, new Set(["v1", "v2"]))).toEqual([
+      { codigoBarra: "v1", codigos: ["v1"] },
+      { codigoBarra: "v2", codigos: ["v2", "a1"] },
+    ]);
+  });
   it("las 6 de Fashion Group, sin Multifashion", () => {
     expect([...EMPRESAS_CON_FICHA].sort()).toEqual(["active_shoes", "active_wear", "fashion_shoes", "fashion_wear", "joystep", "vistana"]);
   });
