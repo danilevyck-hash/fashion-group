@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { agruparInventarioPorTipo, campoDe, rotuloCampo, type FilaInventarioTipo } from "@/lib/vista-general/inventario-por-tipo";
-import { EMPRESAS_CON_FICHA, pendientesDeFicha } from "@/lib/switch-api/sync-articulo-info";
+import { EMPRESAS_CON_FICHA, claseDe, planDeFichas } from "@/lib/switch-api/sync-articulo-info";
 import { resumirPlata, ventana12m } from "@/lib/vista-general/plata";
 import { resumir, type VistaGeneralHoyData } from "@/lib/vista-general/hoy";
 vi.mock("@/lib/supabase-server", () => ({ supabaseServer: {} }));
@@ -48,13 +48,24 @@ describe("inventario por rubro / subrubro / marca", () => {
   });
 });
 
-describe("la ficha se pide cada noche", () => {
-  const u = (codigo: string, existencia: number, codigoBarra: string | null = codigo) => ({ codigo, existencia, codigoBarra });
-  it("solo con existencia; primero las que faltan, después las más viejas; con tope", () => {
-    const universo = [u("viejo", 3), u("nuevo", 2), u("sinStock", 0), u("medio", 1), u("sinBarra", 4, null), u("falta", 5)];
-    const fichaAt = new Map([["viejo", "2026-09-01T00:00:00Z"], ["medio", "2026-11-01T00:00:00Z"], ["nuevo", "2026-11-28T00:00:00Z"]]);
-    expect(pendientesDeFicha(universo, fichaAt, 10).map((a) => a.codigo)).toEqual(["falta", "viejo", "medio", "nuevo"]);
-    expect(pendientesDeFicha(universo, fichaAt, 2).map((a) => a.codigo)).toEqual(["falta", "viejo"]);
+describe("la ficha se pide cada noche, una por clase", () => {
+  const u = (codigo: string, existencia: number, clase: string | null, codigoBarra: string | null = codigo) => ({ codigo, existencia, codigoBarra, clase });
+  it("la clase son los tres ids; sin alguno, el artículo va solo", () => {
+    expect(claseDe({ rubroId: 67, subrubroId: 80, marcaId: 11 })).toBe("67|80|11");
+    expect(claseDe({ rubroId: 65, subrubroId: null, marcaId: 9 })).toBeNull();
+    expect(claseDe({})).toBeNull();
+  });
+  it("una ficha por clase se copia a todos; sin existencia no entra; primero lo que falta; con tope", () => {
+    const universo = [u("a1", 3, "1|2|3"), u("a2", 1, "1|2|3", null), u("b1", 2, "1|5|3"), u("x", 0, "9|9|9"), u("s1", 4, null), u("s2", 1, null)];
+    const fichaAt = new Map([["b1", "2026-11-28T00:00:00Z"]]);
+    const plan = planDeFichas(universo, fichaAt, 10);
+    expect(plan).toEqual([
+      { codigoBarra: "a1", codigos: ["a1", "a2"] },
+      { codigoBarra: "s1", codigos: ["s1"] },
+      { codigoBarra: "s2", codigos: ["s2"] },
+      { codigoBarra: "b1", codigos: ["b1"] },
+    ]);
+    expect(planDeFichas(universo, fichaAt, 1)).toHaveLength(1);
   });
   it("las 6 de Fashion Group, sin Multifashion", () => {
     expect([...EMPRESAS_CON_FICHA].sort()).toEqual(["active_shoes", "active_wear", "fashion_shoes", "fashion_wear", "joystep", "vistana"]);
@@ -118,8 +129,8 @@ describe("dónde está tu plata", () => {
     expect(screen.getByText("SHOES")).toBeTruthy();
   });
 
-  it("publicado apagado, y la función de la base es de SOLO lectura", () => {
-    expect(VG_PLATA_2026_11).toBe(false);
+  it("prendido, y la función de la base es de SOLO lectura", () => {
+    expect(VG_PLATA_2026_11).toBe(true);
     const sql = fs.readFileSync(path.join(process.cwd(), "supabase/migrations/20270205120000_inventario_por_tipo.sql"), "utf8").replace(/--.*$/gm, "");
     expect(sql).toMatch(/CREATE OR REPLACE FUNCTION inventario_por_tipo_v1/);
     expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE|DROP|TRUNCATE|ALTER)\b/i);
