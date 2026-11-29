@@ -23,6 +23,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifySession, type SessionPayload } from "@/lib/session-cookie";
 import { fgModulesDaAcceso } from "@/lib/modules";
 import { MODULO_MARCACION, ROLES_MODULO_MARCACION } from "./rol";
+import { MARCACION_ADMIN_NO_MARCA } from "@/lib/ui/marcacion-admin-no-marca-2026-11";
 
 // ⚠️ El cliente de Supabase se importa DENTRO de `leerEmpleadoCodigo`, no
 // arriba: así este archivo —que es el guard, y lo llaman los candados— se
@@ -81,7 +82,7 @@ export async function leerEmpleadoCodigo(userId: string | undefined): Promise<st
   const { supabaseServer } = await import("@/lib/supabase-server");
   const { data, error } = await supabaseServer
     .from("fg_users")
-    .select("empleado_codigo")
+    .select("empleado_codigo, role")
     .eq("id", userId)
     .eq("active", true)
     .maybeSingle();
@@ -89,6 +90,9 @@ export async function leerEmpleadoCodigo(userId: string | undefined): Promise<st
     console.error("[marcacion] fg_users.empleado_codigo:", error.message);
     return null;
   }
-  const codigo = (data as { empleado_codigo?: string | null } | null)?.empleado_codigo;
+  const fila = data as { empleado_codigo?: string | null; role?: string | null } | null;
+  // El admin no marca (29-nov-2026): sin código aunque esté atado a una ficha.
+  if (MARCACION_ADMIN_NO_MARCA && fila?.role === "admin") return null;
+  const codigo = fila?.empleado_codigo;
   return typeof codigo === "string" && codigo.trim() ? codigo.trim() : null;
 }
