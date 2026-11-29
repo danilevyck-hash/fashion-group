@@ -1,6 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { conectorPrendido, RUTA_MCP } from "@/lib/conector-claude/config";
+import { conectorPrendido, puedeEscribir, RUTA_MCP } from "@/lib/conector-claude/config";
 import { leerPedido, sello, usuarioDeLaCookie } from "@/lib/conector-claude/autorizacion";
 
 export const dynamic = "force-dynamic";
@@ -52,14 +52,23 @@ export default async function AutorizarConector({ searchParams }: Props) {
   const ocultos: Record<string, string> = {
     response_type: "code", code_challenge_method: "S256",
     client_id: p.client_id, redirect_uri: p.redirect_uri, code_challenge: p.code_challenge,
-    state: p.state, resource: p.resource, sello: sello(quien.sessionToken, p),
+    state: p.state, resource: p.resource, scope: p.scope, sello: sello(quien.sessionToken, p),
   };
   return (
     <Marco>
       <p className="mt-3 text-sm text-gray-700">
         <strong>{lectura.clienteNombre || "Claude"}</strong> podrá <strong>leer</strong> la información de fashiongr.com con la cuenta de {quien.usuario.name}: ventas, cuentas por cobrar, despachos, planilla y demás módulos.
       </p>
-      <p className="mt-2 text-sm text-gray-700">No podrá guardar, cambiar ni borrar nada.</p>
+      {puedeEscribir(p.scope) ? (
+        <>
+          <p className="mt-2 text-sm text-gray-700">
+            También podrá <strong>hacer gestiones</strong>: crear y editar recordatorios, editar el contacto y las notas de un cliente, editar las observaciones de un reclamo y mover un pedido de estado o cambiar sus bultos.
+          </p>
+          <p className="mt-2 text-sm text-gray-700">Cada gestión se muestra antes en el chat y solo se hace con un «sí». No mueve plata ni borra nada.</p>
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-gray-700">No podrá guardar, cambiar ni borrar nada.</p>
+      )}
       <p className="mt-2 text-sm text-gray-600">Regresa a: <strong>{regreso}</strong></p>
       <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Aprobar solo si se acaba de tocar «Conectar» en Claude. Un enlace recibido de otra persona se cancela.</p>
       <form method="post" action="/api/conector-claude/autorizar" className="mt-5 grid grid-cols-2 gap-3">

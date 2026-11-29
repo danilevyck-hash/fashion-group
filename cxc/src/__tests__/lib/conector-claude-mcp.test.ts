@@ -17,7 +17,7 @@ vi.mock("@/lib/conector-claude/tokens", () => ({
   usuarioHabilitado: async () => ({ id: "u1", name: "daniel", is_owner: true }),
 }));
 vi.mock("@/lib/supabase-server", () => ({
-  supabaseServer: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ gte: async () => ({ count: 0, error: null }) }) }) }) }) },
+  supabaseServer: { from: () => ({ select: () => ({ eq: () => ({ in: () => ({ gte: async () => ({ count: 0, error: null }) }) }) }) }) },
 }));
 const log = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/lib/log-activity", () => ({ logActivity: log }));
@@ -56,6 +56,12 @@ function rpc(cuerpo: unknown, token = "fgc_a_bueno") {
 }
 
 describe("/api/mcp prendido", () => {
+  it("las gestiones se publican APAGADAS hasta aplicar su migración", async () => {
+    const { CONECTOR_CLAUDE_ESCRIBIR_2026_11, ALCANCES } = await vi.importActual<typeof import("@/lib/conector-claude/config")>("@/lib/conector-claude/config");
+    expect(CONECTOR_CLAUDE_ESCRIBIR_2026_11).toBe(false);
+    expect(ALCANCES).toEqual(["leer"]);
+  });
+
   it("sin pase válido: 401 con resource_metadata", async () => {
     const res = await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "fgc_a_malo");
     expect(res.status).toBe(401);
@@ -70,6 +76,8 @@ describe("/api/mcp prendido", () => {
     const lista = await (await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
     expect(lista.result.tools[0].name).toBe("prueba");
     expect(lista.result.tools[0].annotations.readOnlyHint).toBe(true);
+    // Las gestiones (tanda 1) no se ofrecen mientras su interruptor siga apagado.
+    expect(lista.result.tools.map((t: { name: string }) => t.name)).not.toContain("confirmar");
 
     const malo = await (await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "prueba", arguments: { year: "x" } } })).json();
     expect(malo.result?.isError ?? !!malo.error).toBe(true);

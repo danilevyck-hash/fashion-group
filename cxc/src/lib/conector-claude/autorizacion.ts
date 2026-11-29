@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { supabaseServer } from "@/lib/supabase-server";
 import { verifySession } from "@/lib/session-cookie";
-import { ALCANCE_LEER, redirectPermitido } from "./config";
+import { ALCANCE_ESCRIBIR, ALCANCE_LEER, ALCANCES, escribirPrendido, redirectPermitido } from "./config";
 import { usuarioHabilitado, type Usuario } from "./tokens";
 
 // La pantalla «Conectar Claude» y su botón. Quien autoriza es la sesión de
@@ -25,6 +25,8 @@ export interface Pedido {
   code_challenge: string;
   state: string;
   resource: string;
+  /** El permiso que se va a dar: «leer» o «leer escribir». */
+  scope: string;
 }
 
 export type Lectura = { ok: true; pedido: Pedido; clienteNombre: string } | { ok: false; motivo: string };
@@ -47,7 +49,11 @@ export async function leerPedido(q: Record<string, string | undefined>, recursoE
     return { ok: false, motivo: "Solicitud sin protección PKCE." };
   }
   const scope = s("scope");
-  if (scope && !scope.split(" ").every((x) => x === ALCANCE_LEER)) return { ok: false, motivo: "Permiso no disponible." };
+  const pedidos = scope ? scope.split(" ") : [];
+  if (!pedidos.every((x) => ALCANCES.includes(x))) return { ok: false, motivo: "Permiso no disponible." };
+  // Con las gestiones prendidas se da «leer escribir», salvo que la app pida SOLO «leer».
+  const soloLeer = pedidos.length > 0 && !pedidos.includes(ALCANCE_ESCRIBIR);
+  const alcance = escribirPrendido() && !soloLeer ? `${ALCANCE_LEER} ${ALCANCE_ESCRIBIR}` : ALCANCE_LEER;
   const resource = s("resource") || recursoEsperado;
   if (resource.replace(/\/$/, "") !== recursoEsperado) return { ok: false, motivo: "Dirección del conector incorrecta." };
   if (s("state").length > 500) return { ok: false, motivo: "Solicitud inválida." };
@@ -64,7 +70,7 @@ export async function leerPedido(q: Record<string, string | undefined>, recursoE
   return {
     ok: true,
     clienteNombre: String(data.nombre || "Claude"),
-    pedido: { client_id: clientId, redirect_uri: redirect, code_challenge: s("code_challenge"), state: s("state"), resource: recursoEsperado },
+    pedido: { client_id: clientId, redirect_uri: redirect, code_challenge: s("code_challenge"), state: s("state"), resource: recursoEsperado, scope: alcance },
   };
 }
 
@@ -73,7 +79,7 @@ export function sello(sessionToken: string, p: Pedido): string {
   const secreto = process.env.SESSION_SECRET;
   if (!secreto) throw new Error("SESSION_SECRET no configurado");
   return crypto.createHmac("sha256", secreto)
-    .update(["conector-claude", sessionToken, p.client_id, p.redirect_uri, p.code_challenge, p.state, p.resource].join("\n"))
+    .update(["conector-claude", sessionToken, p.client_id, p.redirect_uri, p.code_challenge, p.state, p.resource, p.scope].join("\n"))
     .digest("base64url");
 }
 

@@ -33,9 +33,9 @@ export async function POST(req: NextRequest) {
   }
   const code = await emitirCodigo({
     clienteId: p.client_id, userId: quien.usuario.id, recurso: p.resource,
-    codeChallenge: p.code_challenge, redirectUri: p.redirect_uri,
+    codeChallenge: p.code_challenge, redirectUri: p.redirect_uri, alcance: p.scope,
   });
   await logActivity("admin", "conector_claude_autorizado", "conector_claude",
-    { cliente: lectura.clienteNombre, regreso: new URL(p.redirect_uri).host, origen: "claude" }, quien.usuario.name);
+    { cliente: lectura.clienteNombre, alcance: p.scope, regreso: new URL(p.redirect_uri).host, origen: "claude" }, quien.usuario.name);
   return NextResponse.redirect(urlDeVuelta(p, { code }, issuer), 303);
 }

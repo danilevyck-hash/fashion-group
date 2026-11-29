@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { signSession } from "@/lib/session-cookie";
-import { enSoloLectura } from "./solo-lectura";
+import { enEscrituraDeLaBase, enSoloLectura } from "./solo-lectura";
 import type { Usuario } from "./tokens";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -16,8 +16,9 @@ import type { Usuario } from "./tokens";
 //   (`requireRole`); la validación contra `user_sessions` es del middleware,
 //   que aquí no corre — su lugar lo ocupa el token OAuth ya validado.
 //
-//   Escribir (fase 2) usará esta MISMA puerta con las rutas POST/PATCH de la
-//   pantalla, en dos pasos (preparar → confirmar) y fuera de `enSoloLectura`.
+//   Escribir (las gestiones, `gestiones.ts`) usa esta MISMA puerta con la ruta
+//   POST/PUT/PATCH de la pantalla, en dos pasos (preparar → confirmar), con la
+//   red abierta SOLO hacia la base (`enEscrituraDeLaBase`).
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Las rutas reciben `params` de dos formas (objeto o promesa): se acepta cualquiera. */
@@ -46,6 +47,9 @@ export interface Llamada {
   ruta: string;
   query?: Record<string, string | number | undefined>;
   params?: Record<string, string>;
+  /** Solo las gestiones: el método de escritura de la pantalla y su cuerpo. */
+  metodo?: "POST" | "PUT" | "PATCH";
+  cuerpo?: unknown;
 }
 
 export async function llamarRuta(l: Llamada, usuario: Usuario, origen: string): Promise<unknown> {
@@ -57,11 +61,13 @@ export async function llamarRuta(l: Llamada, usuario: Usuario, origen: string): 
     role: "admin", userId: usuario.id, userName: usuario.name,
     sessionToken: `conector-claude:${crypto.randomUUID()}`, isOwner: usuario.is_owner,
   });
-  const req = new NextRequest(url, { headers: { cookie: `cxc_session=${cookie}` } });
+  const req = l.metodo
+    ? new NextRequest(url, { method: l.metodo, body: JSON.stringify(l.cuerpo ?? {}), headers: { cookie: `cxc_session=${cookie}`, "content-type": "application/json" } })
+    : new NextRequest(url, { headers: { cookie: `cxc_session=${cookie}` } });
   const p = l.params ?? {};
   // Sirve igual a `params.codigo` y a `await params`.
   const ctx = { params: Object.assign(Promise.resolve(p), p) } as never;
-  const res = await enSoloLectura(async () => l.handler(req, ctx));
+  const res = await (l.metodo ? enEscrituraDeLaBase : enSoloLectura)(async () => l.handler(req, ctx));
   const texto = await res.text();
   let cuerpo: unknown = null;
   try { cuerpo = JSON.parse(texto); } catch { /* no es JSON */ }
@@ -69,9 +75,15 @@ export async function llamarRuta(l: Llamada, usuario: Usuario, origen: string): 
     const detalle = cuerpo && typeof cuerpo === "object" ? (cuerpo as { error?: unknown }).error : undefined;
     console.error("[conector-claude] ruta", l.ruta, res.status, typeof detalle === "string" ? detalle.slice(0, 300) : "");
     // Solo el 400 dice el porqué (es un parámetro mal puesto); lo demás, genérico.
-    const msg = res.status === 400 && typeof detalle === "string" ? detalle.slice(0, 120) : "La consulta no se pudo completar.";
+    // En una gestión también el 403/404/409: son las frases de la pantalla («El pedido cambió de estado…»).
+    const dice = res.status === 400 || (!!l.metodo && [403, 404, 409].includes(res.status));
+    const msg = dice && typeof detalle === "string" ? detalle.slice(0, 200) : "La consulta no se pudo completar.";
     throw new ErrorDeRuta(res.status, msg);
   }
-  if (cuerpo === null) throw new ErrorDeRuta(502, "La respuesta no se pudo leer.");
+  // Una escritura que contestó 2xx YA se hizo: decir «falló» invitaría a repetirla.
+  if (cuerpo === null) {
+    if (l.metodo) return { ok: true };
+    throw new ErrorDeRuta(502, "La respuesta no se pudo leer.");
+  }
   return aligerar(cuerpo);
 }
