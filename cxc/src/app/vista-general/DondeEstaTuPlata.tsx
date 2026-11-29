@@ -3,7 +3,8 @@
 // Vista general › «Dónde está tu plata» (`VG_PLATA_2026_11`, mockups v7 y v8).
 // Una tarjeta: inventario a la venta y al costo, por cobrar, por pagar y capital
 // de trabajo. Cada renglón se toca y abre su detalle sin alargar la pantalla:
-// Inventario → por tipo (unidades · a la venta · al costo) y sus 90 días;
+// Inventario → por rubro / subrubro / marca de Switch (unidades · valor de venta ·
+// al costo) y sus 90 días;
 // Por cobrar y Por pagar → sus 120 días. Las cuentas viven en `lib/vista-general/plata.ts`.
 
 import { useMemo, useState, type ReactNode } from "react";
@@ -12,7 +13,7 @@ import { BottomSheet } from "@/components/ui";
 import { DIAS_INVENTARIO_NUEVO } from "@/lib/ui/inventario-90-dias-2026-11";
 import { montoCorto, type Celda, type Resumen } from "@/lib/vista-general/hoy";
 import { diasTexto, mesesTexto, type Plata } from "@/lib/vista-general/plata";
-import { agruparInventarioPorTipo } from "@/lib/vista-general/inventario-por-tipo";
+import { agruparInventarioPorTipo, rotuloCampo } from "@/lib/vista-general/inventario-por-tipo";
 
 type Detalle = "inventario" | "cxc" | "cxp" | null;
 
@@ -79,12 +80,12 @@ export default function DondeEstaTuPlata({
       )}
 
       <BottomSheet open={abierto === "inventario"} onClose={cerrar} abreCompleta>
-        <Encabezado titulo="Inventario por tipo" subtitulo={`${nombreEmpresa} · existencia de hoy`} onCerrar={cerrar} />
+        <Encabezado titulo={`Inventario por ${rotuloCampo(keys).toLowerCase()}`} subtitulo={`${nombreEmpresa} · existencia de hoy`} onCerrar={cerrar} />
         {tipos && tipos.length > 0 && inv ? (
           <table data-inventario-por-tipo className="w-full border-collapse text-[15px] tabular-nums">
             <thead>
               <tr className="text-[12px] font-semibold text-gray-500">
-                <th className="py-2 text-left">Tipo</th>
+                <th className="py-2 text-left">{rotuloCampo(keys)}</th>
                 <th className="py-2 text-right">Unidades</th>
                 <th className="py-2 text-right">Valor de venta</th>
               </tr>
@@ -111,7 +112,7 @@ export default function DondeEstaTuPlata({
             </tbody>
           </table>
         ) : (
-          <p className="py-2 text-sm text-gray-500">No se pudo medir el inventario por tipo.</p>
+          <p className="py-2 text-sm text-gray-500">No se pudo medir el desglose del inventario.</p>
         )}
         {inv?.antiguedad && (
           <Tramos

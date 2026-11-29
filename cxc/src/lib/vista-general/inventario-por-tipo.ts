@@ -1,23 +1,19 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// VISTA GENERAL › «Dónde está tu plata» › INVENTARIO POR TIPO (28-nov-2026,
-// `VG_PLATA_2026_11`). Módulo PURO: lo leen la ruta, la pantalla y las pruebas.
+// VISTA GENERAL › «Dónde está tu plata» › INVENTARIO POR RUBRO / SUBRUBRO /
+// MARCA (29-nov-2026, `VG_PLATA_2026_11`). Módulo PURO: lo leen la ruta, la
+// pantalla y las pruebas.
 //
-// Daniel: «el inv para saber cuántas unidades y cash vendo de cada rubro».
-// Los tipos son los MISMOS de «Vendido por tipo»: el mismo `tipoDe` y el mismo
-// diccionario por empresa, y «Camisetas» se suma a «Ropa» igual (`SE_SUMA_A`).
-// Los valores de Switch salen de `inventario_por_tipo_v1` (ficha si la hay; si
-// no, el último renglón de factura del código). Lo que nunca se vendió no tiene
-// tipo y cae en «Otros», y se ve.
+// Daniel: «el inv para saber cuántas unidades y cash vendo de cada rubro», y
+// después: el valor sale directo de Switch, sin traducir. Active Shoes por
+// rubro, Multifashion por marca, las otras 5 por subrubro — SOLO de la ficha
+// (`inventario_por_tipo_v1`). Lo que no tiene ficha se ve como «Sin rubro» /
+// «Sin subrubro», nunca escondido.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { MAX_TIPOS, OTROS, SE_SUMA_A, tipoDe } from "./vendido-por-tipo";
-
-/** Una fila de la RPC: empresa, rubro, subrubro, descripción (solo Joystep) y sus sumas. */
+/** Una fila de la RPC: empresa, valor de Switch (null = sin ficha) y sus sumas. */
 export interface FilaInventarioTipo {
   e: string;
-  r: string | null;
-  s: string | null;
-  d: string | null;
+  g: string | null;
   u: number | string;
   c: number | string;
   p: number | string;
@@ -31,37 +27,48 @@ export interface TipoInventario {
   costo: number;
 }
 
+/** Cuántos valores se ven con nombre; el resto se pliega en «+N más». */
+export const MAX_VALORES = 8;
+
+/** Qué campo de Switch manda en cada empresa. */
+export function campoDe(empresa: string): "Rubro" | "Marca" | "Subrubro" {
+  if (empresa === "active_shoes") return "Rubro";
+  if (empresa === "american_classic") return "Marca";
+  return "Subrubro";
+}
+
+/** Rótulo de la columna: el campo si todas usan el mismo; si se mezclan, los dos. */
+export function rotuloCampo(empresas: readonly string[]): string {
+  const campos = [...new Set(empresas.map(campoDe))];
+  return campos.length === 1 ? campos[0] : campos.join(" / ");
+}
+
 const n = (v: unknown) => {
   const x = typeof v === "number" ? v : Number.parseFloat(String(v ?? ""));
   return Number.isFinite(x) ? x : 0;
 };
 
 /**
- * Suma por tipo, de mayor a menor valor a la venta; quedan los `MAX_TIPOS` con
- * más valor y el resto se pliega en «Otros» (al final). Las filas suman EXACTO
- * lo que entra (las unidades, la venta y el costo de la tarjeta).
+ * Suma por valor de Switch, de mayor a menor valor de venta; quedan los
+ * `MAX_VALORES` con más valor, el resto se pliega en «+N más» y lo que no tiene
+ * ficha va al final, aparte. Las filas suman EXACTO lo que entra.
  */
 export function agruparInventarioPorTipo(filas: readonly FilaInventarioTipo[], empresas: readonly string[]): TipoInventario[] {
   const set = new Set(empresas);
-  const crudas = filas
-    .filter((f) => set.has(f.e))
-    .map((f) => ({ tipo: tipoDe(f.e, [f.s, f.r], f.d), u: n(f.u), p: n(f.p), c: n(f.c) }));
-  const presentes = new Set(crudas.map((f) => f.tipo));
-  const fusion = (t: string) => (SE_SUMA_A[t] && presentes.has(SE_SUMA_A[t]) ? SE_SUMA_A[t] : t);
   const m = new Map<string, TipoInventario>();
-  for (const f of crudas) {
-    const t = fusion(f.tipo);
-    const a = m.get(t) ?? { tipo: t, unidades: 0, venta: 0, costo: 0 };
-    m.set(t, { tipo: t, unidades: a.unidades + f.u, venta: a.venta + f.p, costo: a.costo + f.c });
+  const sin = new Map<string, TipoInventario>();
+  for (const f of filas) {
+    if (!set.has(f.e)) continue;
+    const destino = f.g ? m : sin;
+    const tipo = f.g ?? `Sin ${campoDe(f.e).toLowerCase()}`;
+    const a = destino.get(tipo) ?? { tipo, unidades: 0, venta: 0, costo: 0 };
+    destino.set(tipo, { tipo, unidades: a.unidades + n(f.u), venta: a.venta + n(f.p), costo: a.costo + n(f.c) });
   }
-  const conNombre = [...m.values()]
-    .filter((t) => t.tipo !== OTROS)
-    .sort((a, b) => b.venta - a.venta || a.tipo.localeCompare(b.tipo, "es"));
-  const quedan = conNombre.slice(0, MAX_TIPOS);
-  const resto = [...conNombre.slice(MAX_TIPOS), ...(m.has(OTROS) ? [m.get(OTROS)!] : [])];
-  const otros = resto.reduce(
-    (a, t) => ({ tipo: OTROS, unidades: a.unidades + t.unidades, venta: a.venta + t.venta, costo: a.costo + t.costo }),
-    { tipo: OTROS, unidades: 0, venta: 0, costo: 0 },
+  const orden = [...m.values()].sort((a, b) => b.venta - a.venta || a.tipo.localeCompare(b.tipo, "es"));
+  const resto = orden.slice(MAX_VALORES);
+  const mas = resto.reduce(
+    (a, t) => ({ ...a, unidades: a.unidades + t.unidades, venta: a.venta + t.venta, costo: a.costo + t.costo }),
+    { tipo: `+${resto.length} más`, unidades: 0, venta: 0, costo: 0 },
   );
-  return otros.unidades > 0 ? [...quedan, otros] : quedan;
+  return [...orden.slice(0, MAX_VALORES), ...(resto.length ? [mas] : []), ...sin.values()];
 }

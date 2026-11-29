@@ -1,4 +1,4 @@
-// Cuadre de «Inventario por tipo» contra producción (SOLO LEE). Corre el cuerpo
+// Cuadre del desglose del inventario (rubro · subrubro · marca) contra producción (SOLO LEE). Corre el cuerpo
 // de inventario_por_tipo_v1 por la API de administración (no necesita la función
 // creada) y lo agrupa con el módulo puro. Uso: npx tsx scripts/_medir-inventario-por-tipo.ts
 import fs from "node:fs";

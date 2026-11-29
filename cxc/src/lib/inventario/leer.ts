@@ -252,10 +252,10 @@ export async function leerAntiguedadInventario(
 export const RPC_POR_TIPO = "inventario_por_tipo_v1";
 
 /**
- * El inventario por los valores de Switch que deciden su TIPO (Vista general ›
- * «Dónde está tu plata»). Mismas reglas que la tarjeta: existencia > 0, sin costo
- * = 0 y lo que no vino en la última corrida buena no suma. El tipo lo pone
- * `agruparInventarioPorTipo` (módulo puro), con el diccionario de «Vendido por tipo».
+ * El inventario por rubro (Active Shoes) / subrubro (las otras 5) / marca
+ * (Multifashion), tal cual de la ficha de Switch (Vista general › «Dónde está tu
+ * plata»). Mismas reglas que la tarjeta: existencia > 0, sin costo = 0 y lo que
+ * no vino en la última corrida buena no suma. Lo agrupa `agruparInventarioPorTipo`.
  */
 export async function leerInventarioPorTipo(empresas: readonly string[] = EMPRESAS_CON_INVENTARIO): Promise<Map<string, FilaInventarioTipo[]>> {
   const corridas = await leerUltimasCorridas(empresas);

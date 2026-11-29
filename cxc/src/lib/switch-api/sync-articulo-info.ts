@@ -79,15 +79,14 @@ export const EXISTENCIA_MAX = 500_000;
  * la da es `/apiarticulos/info`, y va **de a UNO** por código de barra.
  *
  * Por eso la ficha se pide en una SEGUNDA fase, con tres frenos:
- *   1. **Solo las empresas que la usan** (`EMPRESAS_CON_FICHA`). Pedirle la
- *      ficha a los 8.254 artículos de vistana serían 8.254 requests para un
- *      dato que nadie lee.
- *   2. **Solo a quien todavía no la tiene** (`ficha_at IS NULL`), y primero a
- *      los que tienen existencia — que son los que se ven en el catálogo. El
- *      rubro de un artículo no cambia solo; el catálogo sí crece. En régimen
- *      esta fase pide 0 fichas. Es la MISMA estrategia con la que
- *      `sync-articulo-marca` traduce los marcaId nuevos (33 la primera vez, 0
- *      después).
+ *   1. **Solo las 6 de Fashion Group** (`EMPRESAS_CON_FICHA`, desde el
+ *      29-nov-2026; antes solo active_shoes) y **solo artículos CON
+ *      existencia**: pedirle la ficha a los 8.254 de vistana serían 8.254
+ *      requests para un dato que nadie lee.
+ *   2. **Primero las que faltan, después las más viejas** (`ficha_at` más
+ *      antiguo), con tope de 400 por empresa y por noche. Antes la ficha se
+ *      pedía UNA vez y nunca se releía: lo que Daniel corregía en Switch no
+ *      llegaba jamás. Ahora cada ficha se relee cada pocas noches.
  *   3. **Un presupuesto duro**, de cantidad y de reloj. La función tiene 800 s
  *      y el barrido de páginas ya se come una parte; si la primera corrida no
  *      alcanza a drenar la cola, drena la de mañana. Nunca al revés: preferimos
@@ -101,22 +100,29 @@ export const EXISTENCIA_MAX = 500_000;
  *  el 5-oct-2026, Multifashion (Stock en Multifashion › Productos). Boston no. */
 export const EMPRESAS_ARTICULO_INFO: readonly string[] = [...B2B_EMPRESA_KEYS, "american_classic"];
 
-export const EMPRESAS_CON_FICHA: readonly string[] = ["active_shoes"];
+/** Las 6 de Fashion Group (29-nov-2026, Daniel: la Vista general desglosa el
+ *  inventario por rubro / subrubro de la FICHA, y lo que él corrige en Switch
+ *  tiene que verse al día siguiente). Multifashion no: su marca sale de
+ *  `switch_articulo_marca`. */
+export const EMPRESAS_CON_FICHA: readonly string[] = [...B2B_EMPRESA_KEYS];
 
 /** De a cuántas fichas en paralelo. Por debajo del 8 de `/stock`: esta fase
  *  corre DESPUÉS del barrido de páginas dentro de la misma sesión, y la regla
  *  de la casa con un ERP ajeno es quedarse por debajo del borde. */
 const FICHA_CONCURRENCIA = 4;
 
-/** Tope de fichas por corrida. 400 cubre de una vez el universo con existencia
- *  de active_shoes (237 el 2-sep-2026) con aire, y frena en seco el día que
- *  alguien agregue una empresa de 8.000 artículos a `EMPRESAS_CON_FICHA`. */
+/** Tope de fichas por empresa y por noche. Solo se pide la de artículos CON
+ *  existencia (vistana 1.687, fashion_wear 2.289 el 28-nov-2026): primero las
+ *  que faltan y después las más viejas, así cada ficha se relee cada pocas
+ *  noches y una corrección hecha en Switch se ve sola. */
 const FICHA_MAX_POR_CORRIDA = 400;
 
 /** Reloj de pared para la fase de fichas. Se corta apenas se pasa y lo que
  *  quedó se pide mañana. NO es un timeout por llamada: es el presupuesto del
  *  bloque, que es lo que protege el techo de la función. */
-const FICHA_PRESUPUESTO_MS = 240_000;
+// Dos empresas por entrada con techo de 800 s: vistana barre en ~257 s
+// (medido 14 días al 29-nov-2026); 257 + 180 + 19 + 180 = 636 s, con aire.
+const FICHA_PRESUPUESTO_MS = 180_000;
 
 /** Un renglón del catálogo, con lo que este sync consume. */
 export interface ArticuloInfoCrudo {
@@ -218,21 +224,22 @@ export async function fichaColumnasListas(): Promise<boolean> {
 }
 
 /**
- * A quién le falta la ficha, en el ORDEN en que conviene pedirla: primero los
- * que tienen existencia (los que se ven en el catálogo), después el resto.
- * PURA — recibe el universo y lo ya guardado, no lee nada.
+ * A quién pedirle la ficha esta noche: SOLO artículos con existencia; primero
+ * los que no la tienen, después los que la tienen más vieja (se releen para
+ * que una corrección hecha en Switch llegue). PURA — no lee nada.
+ * `fichaAt` = código → fecha de su ficha (ISO); ausente = no tiene ficha.
  */
 export function pendientesDeFicha(
   universo: readonly { codigo: string; existencia: number | null; codigoBarra: string | null }[],
-  yaConFicha: ReadonlySet<string>,
+  fichaAt: ReadonlyMap<string, string>,
   tope: number,
 ): Array<{ codigo: string; codigoBarra: string }> {
-  const faltan = universo.filter(
-    (a) => !yaConFicha.has(a.codigo) && !!a.codigoBarra,
-  );
-  const conExistencia = faltan.filter((a) => (a.existencia ?? 0) >= 1);
-  const resto = faltan.filter((a) => (a.existencia ?? 0) < 1);
-  return [...conExistencia, ...resto]
+  const candidatos = universo.filter((a) => (a.existencia ?? 0) >= 1 && !!a.codigoBarra);
+  const faltan = candidatos.filter((a) => !fichaAt.has(a.codigo));
+  const viejas = candidatos
+    .filter((a) => fichaAt.has(a.codigo))
+    .sort((x, y) => (fichaAt.get(x.codigo) as string).localeCompare(fichaAt.get(y.codigo) as string));
+  return [...faltan, ...viejas]
     .slice(0, tope)
     .map((a) => ({ codigo: a.codigo, codigoBarra: a.codigoBarra as string }));
 }
@@ -290,20 +297,20 @@ export async function traerFichas(
   // lectura sale incompleta, así que un truncado futuro se ve en vez de
   // convertirse en trabajo repetido. El `.order("codigo")` es obligatorio: sin
   // orden estable, paginar puede repetir y saltear filas.
-  let yaConFicha: Set<string>;
+  let fichaAt: Map<string, string>;
   try {
-    const filas = await leerTodoPaginado<{ codigo: unknown }>(
+    const filas = await leerTodoPaginado<{ codigo: unknown; ficha_at: unknown }>(
       `switch_articulo_info fichas ${empresaKey}`,
       (pedirCount, desde, hasta) =>
         supabaseServer
           .from("switch_articulo_info")
-          .select("codigo", pedirCount ? { count: "exact" } : {})
+          .select("codigo, ficha_at", pedirCount ? { count: "exact" } : {})
           .eq("empresa_key", empresaKey)
           .not("ficha_at", "is", null)
           .order("codigo", { ascending: true })
           .range(desde, hasta),
     );
-    yaConFicha = new Set(filas.map((r) => String(r.codigo)));
+    fichaAt = new Map(filas.map((r) => [String(r.codigo), String(r.ficha_at)]));
   } catch (e) {
     // No poder leer lo ya hecho NO es "no hay nada hecho": pedir todo de nuevo
     // sería castigar a Switch por un error nuestro. Se salta la fase.
@@ -311,8 +318,11 @@ export async function traerFichas(
     return { ...vacio, columnasListas: true };
   }
 
-  const pendientesTodos = universo.filter((a) => !yaConFicha.has(a.codigo) && !!a.codigoBarra).length;
-  const aPedir = pendientesDeFicha(universo, yaConFicha, FICHA_MAX_POR_CORRIDA);
+  // «Pendientes» = con existencia y SIN ficha (las releídas no cuentan).
+  const pendientesTodos = universo.filter(
+    (a) => (a.existencia ?? 0) >= 1 && !fichaAt.has(a.codigo) && !!a.codigoBarra,
+  ).length;
+  const aPedir = pendientesDeFicha(universo, fichaAt, FICHA_MAX_POR_CORRIDA);
   if (aPedir.length === 0) {
     return { columnasListas: true, pendientes: pendientesTodos, pedidas: 0, escritas: 0, fallidas: 0, cortadaPorPresupuesto: false };
   }

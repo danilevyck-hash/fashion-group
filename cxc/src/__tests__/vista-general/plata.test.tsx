@@ -1,49 +1,63 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { agruparInventarioPorTipo, type FilaInventarioTipo } from "@/lib/vista-general/inventario-por-tipo";
+import { agruparInventarioPorTipo, campoDe, rotuloCampo, type FilaInventarioTipo } from "@/lib/vista-general/inventario-por-tipo";
+import { EMPRESAS_CON_FICHA, pendientesDeFicha } from "@/lib/switch-api/sync-articulo-info";
 import { resumirPlata, ventana12m } from "@/lib/vista-general/plata";
 import { resumir, type VistaGeneralHoyData } from "@/lib/vista-general/hoy";
+vi.mock("@/lib/supabase-server", () => ({ supabaseServer: {} }));
+vi.mock("@/lib/switch-api/client", () => ({ createSwitchClient: () => ({}) }));
 import DondeEstaTuPlata from "@/app/vista-general/DondeEstaTuPlata";
 import { VG_PLATA_2026_11 } from "@/lib/ui/vista-general-plata-2026-11";
 
-// Active Shoes medido el 28-nov-2026 (inventario_por_tipo_v1, sin fantasmas).
+// Active Shoes medido el 29-nov-2026 (inventario_por_tipo_v1: rubro de la ficha).
 const AS: FilaInventarioTipo[] = [
-  { e: "active_shoes", r: "SHOES", s: "FEMALE", d: null, u: 2254, c: 60439.26, p: 84370 },
-  { e: "active_shoes", r: "SHOES", s: "MALE", d: null, u: 1986, c: 50829.65, p: 71116 },
-  { e: "active_shoes", r: "APPAREL", s: "UNISEX", d: null, u: 2039, c: 14690.95, p: 20480 },
-  { e: "active_shoes", r: "T-SHIRTS", s: "MALE", d: null, u: 1784, c: 10728.58, p: 17840 },
-  { e: "active_shoes", r: "SOCKS", s: "UNISEX", d: null, u: 215, c: 907.55, p: 1119 },
-  { e: "active_shoes", r: "BAGS", s: "UNISEX", d: null, u: 63, c: 888.15, p: 1161 },
+  { e: "active_shoes", g: "SHOES", u: 4783, c: 124550, p: 171260 },
+  { e: "active_shoes", g: "T-SHIRTS", u: 2108, c: 12611, p: 21080 },
+  { e: "active_shoes", g: "APPAREL", u: 2069, c: 14995, p: 20780 },
+  { e: "active_shoes", g: "BAGS", u: 63, c: 888, p: 1161 },
+  { e: "active_shoes", g: "SOCKS", u: 215, c: 908, p: 1119 },
+  { e: "active_shoes", g: "HEADWEAR", u: 58, c: 482, p: 591 },
+  { e: "active_shoes", g: "OTHERS", u: 20, c: 202, p: 300 },
 ];
 
-describe("inventario por tipo", () => {
-  it("usa los tipos de «Vendido por tipo»: Camisetas se suma a Ropa y lo desconocido cae en Otros", () => {
+describe("inventario por rubro / subrubro / marca", () => {
+  it("el valor de Switch va tal cual, de mayor a menor valor de venta", () => {
     const t = agruparInventarioPorTipo(AS, ["active_shoes"]);
-    expect(t.map((x) => x.tipo)).toEqual(["Calzado", "Ropa", "Medias", "Otros"]);
-    expect(t[0]).toMatchObject({ unidades: 4240, venta: 155486 });
-    expect(t[1]).toMatchObject({ unidades: 3823, venta: 38320 });
-    expect(t[3]).toMatchObject({ tipo: "Otros", unidades: 63 });
+    expect(t.map((x) => x.tipo)).toEqual(["SHOES", "T-SHIRTS", "APPAREL", "BAGS", "SOCKS", "HEADWEAR", "OTHERS"]);
+    expect(t[0]).toMatchObject({ unidades: 4783, venta: 171260, costo: 124550 });
   });
 
-  it("las filas suman exacto lo que entra", () => {
-    const t = agruparInventarioPorTipo(AS, ["active_shoes"]);
-    expect(t.reduce((s, x) => s + x.unidades, 0)).toBe(8341);
-    expect(t.reduce((s, x) => s + x.venta, 0)).toBeCloseTo(196086, 2);
+  it("más de 8 se pliegan en «+N más», sin ficha va al final, y todo suma exacto", () => {
+    const fs_: FilaInventarioTipo[] = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"].map((g, i) => ({ e: "fashion_shoes", g, u: 1, c: 1, p: 20 - i }));
+    const t = agruparInventarioPorTipo([...fs_, { e: "fashion_shoes", g: null, u: 5, c: 3, p: 7 }], ["fashion_shoes"]);
+    expect(t.map((x) => x.tipo).slice(-2)).toEqual(["+2 más", "Sin subrubro"]);
+    expect(t[8]).toMatchObject({ unidades: 2, venta: 11 + 12 });
+    expect(t.reduce((s, x) => s + x.unidades, 0)).toBe(15);
+    expect(t.reduce((s, x) => s + x.venta, 0)).toBe(fs_.reduce((s, x) => s + Number(x.p), 0) + 7);
   });
 
-  it("solo cuenta las empresas elegidas y pliega más de 6 tipos en Otros", () => {
-    const muchas: FilaInventarioTipo[] = ["FLIP FLOPS", "SNEAKERS", "SANDALS", "SHOES", "SLIPPERS"].map((s, i) => ({ e: "fashion_shoes", r: "MEN", s, d: null, u: 1, c: 1, p: 10 - i }));
-    const t = agruparInventarioPorTipo([...AS, ...muchas], ["active_shoes", "fashion_shoes"]);
-    expect(t.length).toBe(7);
-    expect(t[6].tipo).toBe("Otros");
+  it("cada empresa con su campo, y solo cuenta las elegidas", () => {
+    expect(campoDe("active_shoes")).toBe("Rubro");
+    expect(campoDe("american_classic")).toBe("Marca");
+    expect(campoDe("vistana")).toBe("Subrubro");
+    expect(rotuloCampo(["active_shoes", "vistana"])).toBe("Rubro / Subrubro");
+    expect(agruparInventarioPorTipo([{ e: "active_shoes", g: null, u: 1, c: 1, p: 1 }], ["active_shoes"])[0].tipo).toBe("Sin rubro");
     expect(agruparInventarioPorTipo(AS, ["vistana"])).toEqual([]);
   });
+});
 
-  it("Joystep sin subrubro se clasifica por la descripción", () => {
-    const t = agruparInventarioPorTipo([{ e: "joystep", r: null, s: null, d: "Adults Work Clog Solid Black", u: 234, c: 4092.66, p: 4680 }], ["joystep"]);
-    expect(t[0].tipo).toBe("Zuecos");
+describe("la ficha se pide cada noche", () => {
+  const u = (codigo: string, existencia: number, codigoBarra: string | null = codigo) => ({ codigo, existencia, codigoBarra });
+  it("solo con existencia; primero las que faltan, después las más viejas; con tope", () => {
+    const universo = [u("viejo", 3), u("nuevo", 2), u("sinStock", 0), u("medio", 1), u("sinBarra", 4, null), u("falta", 5)];
+    const fichaAt = new Map([["viejo", "2026-09-01T00:00:00Z"], ["medio", "2026-11-01T00:00:00Z"], ["nuevo", "2026-11-28T00:00:00Z"]]);
+    expect(pendientesDeFicha(universo, fichaAt, 10).map((a) => a.codigo)).toEqual(["falta", "viejo", "medio", "nuevo"]);
+    expect(pendientesDeFicha(universo, fichaAt, 2).map((a) => a.codigo)).toEqual(["falta", "viejo"]);
+  });
+  it("las 6 de Fashion Group, sin Multifashion", () => {
+    expect([...EMPRESAS_CON_FICHA].sort()).toEqual(["active_shoes", "active_wear", "fashion_shoes", "fashion_wear", "joystep", "vistana"]);
   });
 });
 
@@ -82,7 +96,7 @@ describe("dónde está tu plata", () => {
     expect(p.dias).toBeNull();
   });
 
-  it("tocar Inventario abre el desglose por tipo", () => {
+  it("tocar Inventario abre el desglose por rubro", () => {
     const r = resumir(["active_shoes"], data);
     render(
       <DondeEstaTuPlata
@@ -100,8 +114,8 @@ describe("dónde está tu plata", () => {
     expect(screen.getByText("Capital de trabajo")).toBeTruthy();
     expect(screen.getByText("$284k")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Inventario: ver detalle" }));
-    expect(screen.getByText("Inventario por tipo")).toBeTruthy();
-    expect(screen.getByText("Calzado")).toBeTruthy();
+    expect(screen.getByText("Inventario por rubro")).toBeTruthy();
+    expect(screen.getByText("SHOES")).toBeTruthy();
   });
 
   it("publicado apagado, y la función de la base es de SOLO lectura", () => {
@@ -109,5 +123,6 @@ describe("dónde está tu plata", () => {
     const sql = fs.readFileSync(path.join(process.cwd(), "supabase/migrations/20270205120000_inventario_por_tipo.sql"), "utf8").replace(/--.*$/gm, "");
     expect(sql).toMatch(/CREATE OR REPLACE FUNCTION inventario_por_tipo_v1/);
     expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE|DROP|TRUNCATE|ALTER)\b/i);
+    expect(sql).not.toMatch(/switch_factura_lineas/);
   });
 });
