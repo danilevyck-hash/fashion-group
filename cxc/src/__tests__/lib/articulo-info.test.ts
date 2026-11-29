@@ -20,6 +20,7 @@ import {
   EXISTENCIA_MAX,
   EMPRESAS_ARTICULO_INFO,
   syncArticuloInfo,
+  lotesDeFicha,
   type FilaArticuloInfo,
 } from "@/lib/switch-api/sync-articulo-info";
 import {
@@ -321,5 +322,30 @@ describe("FilaArticuloInfo — la forma que se upsertea", () => {
     expect(Object.keys(f).sort()).toEqual(
       ["articulo_id", "codigo", "costo_api", "descripcion", "empresa_key", "existencia", "precio_etiqueta", "synced_at", "updated_at"].sort(),
     );
+  });
+});
+
+describe("La ficha nunca se pisa con vacío (Daniel, 29-nov-2026)", () => {
+  it("solo viajan los campos que Switch trae; ficha_at siempre", () => {
+    const t = "2026-11-29T00:00:00Z";
+    const lotes = lotesDeFicha([
+      { empresa_key: "vistana", codigo: "A", rubro: "MEN", subrubro: "BRAS", marca: null, ficha_at: t },
+      { empresa_key: "vistana", codigo: "B", rubro: null, subrubro: null, marca: null, ficha_at: t },
+      { empresa_key: "vistana", codigo: "C", rubro: "WOMEN", subrubro: "PANTIES", marca: null, ficha_at: t },
+    ]);
+    expect(lotes).toHaveLength(2);
+    expect(lotes[0]).toEqual([
+      { empresa_key: "vistana", codigo: "A", ficha_at: t, rubro: "MEN", subrubro: "BRAS" },
+      { empresa_key: "vistana", codigo: "C", ficha_at: t, rubro: "WOMEN", subrubro: "PANTIES" },
+    ]);
+    expect(lotes[1]).toEqual([{ empresa_key: "vistana", codigo: "B", ficha_at: t }]);
+    for (const l of lotes) for (const f of l) for (const v of Object.values(f)) expect(v).not.toBeNull();
+  });
+
+  it("el upsert de fichas escribe por lotes de la misma forma, no la lista cruda", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "src/lib/switch-api/sync-articulo-info.ts"), "utf8");
+    expect(src).toMatch(/for \(const lote of lotesDeFicha\(buenas\)\)/);
+    const fase = src.slice(src.indexOf("export async function traerFichas"));
+    expect(fase.slice(0, fase.indexOf("return {\n    columnasListas: true,\n    pendientes: pendientesTodos,\n    pedidas"))).not.toMatch(/\.upsert\(buenas/);
   });
 });

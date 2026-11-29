@@ -98,7 +98,7 @@ export default function VendidoPorTipo({ empresa, className = "" }: { empresa: s
       ) : (
         <div className="mt-2 text-sm tabular-nums" data-vendido-tabla>
           <div className={`${COLUMNAS} pb-1 text-[12px] font-semibold text-gray-500`}>
-            <span className="truncate">{rotuloCampo(empresas)}</span>
+            <span className="min-w-0 break-words leading-tight">{rotuloCampo(empresas)}</span>
             <span className="text-right">Venta</span>
             <span className="text-right">Piezas</span>
             <span className="text-right">Utilidad</span>
@@ -116,7 +116,7 @@ export default function VendidoPorTipo({ empresa, className = "" }: { empresa: s
                     aria-label={`${f.tipo}: venta ${money(f.venta)}, ${piezasTexto(f.piezas)} piezas. Ver artículos`}
                   >
                     <span className={COLUMNAS}>
-                      <span className={`truncate ${gris ? "text-gray-500" : "text-gray-900"}`}>{f.tipo}</span>
+                      <span className={`min-w-0 break-words leading-snug ${gris ? "text-gray-500" : "text-gray-900"}`}>{f.tipo.replace(/-/g, "\u2011")}</span>
                       <Celdas f={f} />
                     </span>
                     <span className="mt-1 block h-2 overflow-hidden rounded-full bg-gray-100">

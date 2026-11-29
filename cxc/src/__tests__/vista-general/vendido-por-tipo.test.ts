@@ -149,6 +149,13 @@ describe("La pantalla", () => {
   });
 });
 
+describe("Fashion Group sin filas de Boston ni Multifashion (Daniel, 29-nov-2026)", () => {
+  it("solo se ven al elegirlas en el selector", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "src/app/vista-general/VistaGeneralHoy.tsx"), "utf8");
+    expect(src).not.toMatch(/FilaAparte|data-fila-aparte/);
+  });
+});
+
 describe("El orden de las tarjetas", () => {
   it("Ventas → Utilidad → Por cobrar → Por pagar → Inventario → Vendido por tipo → Pedidos; sin las que no van", async () => {
     const { ordenTarjetas } = await import("@/lib/ui/vista-general-orden-2026-11");

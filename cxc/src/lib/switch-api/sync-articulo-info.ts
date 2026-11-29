@@ -217,6 +217,25 @@ export interface FilaFicha {
   ficha_at: string;
 }
 
+/**
+ * Las fichas, en lotes de la MISMA forma y SIN los campos que Switch mandó
+ * vacíos (29-nov-2026, Daniel): un código que Switch deja vacío o borra
+ * conserva su último rubro / subrubro / marca bueno. `ficha_at` va siempre (dice
+ * que se preguntó, no pisa nada). PURA.
+ */
+export function lotesDeFicha(filas: readonly FilaFicha[]): Array<Array<Partial<FilaFicha>>> {
+  const porForma = new Map<string, Array<Partial<FilaFicha>>>();
+  for (const f of filas) {
+    const fila: Partial<FilaFicha> = { empresa_key: f.empresa_key, codigo: f.codigo, ficha_at: f.ficha_at };
+    if (f.rubro != null) fila.rubro = f.rubro;
+    if (f.subrubro != null) fila.subrubro = f.subrubro;
+    if (f.marca != null) fila.marca = f.marca;
+    const forma = Object.keys(fila).join(",");
+    porForma.set(forma, [...(porForma.get(forma) ?? []), fila]);
+  }
+  return [...porForma.values()];
+}
+
 /** Texto crudo de Switch, sin traducir. Vacío ⇒ null (no `""`: la clasificación
  *  distingue "no vino" de "vino vacío" y las dos cosas caen igual, pero un `""`
  *  guardado se ve como un dato y no lo es). */
@@ -406,15 +425,20 @@ export async function traerFichas(
 
   const buenas = fichas.flatMap((f) => f ?? []);
   let escritas = 0;
-  for (let i = 0; i < buenas.length; i += UPSERT_BATCH) {
-    const { error: upErr } = await supabaseServer
-      .from("switch_articulo_info")
-      .upsert(buenas.slice(i, i + UPSERT_BATCH), { onConflict: "empresa_key,codigo" });
-    if (upErr) {
-      console.error(`[sync-articulo-info] ${empresaKey}: no pude guardar las fichas: ${upErr.message}`);
-      break;
+  // 🔴 Solo se escribe lo que Switch TRAE (29-nov-2026): un campo vacío no pisa
+  // la última ficha buena. Un lote por forma (qué campos trae), para que el
+  // upsert nunca mande un null a una columna que ya tenía valor.
+  escribir: for (const lote of lotesDeFicha(buenas)) {
+    for (let i = 0; i < lote.length; i += UPSERT_BATCH) {
+      const { error: upErr } = await supabaseServer
+        .from("switch_articulo_info")
+        .upsert(lote.slice(i, i + UPSERT_BATCH), { onConflict: "empresa_key,codigo" });
+      if (upErr) {
+        console.error(`[sync-articulo-info] ${empresaKey}: no pude guardar las fichas: ${upErr.message}`);
+        break escribir;
+      }
+      escritas += lote.slice(i, i + UPSERT_BATCH).length;
     }
-    escritas += buenas.slice(i, i + UPSERT_BATCH).length;
   }
 
   return {
