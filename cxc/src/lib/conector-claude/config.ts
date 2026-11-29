@@ -24,9 +24,9 @@ export const USUARIOS_DEL_CONECTOR: readonly string[] = [
 
 /** Tanda 1 de gestiones (28-nov-2026): Claude puede HACER cosas sencillas, sin
  *  plata y sin borrar, en dos pasos (preparar → «sí» de Daniel → confirmar).
- *  🔴 Apagado hasta aplicar `20270204120000_conector_claude_confirmaciones.sql`:
- *  sin esa migración no hay dónde guardar el pase de confirmación. */
-export const CONECTOR_CLAUDE_ESCRIBIR_2026_11 = false;
+ *  Prendido el 28-nov-2026 con `20270204120000_conector_claude_confirmaciones.sql` aplicada
+ *  (ahí se guarda el pase de confirmación). */
+export const CONECTOR_CLAUDE_ESCRIBIR_2026_11 = true;
 
 export function escribirPrendido(): boolean {
   return CONECTOR_CLAUDE_ESCRIBIR_2026_11 && conectorPrendido();
