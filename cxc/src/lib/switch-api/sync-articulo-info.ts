@@ -226,8 +226,13 @@ export interface FilaFicha {
  * que se preguntó, no pisa nada). PURA.
  */
 export function lotesDeFicha(filas: readonly FilaFicha[]): Array<Array<Partial<FilaFicha>>> {
+  // 🩸 Un código UNA vez (29-nov-2026): la lista de Multifashion repite códigos
+  // (10.054 renglones, 9.349 únicos) y un lote con el mismo código dos veces
+  // revienta entero («ON CONFLICT DO UPDATE command cannot affect row a second
+  // time»): 400 fichas pedidas, 0 guardadas. Gana la última.
+  const unicas = new Map(filas.map((f) => [`${f.empresa_key}|${f.codigo}`, f]));
   const porForma = new Map<string, Array<Partial<FilaFicha>>>();
-  for (const f of filas) {
+  for (const f of unicas.values()) {
     const fila: Partial<FilaFicha> = { empresa_key: f.empresa_key, codigo: f.codigo, ficha_at: f.ficha_at };
     if (f.rubro != null) fila.rubro = f.rubro;
     if (f.subrubro != null) fila.subrubro = f.subrubro;

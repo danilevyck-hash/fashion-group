@@ -342,6 +342,13 @@ describe("La ficha nunca se pisa con vacío (Daniel, 29-nov-2026)", () => {
     for (const l of lotes) for (const f of l) for (const v of Object.values(f)) expect(v).not.toBeNull();
   });
 
+  it("un código va UNA vez aunque Switch lo repita (si no, el lote entero revienta)", () => {
+    const t = "2026-11-29T00:00:00Z";
+    const f = (subrubro: string) => ({ empresa_key: "american_classic", codigo: "X1", rubro: "MEN", subrubro, marca: null, ficha_at: t });
+    const lotes = lotesDeFicha([f("POLOS"), f("SHIRTS")]);
+    expect(lotes.flat()).toEqual([{ empresa_key: "american_classic", codigo: "X1", ficha_at: t, rubro: "MEN", subrubro: "SHIRTS" }]);
+  });
+
   it("el upsert de fichas escribe por lotes de la misma forma, no la lista cruda", () => {
     const src = fs.readFileSync(path.join(process.cwd(), "src/lib/switch-api/sync-articulo-info.ts"), "utf8");
     expect(src).toMatch(/for \(const lote of lotesDeFicha\(buenas\)\)/);
