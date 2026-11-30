@@ -3,6 +3,9 @@ import { requireRole } from "@/lib/requireRole";
 import { eliminarImpulsadora, actualizarImpulsadora, desactivarImpulsadora } from "@/lib/marketing/impulsadoras";
 import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
 import { logActivity } from "@/lib/log-activity";
+import { MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 } from "@/lib/ui/mkt-impulsadoras-empieza-en-2026-11";
+import { validarEmpiezaEn } from "@/lib/marketing/empieza-en";
+import { hoyPanama } from "@/lib/fecha-panama";
 
 export const dynamic = "force-dynamic";
 
@@ -67,8 +70,17 @@ export async function PUT(
       nombre?: string;
       montoMensual?: number;
       marcas?: Array<{ marcaId: string; porcentaje: number }>;
+      empiezaEn?: unknown;
     };
-    const imp = await actualizarImpulsadora(params.id, body);
+    // 30-nov-2026: «Empieza en» se valida si viene; apagado, se ignora.
+    const { empiezaEn: crudo, ...resto } = body;
+    let empiezaEn: string | undefined;
+    if (MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 && crudo !== undefined) {
+      const v = validarEmpiezaEn(crudo, hoyPanama());
+      if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
+      empiezaEn = v.valor;
+    }
+    const imp = await actualizarImpulsadora(params.id, empiezaEn ? { ...resto, empiezaEn } : resto);
     logActivity(
       auth.role,
       "impulsadora_editada",

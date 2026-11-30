@@ -364,11 +364,14 @@ export async function createImpulsadora(
   }
   validarSplit(input.marcas ?? []);
 
-  const { data, error } = await supabaseServer
-    .from("mk_impulsadoras")
-    .insert({ nombre, monto_mensual: monto, activa: true })
-    .select("*")
-    .single();
+  const fila: Record<string, unknown> = { nombre, monto_mensual: monto, activa: true };
+  if (input.empiezaEn) fila.empieza_en = input.empiezaEn;
+  let { data, error } = await supabaseServer.from("mk_impulsadoras").insert(fila).select("*").single();
+  if (error && faltaColumnaEmpiezaEn(error)) {
+    // Falla ABIERTA sin la migración 20270210120000: se crea sin «Empieza en».
+    delete fila.empieza_en;
+    ({ data, error } = await supabaseServer.from("mk_impulsadoras").insert(fila).select("*").single());
+  }
   if (error || !data) {
     throw new Error(`createImpulsadora: ${error?.message ?? "sin datos"}`);
   }
@@ -835,9 +838,16 @@ export async function anularPagoImpulsadora(
   return { filasAnuladas: (data ?? []).length };
 }
 
+/** true si el error es de la base sin la columna `empieza_en` (migración sin aplicar). */
+function faltaColumnaEmpiezaEn(error: { message?: string } | null): boolean {
+  return /empieza_en/i.test(String(error?.message ?? ""));
+}
+
 export interface ActualizarImpulsadoraInput {
   nombre?: string;
   montoMensual?: number;
+  /** "YYYY-MM-01", ya validado por la ruta (`validarEmpiezaEn`). */
+  empiezaEn?: string;
   marcas?: Array<{ marcaId: string; porcentaje: number }>;
 }
 
@@ -866,6 +876,7 @@ export async function actualizarImpulsadora(
     if (!Number.isFinite(monto) || monto < 0) throw new Error("Monto mensual inválido");
     patch.monto_mensual = monto;
   }
+  if (input.empiezaEn !== undefined) patch.empieza_en = input.empiezaEn;
   if (input.marcas !== undefined) validarSplit(input.marcas);
 
   if (Object.keys(patch).length === 0 && input.marcas === undefined) {
@@ -873,10 +884,17 @@ export async function actualizarImpulsadora(
   }
 
   if (Object.keys(patch).length > 0) {
-    const { error } = await supabaseServer
+    let { error } = await supabaseServer
       .from("mk_impulsadoras")
       .update(patch)
       .eq("id", impulsadoraId);
+    if (error && faltaColumnaEmpiezaEn(error)) {
+      // Falla ABIERTA sin la migración 20270210120000: lo demás se guarda.
+      delete patch.empieza_en;
+      error = Object.keys(patch).length > 0
+        ? (await supabaseServer.from("mk_impulsadoras").update(patch).eq("id", impulsadoraId)).error
+        : null;
+    }
     if (error) throw new Error(`actualizarImpulsadora: ${error.message}`);
   }
 

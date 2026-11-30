@@ -149,6 +149,8 @@ export interface MkImpulsadora {
   nombre: string;
   monto_mensual: number;
   activa: boolean;
+  /** Mes en que empieza (día 1). NULL/ausente = los últimos 4 meses. */
+  empieza_en?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -313,6 +315,8 @@ export interface ImpulsadoraMarcaInput {
 export interface CreateImpulsadoraInput {
   nombre: string;
   montoMensual: number;
+  /** "YYYY-MM-01", ya validado por la ruta. */
+  empiezaEn?: string | null;
   marcas: ImpulsadoraMarcaInput[];
 }
 

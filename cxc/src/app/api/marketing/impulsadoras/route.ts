@@ -4,6 +4,9 @@ import { ROLES_MARKETING } from "@/lib/marketing/roles";
 import { listImpulsadoras, createImpulsadora } from "@/lib/marketing/impulsadoras";
 import { logActivity } from "@/lib/log-activity";
 import type { CreateImpulsadoraInput } from "@/lib/marketing/types";
+import { MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 } from "@/lib/ui/mkt-impulsadoras-empieza-en-2026-11";
+import { validarEmpiezaEn } from "@/lib/marketing/empieza-en";
+import { hoyPanama } from "@/lib/fecha-panama";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -35,10 +38,18 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
+    // 30-nov-2026: «Empieza en» es obligatorio al crear (mes y año).
+    let empiezaEn: string | null = null;
+    if (MKT_IMPULSADORAS_EMPIEZA_EN_2026_11) {
+      const v = validarEmpiezaEn(body.empiezaEn, hoyPanama());
+      if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
+      empiezaEn = v.valor;
+    }
     const impulsadora = await createImpulsadora({
       nombre: body.nombre,
       montoMensual: Number(body.montoMensual),
       marcas: body.marcas,
+      empiezaEn,
     });
     logActivity(auth.role, "impulsadora_creada", "marketing", { id: impulsadora.id, nombre: impulsadora.nombre }, auth.userName).catch(() => {});
     return NextResponse.json(impulsadora);
