@@ -13,7 +13,8 @@ import { BottomSheet } from "@/components/ui";
 import { DIAS_INVENTARIO_NUEVO } from "@/lib/ui/inventario-90-dias-2026-11";
 import { montoCorto, type Celda, type Resumen } from "@/lib/vista-general/hoy";
 import { apartadoTexto, diasTexto, mesesTexto, type Plata } from "@/lib/vista-general/plata";
-import { agruparInventarioPorTipo, rotuloCampo } from "@/lib/vista-general/inventario-por-tipo";
+import { agruparInventarioPorTipo, rotuloCampo, type TipoInventario } from "@/lib/vista-general/inventario-por-tipo";
+import { VG_PLATA_SIN_TOCAR_2026_11 } from "@/lib/ui/vista-general-todo-a-la-vista-2026-11";
 
 type Detalle = "inventario" | "cxc" | "cxp" | null;
 
@@ -46,6 +47,76 @@ export default function DondeEstaTuPlata({
   const inv = r.inventario.estado === "ok" ? r.inventario.valor : null;
   const tipos = useMemo(() => (inv?.porTipo ? agruparInventarioPorTipo(inv.porTipo, keys) : null), [inv, keys]);
   const cerrar = () => setAbierto(null);
+
+  if (VG_PLATA_SIN_TOCAR_2026_11) {
+    const apartado =
+      plata.venta.estado === "ok" && plata.ventaDisponible != null ? apartadoTexto(plata.venta.valor, plata.ventaDisponible, montoCorto) : null;
+    return (
+      <section data-donde-esta-tu-plata data-plata-a-la-vista className="col-span-2 rounded-[14px] border border-gray-200 bg-white px-4 pb-3 pt-4 lg:col-span-4">
+        <h2 className="text-sm font-semibold text-gray-900">Dónde está tu plata</h2>
+        <div className="lg:grid lg:grid-cols-3 lg:gap-x-8">
+          {plata.costo.estado !== "no-maneja" && (
+            <Bloque>
+              <Cabeza rotulo="Inventario a la venta" c={plata.venta} href={enlaceInventario} grande />
+              <Cabeza rotulo="Inventario al costo" c={plata.costo} />
+              {inv?.antiguedad && (
+                <>
+                  <Sub rotulo={`0-${DIAS_INVENTARIO_NUEVO} días`} v={inv.antiguedad.nuevo} />
+                  <Sub rotulo={`Más de ${DIAS_INVENTARIO_NUEVO} días`} v={inv.antiguedad.viejo} />
+                  {Math.round(inv.antiguedad.sinFecha) > 0 && <Sub rotulo="Sin fecha de llegada" v={inv.antiguedad.sinFecha} />}
+                </>
+              )}
+              {apartado && <p className="mt-1 text-sm tabular-nums text-gray-500">{apartado}</p>}
+              {plata.meses != null && <p className="text-sm tabular-nums text-gray-500">{mesesTexto(plata.meses)}</p>}
+              {tipos && tipos.length > 0 && <InventarioPorTipo tipos={tipos} rotulo={rotuloCampo(keys)} className="lg:hidden" />}
+            </Bloque>
+          )}
+          {plata.cxc.estado !== "no-maneja" && (
+            <Bloque>
+              <Cabeza rotulo="Por cobrar" c={plata.cxc} href={enlaceCxc} />
+              {plata.dias != null && <p className="text-sm tabular-nums text-gray-500">{diasTexto(plata.dias)}</p>}
+              {r.cxc.estado === "ok" && (
+                <>
+                  <Sub rotulo="0-120 días" v={r.cxc.valor.total - r.cxc.valor.mas120} />
+                  <Sub rotulo="Más de 120 días" v={r.cxc.valor.mas120} rojo={r.cxc.valor.mas120 > 0} />
+                </>
+              )}
+              {r.cobros.estado === "ok" && (
+                <div className="mt-2">
+                  <Sub rotulo={`Cobrado en ${rotuloMes}`} v={r.cobros.valor} />
+                  {r.cobrosAnio.estado === "ok" && <Sub rotulo={`Cobrado en ${anio}`} v={r.cobrosAnio.valor} />}
+                </div>
+              )}
+            </Bloque>
+          )}
+          {plata.cxp.estado !== "no-maneja" && (
+            <Bloque>
+              <Cabeza rotulo="Por pagar" c={plata.cxp} href={enlaceCxp} negativo />
+              {r.cxp.estado === "ok" && (
+                <>
+                  <Sub rotulo="0-120 días" v={r.cxp.valor.total - r.cxp.valor.mas120} />
+                  <Sub rotulo="Más de 120 días" v={r.cxp.valor.mas120} />
+                </>
+              )}
+            </Bloque>
+          )}
+        </div>
+        {/* En la computadora el desglose va a todo el ancho, bajo las tres columnas. */}
+        {plata.costo.estado !== "no-maneja" && tipos && tipos.length > 0 && (
+          <InventarioPorTipo tipos={tipos} rotulo={`Inventario por ${rotuloCampo(keys).toLowerCase()}`} className="mt-4 hidden lg:block" />
+        )}
+        {plata.capital != null && (
+          <div className="mt-3 border-t-[1.5px] border-gray-900 pt-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-base font-bold text-gray-900">Capital de trabajo</span>
+              <span className={`text-2xl font-extrabold tabular-nums ${plata.capital < 0 ? "text-red-700" : "text-gray-900"}`}>{montoCorto(plata.capital)}</span>
+            </div>
+            <p className="text-sm text-gray-500">Inventario al costo + por cobrar − por pagar</p>
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section data-donde-esta-tu-plata className="col-span-2 rounded-[14px] border border-gray-200 bg-white px-4 pb-3 pt-4 lg:col-span-4">
@@ -153,6 +224,66 @@ export default function DondeEstaTuPlata({
         <Ir href={enlaceCxp} rotulo="Abrir Proveedores" />
       </BottomSheet>
     </section>
+  );
+}
+
+/** Un bloque de la tarjeta sin tocar: Inventario · Por cobrar · Por pagar (columnas en la computadora). */
+function Bloque({ children }: { children: ReactNode }) {
+  return <div className="mt-2 border-t border-gray-100 pt-2 first:mt-1 first:border-t-0 first:pt-0 lg:mt-1 lg:border-t-0 lg:pt-0">{children}</div>;
+}
+
+/** El renglón principal: rótulo (con › a su módulo) y la cifra a la derecha. */
+function Cabeza({ rotulo, c, href = null, grande = false, negativo = false }: { rotulo: string; c: Celda<number>; href?: string | null; grande?: boolean; negativo?: boolean }) {
+  const valor = c.estado === "ok" ? (negativo ? `−${montoCorto(c.valor)}` : montoCorto(c.valor)) : "—";
+  return (
+    <div className="flex min-h-[36px] items-baseline justify-between gap-3 py-0.5">
+      {href ? (
+        <Link href={href} className="text-base text-gray-900 transition active:opacity-60">
+          {rotulo}
+          <span aria-hidden className="ml-1 text-gray-400">›</span>
+        </Link>
+      ) : (
+        <span className="text-base text-gray-900">{rotulo}</span>
+      )}
+      <span className={`tabular-nums ${grande ? "text-2xl font-extrabold" : "text-lg font-semibold"} ${negativo && c.estado === "ok" ? "text-red-700" : "text-gray-900"}`}>{valor}</span>
+    </div>
+  );
+}
+
+/** Un tramo bajo su renglón: rótulo gris con sangría y la cifra alineada con la de arriba. */
+function Sub({ rotulo, v, rojo = false }: { rotulo: string; v: number; rojo?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-0.5 pl-3 text-[15px]">
+      <span className="text-gray-600">{rotulo}</span>
+      <span className={`tabular-nums font-medium ${rojo ? "text-red-700" : "text-gray-900"}`}>{montoCorto(v)}</span>
+    </div>
+  );
+}
+
+/** Rótulo · Unidades · Venta · Costo: el mismo desglose de la hoja, en la tarjeta. */
+const COLS_INV = "grid grid-cols-[minmax(0,1fr)_4rem_4rem_4rem] lg:grid-cols-[minmax(0,1fr)_8rem_8rem_8rem] items-baseline gap-x-2";
+
+function InventarioPorTipo({ tipos, rotulo, className = "" }: { tipos: TipoInventario[]; rotulo: string; className?: string }) {
+  const tot = tipos.reduce((a, t) => ({ unidades: a.unidades + t.unidades, venta: a.venta + t.venta, costo: a.costo + t.costo }), { unidades: 0, venta: 0, costo: 0 });
+  const fila = (t: { tipo: string; unidades: number; venta: number; costo: number }, total = false) => (
+    <div key={t.tipo} className={`${COLS_INV} py-1 ${total ? "border-t border-gray-200 font-semibold text-gray-900" : "border-t border-gray-100"}`}>
+      <span className={`min-w-0 break-words leading-snug ${!total && (t.tipo.startsWith("Sin ") || t.tipo.startsWith("+")) ? "text-gray-500" : "text-gray-900"}`}>{t.tipo.replace(/-/g, "\u2011")}</span>
+      <span className="text-right text-gray-600">{unidades(t.unidades)}</span>
+      <span className="text-right font-semibold text-gray-900">{monto(t.venta)}</span>
+      <span className="text-right text-gray-600">{monto(t.costo)}</span>
+    </div>
+  );
+  return (
+    <div data-inventario-por-tipo className={`mt-2 text-sm tabular-nums ${className}`}>
+      <div className={`${COLS_INV} pb-1 text-[12px] font-semibold text-gray-500`}>
+        <span className="min-w-0 break-words leading-tight">{rotulo}</span>
+        <span className="text-right">Unidades</span>
+        <span className="text-right">Venta</span>
+        <span className="text-right">Costo</span>
+      </div>
+      {tipos.map((t) => fila(t))}
+      {fila({ tipo: "Total", ...tot }, true)}
+    </div>
   );
 }
 

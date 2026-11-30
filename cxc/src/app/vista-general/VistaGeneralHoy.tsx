@@ -18,6 +18,7 @@ import DondeEstaTuPlata from "./DondeEstaTuPlata";
 import { VG_PLATA_2026_11 } from "@/lib/ui/vista-general-plata-2026-11";
 import { resumirPlata } from "@/lib/vista-general/plata";
 import { VG_VENTAS_CON_UTILIDAD_Y_ANIOS_2026_11 } from "@/lib/ui/vista-general-ventas-anios-2026-11";
+import { VG_SIN_TARJETA_VENTAS_2026_11 } from "@/lib/ui/vista-general-todo-a-la-vista-2026-11";
 import { VG_ORDEN_TARJETAS_2026_11, ordenTarjetas } from "@/lib/ui/vista-general-orden-2026-11";
 import { type MesesContraAnioPasado } from "@/lib/mes-contra-anio-pasado";
 import { GESTOS_IPHONE_2026_11 } from "@/lib/ui/gestos-iphone-2026-11";
@@ -221,7 +222,22 @@ function Tarjetas({ data, empresa, puede }: { data: VistaGeneralHoyData; empresa
             <p className={CLASE_CIFRA}>{r.margenMes == null ? "—" : porcentaje(r.margenMes)}</p>
           </Tarjeta>
         );
-        const tipo = nuevo && empresa !== BOSTON ? <VendidoPorTipo key="tipo" empresa={empresa} className="col-span-2" /> : null;
+        // Boston no tiene «Vendido por tipo»: conserva su tarjeta «Ventas».
+        const sinVentas = VG_SIN_TARJETA_VENTAS_2026_11 && nuevo && empresa !== BOSTON;
+        const tipo =
+          nuevo && empresa !== BOSTON ? (
+            <VendidoPorTipo
+              key="tipo"
+              empresa={empresa}
+              className="col-span-2"
+              comparacion={
+                sinVentas
+                  ? { anio: r.ventasAnio, mes: r.ventasMes, rotuloAnio: String(data.anio - 1), rotuloMes: `${(MONTHS[data.mes - 1] ?? "").toLowerCase()} ${data.anio - 1}` }
+                  : null
+              }
+              mantenerTotal={sinVentas ? mantener : undefined}
+            />
+          ) : null;
         const cobros =
           !nuevo && r.cobros.estado !== "no-maneja" ? (
             <Tarjeta key="cobros" href={destino("cxc")} extra={mantenerCobros}>
@@ -232,7 +248,7 @@ function Tarjetas({ data, empresa, puede }: { data: VistaGeneralHoyData; empresa
         const urgente = r.pedidos.estado === "ok" && r.pedidos.valor.atrasados > 0;
         const pedidos =
           r.pedidos.estado !== "no-maneja" ? (
-            <Tarjeta key="pedidos" href={destino("pedidos")} className="col-span-2">
+            <Tarjeta key="pedidos" href={destino("pedidos")} className={VG_SIN_TARJETA_VENTAS_2026_11 && nuevo && empresa !== BOSTON ? "col-span-2 self-start" : "col-span-2"}>
               <p className={`${CLASE_ROTULO} flex items-center gap-2`}>
                 Pedidos por despachar
                 {r.pedidos.estado === "ok" && r.pedidos.valor.atrasados > 0 && (
@@ -309,9 +325,9 @@ function Tarjetas({ data, empresa, puede }: { data: VistaGeneralHoyData; empresa
             />
           ) : null;
         const tarjetas = plata
-          ? [tarjetaPlata, ventas, utilidad, pedidos, tipo].filter(Boolean)
+          ? [tarjetaPlata, sinVentas ? null : ventas, utilidad, pedidos, tipo].filter(Boolean)
           : orden
-          ? [...(urgente ? [pedidos] : []), ...ordenTarjetas({ ventas, utilidad, cxc, cxp, inventario, tipo, pedidos: urgente ? null : pedidos })]
+          ? [...(urgente ? [pedidos] : []), ...ordenTarjetas({ ventas: sinVentas ? null : ventas, utilidad, cxc, cxp, inventario, tipo, pedidos: urgente ? null : pedidos })]
           : [ventas, utilidad, tipo, cobros, pedidos, cxc, cxp, inventario, disponibilidad];
         return <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{tarjetas}</div>;
       })()}
