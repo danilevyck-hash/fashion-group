@@ -60,6 +60,7 @@ import JSZip from "jszip";
 import XLSX from "xlsx-js-style";
 import { supabaseServer } from "@/lib/supabase-server";
 import { workbookBuffer } from "@/lib/excel-export";
+import { ROTULO_SIN_TIENDA } from "@/lib/ui/marketing-gastos-2026-11";
 import {
   MULTIFASHION_KEY,
   clavesDeSello,
@@ -2010,7 +2011,7 @@ async function listaDeGastos(
   };
   const tiendaDe = (codigo: string | null | undefined, z: EnElZip | undefined) => {
     const c = txt(codigo).toUpperCase() || null;
-    return { tiendaCodigo: c, tiendaNombre: z?.carpeta ?? (c ? nombres.get(c) || c : "Sin tienda") };
+    return { tiendaCodigo: c, tiendaNombre: z?.carpeta ?? (c ? nombres.get(c) || c : ROTULO_SIN_TIENDA) };
   };
 
   const out: GastoDeLaLista[] = [];

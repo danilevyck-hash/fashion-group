@@ -1110,3 +1110,13 @@ Reportado por Daniel y Angela; aprobado punto por punto (1a, 2b, 3a y el 7).
   - Contabilidad solo mira: sin `escribe` la fila no se toca.
 - **Un gasto cobrado sigue editable** (2b): no se cambió.
 - **El modal de editar cabe en la pantalla**: lo cubre la regla de todo el sistema (`MODAL_CABE_2026_11`, ver `diseno-y-ux.md` › 27-nov-2026). «Editar factura» es un panel partido en tres y `FacturaForm` tiene `pieFijo`. El registro, el pago de impulsadora y la entrega de mobiliario tienen cabecera y pie fijos.
+
+## 30-nov-2026 — «General» en vez de «Sin tienda» (`MKT_GENERAL_2026_11`)
+
+Aprobado por Daniel («sí»). Solo texto y filtro: ningún dato cambia, `tienda_codigo` sigue NULL y no hay migración. `false` = lo de antes.
+
+- **Un solo nombre**: el gasto sin tienda se llama «General», igual que su carpeta del ZIP (`CARPETA_GENERAL`) y la ficha `/marketing/tienda/general`. `ROTULO_SIN_TIENDA` (`lib/ui/marketing-gastos-2026-11.ts`) vale `TIENDA_GENERAL`; la constante gemela de `proveedores-2026-10.ts` ahora la reexporta. Cambia: el botón y el estado elegido al registrar (sin el «· va a «General»», que sobraba), el placeholder y el enlace del buscador al editar, el respaldo de `resumenesDeCobro` cuando el gasto no está en el ZIP, y el «Cliente» de la nota de entrega de mobiliario sin tienda (decía «Sin cliente»; 2 de 26 entregas medidas).
+- **El filtro «Tienda» de Gastos trae «General»** primero (valor `CODIGO_GENERAL`; «Fotos de la tienda» abre la ficha General). Deja SOLO los gastos sin tienda, con la MISMA lista que cuenta el resto (`pasaFiltroTienda`). La razón del 8-oct-2026 para no tenerlo («cada factura va a una tienda, obligatoria») dejó de valer el 27-nov, cuando se pudo registrar sin tienda. Medido el 30-nov (solo lectura): 31 vivos sin tienda = 9 facturas + 22 pagos de impulsadora. ⚠️ Las impulsadoras entran al filtro aunque su columna «Tienda» dice «Impulsadoras» (su carpeta del ZIP).
+- **El Excel del cobro** ya decía «General» (carpeta y pestaña de la factura sin tienda; impulsadoras en «Impulsadoras», mobiliario sin tienda en «Mobiliario y exhibición»): no se tocó.
+- ⚠️ **Pendiente de decidir**: el cliente del Directorio «GENERAL» (código 131468, vivo) aparece en el buscador de tienda de Marketing si se escribe «general», y se puede confundir con el cajón. Hoy ningún gasto lo usa (0). No se tocó.
+- Candado: `marketing-gastos-2026-11.test.ts` › «General en vez de Sin tienda» (falla si un botón vuelve a decir «Sin tienda» o si el filtro pierde «General»).

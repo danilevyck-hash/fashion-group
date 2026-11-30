@@ -13,15 +13,23 @@
 //     factura» de Gastos (impulsadora y mobiliario abren el suyo); al guardar
 //     se queda en el cobro y se vuelve a leer. «Excluir» no cambia.
 //
+// GENERAL (30-nov-2026, Daniel: «sí»). El gasto sin tienda (`tienda_codigo`
+//     NULL) se llama «General» en toda pantalla, igual que su carpeta del ZIP y
+//     la ficha `/marketing/tienda/general`; y el filtro «Tienda» de Gastos trae
+//     la opción «General» (solo los sin tienda). Ningún dato cambia.
+//
 // `false` = lo de antes, cada uno por separado.
 // ─────────────────────────────────────────────────────────────────────────────
+
+import { TIENDA_GENERAL } from "@/lib/marketing/gasto";
 
 export const MKT_SIN_TIENDA_AL_REGISTRAR_2026_11 = true;
 export const MKT_ANULAR_EN_LA_LISTA_2026_11 = true;
 export const MKT_EDITAR_DESDE_EL_COBRO_2026_11 = true;
+export const MKT_GENERAL_2026_11 = true;
 
-/** El rótulo del botón y del estado elegido. La carpeta del ZIP sigue siendo «General». */
-export const ROTULO_SIN_TIENDA = "Sin tienda";
+/** El rótulo del gasto sin tienda: «General», como su carpeta (`TIENDA_GENERAL`). */
+export const ROTULO_SIN_TIENDA = MKT_GENERAL_2026_11 ? TIENDA_GENERAL : "Sin tienda";
 
 /** El motivo que viaja al anular desde la lista (la ruta lo exige). */
 export const MOTIVO_ANULADO_DESDE_GASTOS = "Anulado desde la lista de Gastos";

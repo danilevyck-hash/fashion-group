@@ -169,11 +169,11 @@ describe("Gastos: cada filtro con su nombre", () => {
     expect(screen.getAllByText("Abierto en tienda").length).toBeGreaterThan(0);
   });
 
-  it("cada filtro con su nombre y «Todas»; Tienda sin «Sin tienda» (cada factura va a una tienda)", () => {
+  it("cada filtro con su nombre y «Todas»; Tienda con «General» y nunca «Sin tienda» (30-nov-2026)", () => {
     render(<GastosNuevo datos={DATOS} marcas={[TOMMY]} escribe={false} onRegistrar={() => {}} onCambio={() => {}} />);
     const tienda = screen.getByLabelText("Tienda") as HTMLSelectElement;
     const textos = Array.from(tienda.options).map((o) => o.text);
-    expect(textos).toEqual(["Todas", "City Mall David (D-24)", "City Mall Paso Canoa (D-25)"]);
+    expect(textos).toEqual(["Todas", "General", "City Mall David (D-24)", "City Mall Paso Canoa (D-25)"]);
     expect((screen.getByLabelText("Marca") as HTMLSelectElement).options[0].text).toBe("Todas");
     expect((screen.getByLabelText("Tipo") as HTMLSelectElement).options[0].text).toBe("Todos");
     expect(screen.queryByText("Sin tienda")).toBeNull();
@@ -183,6 +183,14 @@ describe("Gastos: cada filtro con su nombre", () => {
     fireEvent.change(tienda, { target: { value: "D-24" } });
     expect(screen.getAllByText("Otra tienda").length).toBeGreaterThan(0);
     expect(screen.queryAllByText("Abierto en tienda")).toHaveLength(0);
+  });
+
+  it("«General» deja solo los gastos sin tienda", () => {
+    render(<GastosNuevo datos={DATOS} marcas={[TOMMY]} escribe={false} onRegistrar={() => {}} onCambio={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Tienda"), { target: { value: "general" } });
+    expect(screen.getAllByText("Abierto sin tienda").length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("Abierto en tienda")).toHaveLength(0);
+    expect(screen.queryAllByText("Otra tienda")).toHaveLength(0);
   });
 
   it("«Quitar filtros» vuelve todo a Todas/Todos de un toque", () => {

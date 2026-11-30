@@ -238,7 +238,8 @@ export const ROTULO_ADJUNTAR_COMPROBANTE = "Adjuntar comprobante";
  * cambia es el rótulo de los DOS BOTONES del formulario.
  */
 export const ROTULO_TIENDA = "Tienda";
-export const ROTULO_SIN_TIENDA = "Sin tienda";
+// 30-nov-2026: ahora dice «General» (`MKT_GENERAL_2026_11`); una sola constante.
+export { ROTULO_SIN_TIENDA } from "@/lib/ui/marketing-gastos-2026-11";
 
 /**
  * El porcentaje que se guarda, a partir de los dos campos de la pantalla.
