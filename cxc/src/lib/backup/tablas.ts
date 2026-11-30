@@ -280,6 +280,7 @@ export const TABLAS_PERSONAS = [
   "mk_impulsadoras",
   "mk_impulsadora_marcas",
   "mk_mobiliario_notas_proveedor",
+  "mk_comprobantes_pago",
 
   // ── Multifashion (las metas se escriben a mano)
   // 🔴 `multifashion_contactos` (16-sep-2026): a quién ya le escribió la

@@ -9,6 +9,12 @@
 // Comprobante (registrado, por cobrar) · Falta comprobante. «Subir comprobante»
 // registra el pago del mes con su comprobante (el mismo registro de siempre).
 // Un mes sin comprobante no tiene gasto, así que no entra al cobro.
+//
+// 🔴 30-nov-2026 (`MKT_IMPULSADORAS_2026_11`): los viáticos se pagan aparte y
+// el pago ya no pide comprobante. Los meses dicen Cobrado · ✓ Pagado · Pago
+// pendiente; el botón es «Registrar pago · <mes>»; cada pago trae su
+// «Comprobante de pago» (CP-0001…) para verlo o descargarlo con `verPdf`; y
+// arriba, «Nueva impulsadora», con «Editar» y «Desactivar» en el «···».
 // ============================================================================
 
 import { useReleerAlVolver } from "@/lib/hooks/useReleerAlVolver";
@@ -21,8 +27,22 @@ import type { GastoDeLaLista, MarketingDelCobro } from "@/lib/marketing/zip-marc
 import RegistrarPagoModal from "../RegistrarPagoModal";
 import { BOTON_SECUNDARIO } from "./PorCobrarNuevo";
 import { MKT_IMPULSADORAS_UNA_LINEA_2026_11 } from "@/lib/ui/revision-110-marketing";
+import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
+import {
+  buildComprobantePagoPdf,
+  nombreArchivoComprobantePago,
+  numeroComprobantePago,
+  type DatosComprobantePago,
+} from "@/lib/marketing/comprobante-pago";
+import { verPdf } from "@/lib/compartir-archivo";
+import { etiquetaPeriodoCorta } from "@/lib/marketing/periodo";
+import OverflowMenu from "@/components/ui/OverflowMenu";
+import { ConfirmModal } from "@/components/ui";
+import { useToast } from "@/components/ToastSystem";
+import FichaImpulsadora from "./FichaImpulsadora";
 
 const MESES_A_LA_VISTA = 4;
+const COMPROBANTES_A_LA_VISTA = 4;
 
 export type EstadoDelMes = "cobrado" | "comprobante" | "falta";
 
@@ -45,16 +65,37 @@ export function estadoDelMes(gastos: ReadonlyArray<GastoDeLaLista>, impulsadoraI
   return "falta";
 }
 
-const ROTULO_MES: Record<EstadoDelMes, string> = {
-  cobrado: "Cobrado",
-  comprobante: "✓ Comprobante",
-  falta: "Falta comprobante",
-};
+const ROTULO_MES: Record<EstadoDelMes, string> = MKT_IMPULSADORAS_2026_11
+  ? { cobrado: "Cobrado", comprobante: "✓ Pagado", falta: "Pago pendiente" }
+  : { cobrado: "Cobrado", comprobante: "✓ Comprobante", falta: "Falta comprobante" };
 const CLASE_MES: Record<EstadoDelMes, string> = {
   cobrado: "bg-gray-100 text-gray-600",
   comprobante: "bg-emerald-50 text-emerald-700",
   falta: "bg-amber-50 text-amber-700",
 };
+
+/** El chip de arriba de la tarjeta: «2 pagos pendientes» o «Al día». */
+export function chipDePendientes(n: number): string {
+  if (n === 0) return "Al día";
+  if (!MKT_IMPULSADORAS_2026_11) return `Falta ${n}`;
+  return n === 1 ? "1 pago pendiente" : `${n} pagos pendientes`;
+}
+
+/** El botón de la tarjeta para el mes que falta. */
+export function rotuloBotonDelMes(mesEtiqueta: string): string {
+  return MKT_IMPULSADORAS_2026_11 ? `Registrar pago · ${mesEtiqueta}` : `Subir comprobante · ${mesEtiqueta}`;
+}
+
+/**
+ * Abre el «Comprobante de pago» por la ÚNICA puerta de PDF (`verPdf`). El
+ * archivo se arma ANTES de cualquier `await`: en el iPhone la hoja de
+ * compartir solo abre si el archivo está listo en el mismo toque.
+ */
+function verComprobante(c: DatosComprobantePago): void {
+  const nombre = nombreArchivoComprobantePago(c);
+  const archivo = new File([buildComprobantePagoPdf(c) as BlobPart], nombre, { type: "application/pdf" });
+  void verPdf(archivo, { title: nombre.replace(/\.pdf$/i, "") });
+}
 
 export default function ImpulsadorasNuevo({
   datos,
@@ -69,6 +110,13 @@ export default function ImpulsadorasNuevo({
   const [subiendo, setSubiendo] = useState<{ imp: ImpulsadoraConEstado; mes: string } | null>(null);
   const [refresh, setRefresh] = useState(0);
   useReleerAlVolver(() => setRefresh((k) => k + 1));
+  const { toast } = useToast();
+  /** `null` = cerrada; `"nueva"` = Nueva impulsadora; si no, la que se edita. */
+  const [ficha, setFicha] = useState<ImpulsadoraConEstado | "nueva" | null>(null);
+  const [desactivando, setDesactivando] = useState<ImpulsadoraConEstado | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [todos, setTodos] = useState<ReadonlySet<string>>(new Set());
+  const administra = MKT_IMPULSADORAS_2026_11 && escribe;
 
   useEffect(() => {
     let cancelado = false;
@@ -85,15 +133,78 @@ export default function ImpulsadorasNuevo({
     };
   }, [refresh]);
 
+  const recargar = () => {
+    setRefresh((k) => k + 1);
+    onCambio();
+  };
+
+  const desactivar = async (imp: ImpulsadoraConEstado) => {
+    setOcupado(true);
+    try {
+      const r = await fetch(`/api/marketing/impulsadoras/${imp.id}`, { method: "DELETE" });
+      if (!r.ok) {
+        const e = await r.json().catch(() => null);
+        throw new Error(e?.error ?? "No se pudo desactivar la impulsadora. Intenta de nuevo.");
+      }
+      toast(`${imp.nombre} quedó desactivada. Sus pagos se conservan.`, "success");
+      setDesactivando(null);
+      recargar();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "No se pudo desactivar la impulsadora", "error");
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const modales = (
+    <>
+      {ficha && (
+        <FichaImpulsadora
+          impulsadora={ficha === "nueva" ? null : ficha}
+          onClose={() => setFicha(null)}
+          onSaved={() => {
+            setFicha(null);
+            recargar();
+          }}
+        />
+      )}
+      <ConfirmModal
+        open={!!desactivando}
+        onClose={() => setDesactivando(null)}
+        onConfirm={() => {
+          if (desactivando) void desactivar(desactivando);
+        }}
+        title={desactivando ? `Desactivar a ${desactivando.nombre}` : "Desactivar impulsadora"}
+        message="Ya no pedirá pagos. Sus pagos y comprobantes se conservan."
+        confirmLabel="Desactivar impulsadora"
+        loading={ocupado}
+      />
+    </>
+  );
+  const barraNueva = administra ? (
+    <div className="mb-3 flex justify-end">
+      <button type="button" onClick={() => setFicha("nueva")} className={BOTON_SECUNDARIO} data-testid="nueva-impulsadora">
+        Nueva impulsadora
+      </button>
+    </div>
+  ) : null;
+
   if (!datos || !lista) return <div className="text-sm text-gray-500 py-8 text-center">Cargando…</div>;
   if (lista.length === 0) {
-    return <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500 text-center">Sin impulsadoras</div>;
+    return (
+      <>
+        {barraNueva}
+        <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500 text-center">Sin impulsadoras</div>
+        {modales}
+      </>
+    );
   }
 
   const meses = mesesALaVista(hoyPanama());
 
   return (
     <>
+    {barraNueva}
     {MKT_IMPULSADORAS_UNA_LINEA_2026_11 && (
       <p className="mb-2 text-sm text-gray-500">Cada impulsadora se cobra al 100 % a su marca.</p>
     )}
@@ -105,6 +216,9 @@ export default function ImpulsadorasNuevo({
         const suyos = datos.gastos.filter((g) => g.impulsadoraId === imp.id && g.estado !== "no_recuperable" && g.monto > 0);
         const pct = suyos.length > 0 ? Math.round((suyos[0].aCobrar / suyos[0].monto) * 100) : null;
         const proximo = faltan[0]?.mes ?? null;
+        const comprobantes = MKT_IMPULSADORAS_2026_11 ? imp.comprobantes ?? [] : [];
+        const verTodos = todos.has(imp.id);
+        const vistos = verTodos ? comprobantes : comprobantes.slice(0, COMPROBANTES_A_LA_VISTA);
         return (
           <section key={imp.id} className="rounded-lg border border-gray-200 bg-white p-4 space-y-3" data-testid={`impulsadora-${imp.nombre}`}>
             <div className="flex items-start justify-between gap-3">
@@ -127,13 +241,24 @@ export default function ImpulsadorasNuevo({
                   </div>
                 )}
               </div>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${
-                  faltan.length > 0 ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"
-                }`}
-              >
-                {faltan.length > 0 ? `Falta ${faltan.length}` : "Al día"}
-              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs whitespace-nowrap ${
+                    faltan.length > 0 ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  {chipDePendientes(faltan.length)}
+                </span>
+                {administra && (
+                  <OverflowMenu
+                    ariaLabel={`Más opciones de ${imp.nombre}`}
+                    items={[
+                      { label: "Editar", onClick: () => setFicha(imp) },
+                      { label: "Desactivar", onClick: () => setDesactivando(imp), destructive: true },
+                    ]}
+                  />
+                )}
+              </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {estados.map((e) => (
@@ -143,9 +268,50 @@ export default function ImpulsadorasNuevo({
                 </div>
               ))}
             </div>
+            {comprobantes.length > 0 && (
+              <div data-testid="comprobantes-impulsadora">
+                <div className="mb-1 text-xs font-medium text-gray-500">Comprobantes de pago</div>
+                <ul className="divide-y divide-gray-100 rounded-md border border-gray-200">
+                  {vistos.map((c) => (
+                    <li key={c.facturaId}>
+                      <button
+                        type="button"
+                        onClick={() => verComprobante(c)}
+                        className="flex min-h-[44px] w-full items-center justify-between gap-3 px-3 text-left text-sm active:bg-gray-50"
+                        data-testid="ver-comprobante"
+                      >
+                        <span className="min-w-0 truncate">
+                          <span className="tabular-nums text-gray-900">{numeroComprobantePago(c.numero)}</span>
+                          <span className="text-gray-500"> · {etiquetaPeriodoCorta({ desde: c.desde, hasta: c.hasta })}</span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-gray-900">
+                          {formatearMonto(c.monto)} <span className="ml-1 text-blue-600">Ver ›</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {comprobantes.length > COMPROBANTES_A_LA_VISTA && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTodos((t) => {
+                        const n = new Set(t);
+                        if (verTodos) n.delete(imp.id);
+                        else n.add(imp.id);
+                        return n;
+                      })
+                    }
+                    className="mt-1 min-h-[44px] text-sm text-blue-600"
+                  >
+                    {verTodos ? "Ver menos" : `Ver todos (${comprobantes.length})`}
+                  </button>
+                )}
+              </div>
+            )}
             {escribe && proximo && (
               <button type="button" onClick={() => setSubiendo({ imp, mes: proximo })} className={BOTON_SECUNDARIO}>
-                Subir comprobante · {etiquetaMes(`${proximo}-01`).toLowerCase()}
+                {rotuloBotonDelMes(etiquetaMes(`${proximo}-01`).toLowerCase())}
               </button>
             )}
           </section>
@@ -159,12 +325,12 @@ export default function ImpulsadorasNuevo({
           onClose={() => setSubiendo(null)}
           onSaved={() => {
             setSubiendo(null);
-            setRefresh((k) => k + 1);
-            onCambio();
+            recargar();
           }}
         />
       )}
     </div>
+    {modales}
     </>
   );
 }

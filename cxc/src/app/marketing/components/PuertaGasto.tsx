@@ -525,7 +525,7 @@ export default function PuertaGasto({
     );
   }
 
-  // ---- IMPULSADORA: su propio modal (anti-solape, comprobante) ----
+  // ---- IMPULSADORA: su propio modal (anti-solape; sin comprobante desde el 30-nov-2026, MKT_IMPULSADORAS_2026_11) ----
   if (paso === "form" && tipo === "impulsadora" && impulsadoraSel) {
     return (
       <RegistrarPagoModal

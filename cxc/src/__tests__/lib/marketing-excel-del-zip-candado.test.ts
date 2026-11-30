@@ -53,6 +53,11 @@ class Consulta implements PromiseLike<{ data: unknown; error: unknown }> {
     this.filtros.push((f) => (val === null ? f[col] == null : f[col] === val));
     return this;
   }
+  // 30-nov-2026: el «Comprobante de pago» de la impulsadora lee `.not("impulsadora_id", "is", null)`.
+  not(col: string, op: string, val: unknown) {
+    if (op === "is" && val === null) this.filtros.push((f) => f[col] != null);
+    return this;
+  }
   then<A, B>(
     ok?: (v: { data: unknown; error: unknown }) => A | PromiseLike<A>,
     bad?: (r: unknown) => B | PromiseLike<B>,
@@ -332,6 +337,10 @@ const FOTO = (n: string) => `./__snapshots__/excel-del-zip-${n}.json`;
 
 beforeEach(sembrarMas);
 
+// 🔄 30-nov-2026 (`MKT_IMPULSADORAS_2026_11`): la fila de impulsadora del
+// snapshot cambió A PROPÓSITO: en vez de la planilla subida (f3.jpg, «Ver
+// factura») lleva el «Comprobante de pago» generado (CP-…, «Ver comprobante»,
+// enlace a /api/marketing/comprobante-pago/<id>). Ninguna otra celda se movió.
 describe("🔴 el Excel y el ZIP de la marca, idénticos a los de antes", () => {
   for (const [nombre, op] of [
     ["tommy-abierto", { marcaCodigo: "TH" }],

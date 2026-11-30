@@ -26,6 +26,7 @@ import {
   crearEnvio,
   crearEtiqueta,
   leerEtiquetas,
+  leerEtiquetasParaGuia,
   type ErrorConTabla,
 } from "@/lib/guias/etiquetas-server";
 import { validarEnvioNuevo } from "@/lib/guias/etiquetas-por-envio";
@@ -39,7 +40,8 @@ export async function GET(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   try {
-    const etiquetas = await leerEtiquetas();
+    // `?paraGuia=1` (30-nov-2026): solo lo que Nueva guía ofrece (`leerEtiquetasParaGuia`).
+    const etiquetas = req.nextUrl.searchParams.get("paraGuia") === "1" ? await leerEtiquetasParaGuia() : await leerEtiquetas();
     return NextResponse.json({ etiquetas });
   } catch (e) {
     if ((e as ErrorConTabla).tablaAusente) {

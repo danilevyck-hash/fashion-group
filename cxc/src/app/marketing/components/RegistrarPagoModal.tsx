@@ -28,6 +28,11 @@ import {
 } from "@/lib/marketing/marketing-2026-10-v2";
 import { useSoloCobrable } from "@/lib/marketing/solo-cobrable-contexto";
 import { ROTULO_SE_COBRA } from "@/lib/marketing/proveedores-2026-10";
+import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
+
+// 🔴 30-nov-2026 (Daniel): los viáticos se pagan aparte; el pago ya NO pide
+// comprobante. El sistema genera el «Comprobante de pago» solo.
+const SIN_COMPROBANTE = MKT_IMPULSADORAS_2026_11;
 
 interface Props {
   impulsadora: ImpulsadoraConEstado;
@@ -143,7 +148,7 @@ export default function RegistrarPagoModal({
   };
 
   const puedeGuardar =
-    montoNum > 0 && !!comprobante && !errorPeriodo && !subiendo && !guardando;
+    montoNum > 0 && (SIN_COMPROBANTE || !!comprobante) && !errorPeriodo && !subiendo && !guardando;
 
   // v2 (6-oct-2026): el período como chips con «Rango», y lo que falta se dice
   // TODO al tocar «Guardar pago». La regla es la MISMA de `puedeGuardar`.
@@ -158,7 +163,7 @@ export default function RegistrarPagoModal({
   const verFechas = !v2 || rangoAbierto || prendido === null;
   const [intento, setIntento] = useState(false);
   const faltaTexto = textoFaltaPago(
-    faltaParaGuardarPago({ errorPeriodo, monto: montoNum, hayComprobante: !!comprobante }),
+    faltaParaGuardarPago({ errorPeriodo, monto: montoNum, hayComprobante: SIN_COMPROBANTE || !!comprobante }),
   );
   const alTocarGuardar = () => {
     if (v2 && faltaTexto) { setIntento(true); return; }
@@ -166,7 +171,7 @@ export default function RegistrarPagoModal({
   };
 
   const guardar = async () => {
-    if (!puedeGuardar || !comprobante) return;
+    if (!puedeGuardar || (!SIN_COMPROBANTE && !comprobante)) return;
     setGuardando(true);
     try {
       // La foto (si la hay) se sube ANTES del pago: así el único paso que puede
@@ -202,12 +207,16 @@ export default function RegistrarPagoModal({
           ...(gasto
             ? { tiendaCodigo: gasto.tiendaCodigo, seReporta: gasto.seReporta, nota: gasto.nota }
             : {}),
-          comprobante: {
-            path: comprobante.path,
-            tipo: comprobante.tipo,
-            nombreOriginal: comprobante.nombreOriginal,
-            sizeBytes: comprobante.sizeBytes,
-          },
+          ...(!SIN_COMPROBANTE && comprobante
+            ? {
+                comprobante: {
+                  path: comprobante.path,
+                  tipo: comprobante.tipo,
+                  nombreOriginal: comprobante.nombreOriginal,
+                  sizeBytes: comprobante.sizeBytes,
+                },
+              }
+            : {}),
         }),
       });
       if (!res.ok) {
@@ -423,6 +432,7 @@ export default function RegistrarPagoModal({
           </>
           )}
 
+          {!SIN_COMPROBANTE && (
           <div>
             {v2 ? (
               <div className="text-sm font-medium text-gray-700 mb-2">Comprobante</div>
@@ -462,6 +472,7 @@ export default function RegistrarPagoModal({
               </button>
             )}
           </div>
+          )}
 
           {fotoOpcional && (
             <div className="text-sm text-gray-600">

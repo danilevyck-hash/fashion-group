@@ -62,6 +62,7 @@ import DestinosDelCliente from "./DestinosDelCliente";
 import { destinoParaAutollenar, type DefinidosPorCliente } from "@/lib/guias/destinos-clientes";
 import FacturasDelCliente from "./FacturasDelCliente";
 import EtiquetasPendientes from "./EtiquetasPendientes";
+import { AGREGAR_ETIQUETAS_A_GUIA_2026_11 } from "@/lib/ui/agregar-a-guia-2026-11";
 import { useEtiquetasVivas } from "./useEtiquetasVivas";
 import { CODIGOS_RETIRADOS_DE_GUIAS } from "@/lib/guias/american-classics";
 import ClientePicker from "@/components/ClientePicker";
@@ -371,7 +372,11 @@ export default function GuiaForm({
   const atajosDeLaGuiaNueva = Boolean(
     GUIAS_ATAJOS_NUEVOS && !editingId && !soloCorregible && onReemplazarItems,
   );
-  const etiquetasVivas = useEtiquetasVivas(atajosDeLaGuiaNueva);
+  /** 🔴 30-nov-2026: «Editar guía» también suma etiquetas pendientes; el guardado las ata. */
+  const etiquetasEnEdicion = Boolean(
+    AGREGAR_ETIQUETAS_A_GUIA_2026_11 && GUIAS_ATAJOS_NUEVOS && editingId && !soloCorregible && onReemplazarItems,
+  );
+  const etiquetasVivas = useEtiquetasVivas(atajosDeLaGuiaNueva || etiquetasEnEdicion);
   /**
    * 🔴 1-oct-2026 (Daniel aprobó el mockup): al CREAR, el detalle es UNA sola
    * tabla (`DetalleDeEnvio`) con los envíos etiquetados y los renglones sin
@@ -1365,7 +1370,7 @@ export default function GuiaForm({
           renglones de siempre, juntando por cliente + empresa con los bultos
           sumados. La guía se sigue armando igual; si no se toca, no cambia
           nada. Solo al CREAR, y sin ninguna etiqueta pendiente no se dibuja. */}
-      {GUIAS_ATAJOS_NUEVOS && !editingId && !soloCorregible && onReemplazarItems && !tablaUnica && (
+      {((GUIAS_ATAJOS_NUEVOS && !editingId && !soloCorregible && onReemplazarItems && !tablaUnica) || etiquetasEnEdicion) && onReemplazarItems && (
         <EtiquetasPendientes
           items={items}
           etiquetas={etiquetasVivas}

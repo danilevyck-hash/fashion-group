@@ -40,7 +40,10 @@ import { filaTieneDatos } from "./guia-form-logic";
 import { emptyItem } from "./constants";
 import AgregarSinEtiquetas from "./AgregarSinEtiquetas";
 import { facturasParaMostrar } from "@/lib/guias/numero-factura";
+import { ETIQUETAS_PENDIENTES_LIMPIAS_2026_11, fechaDeFacturaCorta } from "@/lib/ui/etiquetas-pendientes-2026-11";
 import { nombreSinGritar } from "@/lib/cxc/nombre-cliente";
+import { useUndoAction } from "@/lib/hooks/useUndoAction";
+import UndoToast from "@/components/UndoToast";
 
 /** El chip del renglón escrito a mano. */
 export const CHIP_SIN_ETIQUETA = "Sin etiqueta";
@@ -101,7 +104,23 @@ export default function DetalleDeEnvio({
 
   const envios = agruparEnEnvios(etiquetas);
   const marcados = new Set(items.map((r) => r.envio_id).filter(Boolean));
-  const sinMarcar = envios.filter((v) => !marcados.has(v.envio_id));
+  // 🔴 «Quitar» (30-nov-2026): la MISMA puerta que «Anular envío» (soft delete
+  // firmado, admin · secretaria · bodega en el servidor). Sale al instante y el
+  // servidor se entera a los 5 s, así «Deshacer» no toca nada.
+  const [quitados, setQuitados] = useState<ReadonlySet<string>>(new Set());
+  const deshacerQuitar = useUndoAction();
+  const quitarEnvio = (v: (typeof envios)[number]) =>
+    deshacerQuitar.scheduleAction({
+      id: v.envio_id,
+      message: `Envío de ${v.cliente_nombre} quitado de pendientes`,
+      onOptimistic: () => setQuitados((q) => new Set(q).add(v.envio_id)),
+      onRevert: () => setQuitados((q) => { const n = new Set(q); n.delete(v.envio_id); return n; }),
+      execute: async () => {
+        const r = await fetch(`/api/guias/etiquetas/${v.filas[0].id}`, { method: "DELETE" });
+        if (!r.ok) throw new Error(String(r.status));
+      },
+    });
+  const sinMarcar = envios.filter((v) => !marcados.has(v.envio_id) && !quitados.has(v.envio_id));
   const porId = new Map(envios.map((v) => [v.envio_id, v]));
   /** Solo los renglones escritos a mano: contra ellos se mira si una factura ya está. */
   const aMano = items.filter((r) => !r.envio_id);
@@ -297,6 +316,11 @@ export default function DetalleDeEnvio({
                     <span className="min-w-0 break-words tabular-nums" title={facturasDelEnvio(v)}>
                       {facturasParaMostrar(facturasDelEnvio(v))}
                     </span>
+                    {ETIQUETAS_PENDIENTES_LIMPIAS_2026_11 && v.filas[0]?.fecha_factura && (
+                      <span className="shrink-0 tabular-nums text-gray-500" data-testid="fecha-factura-etiqueta">
+                        {fechaDeFacturaCorta(v.filas[0].fecha_factura)}
+                      </span>
+                    )}
                     <span className="ml-auto shrink-0 tabular-nums">
                       {v.total} {v.total === 1 ? "bulto" : "bultos"}
                     </span>
@@ -305,12 +329,26 @@ export default function DetalleDeEnvio({
                         {MOTIVO_FACTURA_EN_RENGLON}
                       </span>
                     )}
+                    {ETIQUETAS_PENDIENTES_LIMPIAS_2026_11 && (
+                      <button
+                        type="button"
+                        data-testid="quitar-de-pendientes"
+                        onClick={(ev) => { ev.preventDefault(); quitarEnvio(v); }}
+                        aria-label={`Quitar de pendientes el envío de ${v.cliente_nombre}`}
+                        className="shrink-0 rounded-md px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                      >
+                        Quitar
+                      </button>
+                    )}
                   </label>
                 </li>
               );
             })}
           </ul>
         </div>
+      )}
+      {deshacerQuitar.pendingUndo && (
+        <UndoToast message={deshacerQuitar.pendingUndo.message} startedAt={deshacerQuitar.pendingUndo.startedAt} onUndo={deshacerQuitar.undoAction} />
       )}
     </div>
   );

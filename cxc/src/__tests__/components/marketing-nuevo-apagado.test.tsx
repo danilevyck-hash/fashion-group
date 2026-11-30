@@ -110,10 +110,11 @@ describe("🔴 Marketing nuevo: prendido para todos los roles de Marketing", () 
     });
     const abreFactura = vi.mocked(globalThis.fetch).mock.calls.slice(antes).some(([u]) => String(u).includes("/api/marketing/facturas/f-1"));
     expect(abreFactura).toBe(escribe);
-    // Impulsadoras: «Subir comprobante».
+    // Impulsadoras: «Registrar pago · <mes>» (era «Subir comprobante» hasta el 30-nov-2026).
     fireEvent.click(screen.getByRole("tab", { name: "Impulsadoras" }));
     await screen.findByTestId("impulsadora-Ana");
-    ver(screen.queryByRole("button", { name: /Subir comprobante/ }));
+    ver(screen.queryByRole("button", { name: /Registrar pago ·/ }));
+    ver(screen.queryByRole("button", { name: "Nueva impulsadora" }));
   });
 
   it("el servidor: contabilidad no cierra ni registra (403); la secretaria sí cierra", async () => {

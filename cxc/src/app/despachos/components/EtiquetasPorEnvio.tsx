@@ -34,6 +34,8 @@ import { usePublicarAltoBarraFija } from "@/lib/navegacion/useBarraFijaAbajo";
 import { ATRIBUTO_BARRA_FIJA } from "@/lib/navegacion/barra-celular";
 import ClientePicker from "@/components/ClientePicker";
 import OverflowMenu from "@/components/ui/OverflowMenu";
+import AgregarAGuia from "./AgregarAGuia";
+import { AGREGAR_ETIQUETAS_A_GUIA_2026_11 } from "@/lib/ui/agregar-a-guia-2026-11";
 import { ModalOverlay, Toast } from "@/components/ui";
 import { CODIGOS_RETIRADOS_DE_GUIAS } from "@/lib/guias/american-classics";
 import { facturaParaMostrar } from "@/lib/guias/numero-factura";
@@ -154,6 +156,10 @@ export default function EtiquetasPorEnvio() {
   const volverDelPanel = useAtrasCierra(panel, () => setPanel(false));
   const [reimprimiendo, setReimprimiendo] = useState<Envio | null>(null);
   const [anulando, setAnulando] = useState<Envio | null>(null);
+  /** 🔴 30-nov-2026: envíos sin guía marcados para «Agregar a GT-n» (`AGREGAR_ETIQUETAS_A_GUIA_2026_11`). */
+  const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
+  const alternarMarcado = (envioId: string) =>
+    setMarcados((m) => { const n = new Set(m); if (n.has(envioId)) n.delete(envioId); else n.add(envioId); return n; });
 
   // `fondo` = al volver a la ventana: sin «Cargando…» y, si falla, se queda lo que hay.
   const cargar = useCallback(async (fondo = false) => {
@@ -339,6 +345,19 @@ export default function EtiquetasPorEnvio() {
           {BUSCA_PARA_ETIQUETAR && buscar.trim() && !cargando && visibles.length === 0 ? (
             <p className="text-sm text-gray-500">Ningún envío etiquetado coincide.</p>
           ) : (
+          <>
+          {AGREGAR_ETIQUETAS_A_GUIA_2026_11 && marcados.size > 0 && (() => {
+            const elegidos = envios.filter((v) => marcados.has(v.envio_id) && v.guia_numero === null);
+            return elegidos.length > 0 ? (
+              <AgregarAGuia
+                ids={elegidos.flatMap((v) => v.filas.map((f) => f.id))}
+                envios={elegidos.length}
+                onLimpiar={() => setMarcados(new Set())}
+                onError={(m) => setToast(m)}
+                onListo={async (m) => { setMarcados(new Set()); setToast(m); await cargar(); }}
+              />
+            ) : null;
+          })()}
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
             {apple && (
               <ul data-envios-tarjetas className="md:hidden divide-y divide-gray-100">
@@ -347,6 +366,15 @@ export default function EtiquetasPorEnvio() {
                   const nota = v.filas.map((f) => f.nota).filter(Boolean).join(" · ");
                   return (
                     <li key={v.envio_id} data-envio={v.envio_id} className="flex items-start gap-2 py-2.5 pl-3 pr-1">
+                      {AGREGAR_ETIQUETAS_A_GUIA_2026_11 && !enGuia && (
+                        <input
+                          type="checkbox"
+                          checked={marcados.has(v.envio_id)}
+                          onChange={() => alternarMarcado(v.envio_id)}
+                          aria-label={`Marcar el envío de ${v.cliente_nombre}`}
+                          className="mt-1 h-4 w-4 shrink-0 accent-black"
+                        />
+                      )}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="min-w-0 truncate text-sm font-medium">{v.cliente_nombre}</span>
@@ -409,6 +437,18 @@ export default function EtiquetasPorEnvio() {
                   return (
                     <tr key={v.envio_id} data-envio={v.envio_id} className="border-b border-gray-100 last:border-0 align-top hover:bg-gray-50/60">
                       <td className="px-3 py-2.5">
+                        <div className="flex items-start gap-2">
+                        {AGREGAR_ETIQUETAS_A_GUIA_2026_11 && !enGuia && (
+                          <input
+                            type="checkbox"
+                            data-testid="marcar-envio"
+                            checked={marcados.has(v.envio_id)}
+                            onChange={() => alternarMarcado(v.envio_id)}
+                            aria-label={`Marcar el envío de ${v.cliente_nombre}`}
+                            className="mt-0.5 h-4 w-4 shrink-0 accent-black"
+                          />
+                        )}
+                        <div>
                         {rangos.map((r) => (
                           <div key={r.fila.id} className="whitespace-nowrap">
                             <span className="tabular-nums">{r.fila.secuencial}</span>{" "}
@@ -418,6 +458,8 @@ export default function EtiquetasPorEnvio() {
                             )}
                           </div>
                         ))}
+                        </div>
+                        </div>
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="font-medium">{v.cliente_nombre}</div>
@@ -456,6 +498,7 @@ export default function EtiquetasPorEnvio() {
             )}
             {cargando && <p className="px-4 py-7 text-center text-sm text-gray-400">Cargando…</p>}
           </div>
+          </>
           )}
         </>
       )}
