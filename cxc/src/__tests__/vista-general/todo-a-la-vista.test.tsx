@@ -6,6 +6,7 @@ import * as flags from "@/lib/ui/vista-general-todo-a-la-vista-2026-11";
 import { resumir, type VistaGeneralHoyData } from "@/lib/vista-general/hoy";
 import { resumirPlata } from "@/lib/vista-general/plata";
 import { totalConFacturas } from "@/lib/vista-general/vendido-por-tipo";
+import { tituloVendido } from "@/lib/vista-general/inventario-por-tipo";
 
 vi.mock("@/lib/supabase-server", () => ({ supabaseServer: {} }));
 vi.mock("@/lib/ui/vista-general-todo-a-la-vista-2026-11", async (orig) => ({ ...(await orig<object>()), VG_PLATA_SIN_TOCAR_2026_11: true }));
@@ -55,5 +56,12 @@ describe("Vista general v12", () => {
     expect(c.total.piezas).toBe(387750);
     expect(totalConFacturas(fila, null)).toEqual({ total: fila, sinDetalle: null });
     expect(totalConFacturas(fila, 8_500_000.4).sinDetalle).toBeNull();
+  });
+
+  it("el título dice el campo de Switch, nunca «tipo»", () => {
+    expect(tituloVendido(["vistana", "fashion_wear", "fashion_shoes", "active_shoes", "active_wear", "joystep"])).toBe("Vendido por subrubro");
+    expect(tituloVendido(["active_shoes"])).toBe("Vendido por rubro");
+    expect(tituloVendido(["american_classic"])).toBe("Vendido por marca");
+    expect(tituloVendido(["fashion_wear"])).toBe("Vendido por subrubro");
   });
 });
