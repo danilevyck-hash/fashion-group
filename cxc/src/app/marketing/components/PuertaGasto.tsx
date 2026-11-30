@@ -36,7 +36,7 @@
 // ============================================================================
 
 import { useSoloCobrable } from "@/lib/marketing/solo-cobrable-contexto";
-import { CABECERA_FIJA, PANEL_CABE, PIE_FIJO, cabe, MODAL_CABE_2026_11 } from "@/lib/ui/modal-cabe-2026-11";
+import { CABECERA_FIJA, PANEL_ANCHO_BAJO, PANEL_CABE, PIE_FIJO, cabe, enPantallaBaja, MODAL_CABE_2026_11 } from "@/lib/ui/modal-cabe-2026-11";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useToast } from "@/components/ToastSystem";
@@ -567,7 +567,7 @@ export default function PuertaGasto({
       <div className="absolute inset-0 bg-black/40" aria-hidden="true" />
       <div
         ref={panelRef}
-        className={`relative bg-white w-full sm:max-w-2xl rounded-lg border border-gray-200 ${cabe(PANEL_CABE, "max-h-[90vh] overflow-y-auto")}`}
+        className={`relative bg-white w-full sm:max-w-2xl ${paso === "form" && esCargo ? enPantallaBaja(PANEL_ANCHO_BAJO) : ""} rounded-lg border border-gray-200 ${cabe(PANEL_CABE, "max-h-[90vh] overflow-y-auto")}`}
       >
         <div className={`border-b border-gray-100 pl-5 pr-2 py-2.5 flex items-center justify-between gap-3 ${cabe(CABECERA_FIJA, "")}`}>
           <h2 className="text-base font-semibold text-gray-900">Registrar gasto</h2>
@@ -826,7 +826,7 @@ export default function PuertaGasto({
 
         {/* ─── SOLO LO COBRABLE — la factura en UNA pantalla ───────────────── */}
         {paso === "form" && esCargo && (
-          <div className="p-5 space-y-4" data-testid="registro-del-cargo">
+          <div className={`p-5 space-y-4 ${enPantallaBaja("bajo:py-3 bajo:space-y-0")}`} data-testid="registro-del-cargo">
             <input
               ref={fotoRef}
               type="file"
@@ -842,17 +842,6 @@ export default function PuertaGasto({
                 else elegirArchivo(archivo);
               }}
             />
-            <ComprobanteDelCargo
-              archivo={(foto ?? pdfPuerta)?.name ?? null}
-              leyendo={leyendo}
-              onAdjuntar={() => fotoRef.current?.click()}
-              onQuitar={() => {
-                setFoto(null);
-                setPdfPuerta(null);
-                setPdfPathPreSubido(null);
-                setLectura(null);
-              }}
-            />
             <FacturaForm
               key={`${pdfPuerta?.name ?? ""}|${lectura ? "leida" : ""}`}
               proyecto={{ id: "", marcas: [] }}
@@ -866,6 +855,19 @@ export default function PuertaGasto({
               onUploadPdfForIA={subirPdfParaIA}
               {...(pdfPuerta ? { pdfInicial: pdfPuerta } : {})}
               cargo={{
+                comprobante: (
+                  <ComprobanteDelCargo
+                    archivo={(foto ?? pdfPuerta)?.name ?? null}
+                    leyendo={leyendo}
+                    onAdjuntar={() => fotoRef.current?.click()}
+                    onQuitar={() => {
+                      setFoto(null);
+                      setPdfPuerta(null);
+                      setPdfPathPreSubido(null);
+                      setLectura(null);
+                    }}
+                  />
+                ),
                 hayComprobante: !!pdfPuerta || !!foto,
                 faltaDestino: faltaEnElDestino(destinoCargo, esTiendaMultifashion),
                 destino: (
