@@ -102,6 +102,7 @@ import {
   useFormatoEtiquetas,
 } from "./etiquetas-ui";
 import { Aviso } from "@/components/ui/Aviso";
+import { bultosParaElCampo, conBultosDelRespaldo, llenarBultosVacios, type BultosDelPedido } from "@/lib/guias/bultos-del-respaldo";
 import { EnLaBarra, useHayBarraCelular } from "@/components/celular/BarraDeControles";
 import { GUIAS_LISTA_APPLE_2026_10, resumenDeEnvios } from "@/lib/guias/lista-apple-2026-10";
 import { diaPanama } from "@/lib/guias/pendientes-aviso";
@@ -521,13 +522,20 @@ interface FacturaHallada {
  * `hallados`. Solo se recuerda lo que se pudo leer: un error o el tope se
  * vuelven a intentar. Nunca lanza.
  */
-async function pedirPedidos(hallados: Map<string, string | null>, empresa: string, ids: readonly number[]): Promise<void> {
+async function pedirPedidos(
+  hallados: Map<string, string | null>,
+  empresa: string,
+  ids: readonly number[],
+  bultos: Map<string, BultosDelPedido>,
+): Promise<void> {
   if (ids.length === 0) return;
   try {
     const r = await fetch(`/api/guias/etiquetas/pedido?empresa=${encodeURIComponent(empresa)}&ids=${ids.join(",")}`, { cache: "no-store" });
     if (!r.ok) return;
-    const d = (await r.json().catch(() => null)) as { pedidos?: Record<string, string | null>; motivo?: string } | null;
+    const d = (await r.json().catch(() => null)) as { pedidos?: Record<string, string | null>; bultos?: Record<string, BultosDelPedido>; motivo?: string } | null;
     if (!d?.pedidos) return;
+    // 30-nov-2026: con el pedido llegan sus bultos (la factura recién hecha).
+    for (const [id, b] of Object.entries(d.bultos ?? {})) bultos.set(`${empresa}|${id}`, b);
     if (!d.motivo) for (const id of ids) hallados.set(`${empresa}|${id}`, d.pedidos[String(id)] ?? null);
     else for (const [id, p] of Object.entries(d.pedidos)) if (p) hallados.set(`${empresa}|${id}`, p);
   } catch { /* sin conexión: el campo queda para escribirlo */ }
@@ -554,6 +562,19 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
   const [, setPedidosVistos] = useState(0);
   /** Lo que Switch ya contestó, por `empresa|switch_factura_id` (null = sin pedido). */
   const pedidosHallados = useRef(new Map<string, string | null>());
+  /** Los bultos del pedido que trajo el respaldo, por `empresa|switch_factura_id`. */
+  const bultosHallados = useRef(new Map<string, BultosDelPedido>());
+  const facturasRef = useRef<Factura[] | null>(null);
+  facturasRef.current = facturas;
+  /** Pone los bultos del respaldo en la lista y en el campo vacío (lo escrito no se pisa). */
+  const aplicarBultos = useCallback(() => {
+    if (!facturasRef.current || bultosHallados.current.size === 0) return;
+    const r = conBultosDelRespaldo(facturasRef.current, bultosHallados.current);
+    if (r.nuevas.size === 0) return;
+    facturasRef.current = r.facturas;
+    setFacturas(r.facturas);
+    setMarcadas((m) => llenarBultosVacios(m, r.nuevas));
+  }, []);
   const cola = useRef<Promise<void>>(Promise.resolve());
   /** Toda lectura del panel va en fila: dos logins a la vez se botan uno al otro. */
   const enCola = useCallback((tarea: () => Promise<void>): Promise<void> => {
@@ -613,16 +634,20 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
       }
       const sinLeer = [...idsSinPedidoLeido(lista)];
       if (sinLeer.length > 0) {
-        enCola(() => Promise.all(sinLeer.map(([emp, ids]) => pedirPedidos(pedidosHallados.current, emp, ids.filter((id) => !pedidosHallados.current.has(`${emp}|${id}`))))).then(() => undefined));
+        enCola(() => Promise.all(sinLeer.map(([emp, ids]) => pedirPedidos(pedidosHallados.current, emp, ids.filter((id) => !pedidosHallados.current.has(`${emp}|${id}`)), bultosHallados.current))).then(() => undefined))
+          .then(aplicarBultos);
       }
-      setFacturas(lista);
+      // Lo que el respaldo ya trajo no se pierde al releer la lista.
+      const conLoHallado = conBultosDelRespaldo(lista, bultosHallados.current).facturas;
+      facturasRef.current = conLoHallado;
+      setFacturas(conLoHallado);
       setHasta(d.hasta ?? null);
     } catch {
       if (!silencioso) { setFacturas(null); setSinLista(true); }
     } finally {
       if (!silencioso) setCargando(false);
     }
-  }, [enCola]);
+  }, [enCola, aplicarBultos]);
 
   useEffect(() => {
     if (cliente?.codigo) void cargarFacturas(cliente.codigo);
@@ -730,7 +755,8 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
     // pidiendo en segundo plano —dos logins seguidos se botan uno al otro—.
     const t = setTimeout(async () => {
       setBuscandoPedido(true);
-      await enCola(() => pedirPedidos(pedidosHallados.current, empresaElegida, faltan()));
+      await enCola(() => pedirPedidos(pedidosHallados.current, empresaElegida, faltan(), bultosHallados.current));
+      aplicarBultos();
       if (vigente) { setBuscandoPedido(false); setPedidosVistos((n) => n + 1); }
     }, 700);
     return () => { vigente = false; clearTimeout(t); setBuscandoPedido(false); };
@@ -1616,14 +1642,4 @@ function ModalReimprimirEnvio({ envio, onCerrar }: { envio: Envio; onCerrar: () 
       </div>
     </ModalOverlay>
   );
-}
-
-/**
- * Revisión 110 · 61: el número del pedido va puesto en «Bultos»… salvo que el
- * pedido esté en más de una factura: ahí queda vacío (la nota da el total).
- */
-function bultosParaElCampo(h: { pedidoBultos?: number; pedidoFacturas?: number } | undefined): string {
-  if (!h?.pedidoBultos) return "";
-  if (BULTOS_EN_EL_PEDIDO && (h.pedidoFacturas ?? 1) > 1) return "";
-  return String(h.pedidoBultos);
 }
