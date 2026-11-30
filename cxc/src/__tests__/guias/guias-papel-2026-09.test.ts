@@ -61,6 +61,15 @@ vi.mock("@/lib/guias/papel-2026-09", async (importOriginal) => {
   };
 });
 
+// Este archivo prueba la capa del 24-sep-2026 sola: el papel en una hoja
+// (30-nov-2026, orden destino → cliente → empresa → factura) va apagado aquí y
+// tiene su propio candado, `guia-una-hoja.test.ts`. Que estas pruebas pasen con
+// él en `false` es también la prueba de que apagarlo devuelve lo de antes.
+vi.mock("@/lib/ui/guia-una-hoja-2026-11", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ui/guia-una-hoja-2026-11")>()),
+  GUIA_UNA_HOJA_2026_11: false,
+}));
+
 import { construirPdfGuia } from "@/lib/guias/pdf-guia";
 import {
   PIE_LEGAL_Y,
