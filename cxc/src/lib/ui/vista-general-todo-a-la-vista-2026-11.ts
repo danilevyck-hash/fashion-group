@@ -22,3 +22,16 @@ export const VG_SIN_TARJETA_VENTAS_2026_11 = true;
 // `false` = sin la barra (lo de hoy).
 // ─────────────────────────────────────────────────────────────────────────────
 export const VG_PLATA_SIN_TOCAR_2026_11 = true;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VISTA GENERAL › «VENDIDO POR …» SIN LAS PAREJAS QUE SE ANULAN (30-nov-2026,
+// Daniel: «Dale»). Una Nota de Débito y una Nota de Crédito de la MISMA empresa,
+// mismo cliente, mismo día de Panamá y mismo subtotal al centavo (1 a 1) se
+// anulan: la NC no le resta sus artículos a los subrubros y la ND no cae en
+// «Sin detalle por artículo». 🩸 Active Wear, 27-ago-2026: ND 14-000000013 + NC
+// 13-000000111 de City Moda Chorrera ($73.752), un error de Switch; la NC le
+// quitaba 1.329 piezas a los subrubros. El Total no cambia (la pareja suma 0).
+// Solo esta tarjeta: Ventas, Comisiones y CxC no se tocan (`parejasQueSeAnulan`).
+// `false` = lo de antes.
+// ─────────────────────────────────────────────────────────────────────────────
+export const VG_SIN_PAREJAS_ANULADAS_2026_11 = true;

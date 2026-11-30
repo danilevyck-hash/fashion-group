@@ -203,3 +203,52 @@ export function totalConFacturas(total: FilaTipo, ventaFacturas: number | null |
   const dif = ventaFacturas - total.venta;
   return { total: { ...total, venta: ventaFacturas }, sinDetalle: Math.abs(dif) < 0.005 ? null : dif };
 }
+
+// ── Parejas ND + NC que se anulan (30-nov-2026, `VG_SIN_PAREJAS_ANULADAS_2026_11`) ──
+
+export const NOTA_DE_DEBITO = "Nota de Débito";
+export const NOTA_DE_CREDITO = "Nota de Crédito";
+
+export interface NotaComprobante {
+  empresa_key: string;
+  switch_factura_id: number;
+  tipo_comprobante: string;
+  cliente_switch_id: number | null;
+  fecha: string;
+  subtotal: number | string;
+}
+
+/** La llave de un comprobante para cruzarlo con sus renglones. */
+export const claveComprobante = (empresa: string, tipo: string, id: number): string => `${empresa}|${tipo}|${id}`;
+
+/** El día de Panamá (UTC−5 fijo) de un instante. */
+const diaPanama = (iso: string): string => new Date(new Date(iso).getTime() - 5 * 3600_000).toISOString().slice(0, 10);
+
+/**
+ * Las ND y NC que se anulan entre sí: misma empresa, mismo cliente, mismo día de
+ * Panamá y mismo subtotal al centavo, emparejadas 1 a 1 (por número de Switch).
+ * Devuelve las llaves (`claveComprobante`) de los dos comprobantes de cada pareja.
+ * La pareja suma 0 en Ventas; aquí solo deja de mover los renglones por artículo.
+ */
+export function parejasQueSeAnulan(notas: readonly NotaComprobante[]): Set<string> {
+  const grupos = new Map<string, { empresa: string; nd: number[]; nc: number[] }>();
+  for (const n of notas) {
+    if (n.cliente_switch_id == null) continue;
+    const esNd = n.tipo_comprobante === NOTA_DE_DEBITO;
+    if (!esNd && n.tipo_comprobante !== NOTA_DE_CREDITO) continue;
+    const k = `${n.empresa_key}|${n.cliente_switch_id}|${diaPanama(n.fecha)}|${Math.round(Number(n.subtotal) * 100)}`;
+    const g = grupos.get(k) ?? { empresa: n.empresa_key, nd: [], nc: [] };
+    (esNd ? g.nd : g.nc).push(n.switch_factura_id);
+    grupos.set(k, g);
+  }
+  const out = new Set<string>();
+  for (const g of grupos.values()) {
+    const nd = [...g.nd].sort((a, b) => a - b);
+    const nc = [...g.nc].sort((a, b) => a - b);
+    for (let i = 0; i < Math.min(nd.length, nc.length); i++) {
+      out.add(claveComprobante(g.empresa, NOTA_DE_DEBITO, nd[i]));
+      out.add(claveComprobante(g.empresa, NOTA_DE_CREDITO, nc[i]));
+    }
+  }
+  return out;
+}

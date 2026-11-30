@@ -13,9 +13,18 @@
 import { supabaseServer } from "@/lib/supabase-server";
 import { leerTodoPaginado } from "@/lib/supabase-paginado";
 import { campoDe } from "./inventario-por-tipo";
-import { esMultifashion, tieneTipo, type ArticuloVendido } from "./vendido-por-tipo";
+import { VG_SIN_PAREJAS_ANULADAS_2026_11 } from "@/lib/ui/vista-general-todo-a-la-vista-2026-11";
+import {
+  NOTA_DE_CREDITO,
+  NOTA_DE_DEBITO,
+  claveComprobante,
+  esMultifashion,
+  parejasQueSeAnulan,
+  tieneTipo,
+  type ArticuloVendido,
+  type NotaComprobante,
+} from "./vendido-por-tipo";
 
-const NOTA_DE_CREDITO = "Nota de Crédito";
 /** Páginas que se piden a la vez (un año del grupo son ~45 páginas). */
 const SIMULTANEAS = 6;
 
@@ -63,6 +72,7 @@ function leerDiario(empresas: readonly string[], desde: string, hasta: string) {
 interface FilaLinea {
   empresa_key: string;
   tipo_comprobante: string;
+  switch_factura_id: number;
   codigo: string | null;
   descripcion: string | null;
   cantidad: number | string;
@@ -74,13 +84,13 @@ interface FilaLinea {
 
 async function leerGrupo(empresas: readonly string[], desde: string, hasta: string): Promise<ArticuloVendido[]> {
   if (empresas.length === 0) return [];
-  const [lineas, diario, fichas] = await Promise.all([
+  const [lineas, diario, fichas, notas] = await Promise.all([
     leerTodoPaginado<FilaLinea>(
       "switch_factura_lineas (vendido por tipo)",
       (c, d, h) =>
         supabaseServer
           .from("switch_factura_lineas")
-          .select("empresa_key, tipo_comprobante, codigo, descripcion, cantidad, subtotal_con_descuento, fecha, rubro, subrubro", c ? { count: "exact" } : {})
+          .select("empresa_key, tipo_comprobante, switch_factura_id, codigo, descripcion, cantidad, subtotal_con_descuento, fecha, rubro, subrubro", c ? { count: "exact" } : {})
           .in("empresa_key", [...empresas])
           .gte("fecha", inicioDia(desde))
           .lt("fecha", inicioDia(diaSiguiente(hasta)))
@@ -103,7 +113,26 @@ async function leerGrupo(empresas: readonly string[], desde: string, hasta: stri
       undefined,
       SIMULTANEAS,
     ),
+    // ND y NC del período: las parejas que se anulan no mueven los renglones.
+    VG_SIN_PAREJAS_ANULADAS_2026_11
+      ? leerTodoPaginado<NotaComprobante>(
+          "switch_facturas ND/NC (vendido por tipo)",
+          (c, d, h) =>
+            supabaseServer
+              .from("switch_facturas")
+              .select("empresa_key, switch_factura_id, tipo_comprobante, cliente_switch_id, fecha, subtotal", c ? { count: "exact" } : {})
+              .in("empresa_key", [...empresas])
+              .in("tipo_comprobante", [NOTA_DE_DEBITO, NOTA_DE_CREDITO])
+              .gte("fecha", inicioDia(desde))
+              .lt("fecha", inicioDia(diaSiguiente(hasta)))
+              .order("id", { ascending: true })
+              .range(d, h),
+          undefined,
+          SIMULTANEAS,
+        )
+      : Promise.resolve([] as NotaComprobante[]),
   ]);
+  const anuladas = parejasQueSeAnulan(notas);
   // La regla de Inventario: Active Shoes por rubro, el resto por subrubro.
   const valor = new Map(fichas.map((f) => [`${f.empresa_key}|${f.codigo}`, campoDe(f.empresa_key) === "Rubro" ? f.rubro : f.subrubro]));
   // Costo unitario de lo FACTURADO en el período (las NC no mueven el promedio).
@@ -121,6 +150,7 @@ async function leerGrupo(empresas: readonly string[], desde: string, hasta: stri
   // factura MÁS RECIENTE del período, mismo campo. Solo para agrupar; no se escribe nada.
   const deLaFactura = new Map<string, { fecha: string; v: string }>();
   for (const f of lineas) {
+    if (anuladas.has(claveComprobante(f.empresa_key, f.tipo_comprobante, f.switch_factura_id))) continue;
     const signo = f.tipo_comprobante === NOTA_DE_CREDITO ? -1 : 1;
     const codigo = f.codigo ?? "(sin código)";
     const k = `${f.empresa_key}|${codigo}`;
