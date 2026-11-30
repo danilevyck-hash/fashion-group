@@ -32,6 +32,7 @@ import { fmtDate } from "@/lib/format";
 import { CXC_GRUPO_EMPRESA_KEYS } from "@/lib/empresa-mapping";
 import {
   ESTADO_CUENTA_AUTOMATICO_2026_11,
+  latidoDeLaCorrida,
   lunesDeLaSemana,
   mensajeDelLunes,
   type ResumenCorrida,
@@ -290,7 +291,9 @@ export async function GET(req: NextRequest) {
       }
 
       await enviarNegocioPrivado(mensajeDelLunes(r));
-      await recordCronHeartbeat(CRON_NAME);
+      // 🔴 Sin un solo cliente afuera y con fallas, NO hay latido: que suene el vigía.
+      if (latidoDeLaCorrida(r)) await recordCronHeartbeat(CRON_NAME);
+      else await logCronError("estado_cuenta_semanal_nada_salio", `0 enviados y ${r.fallaron.length} con error`, null, { telegram: false });
     }
 
     return NextResponse.json({

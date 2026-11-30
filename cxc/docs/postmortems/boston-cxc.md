@@ -1704,6 +1704,22 @@ Daniel, 26-nov-2026: *«te dije que era de switch que quiero el pdf, no uno rege
 
 **Candados**: `cxc-estado-cuenta-pdf-switch.test.ts` (lectura del papel, el candado al centavo y por documentos, el API después de cerrar la sesión web, el correo no sale si una empresa no cuadró), `cron-login-web-oficina.test.ts` (madrugada), `cron-calendario.test.ts` (separación), `switch-pausa.test.ts`.
 
+## 30-nov-2026 — El primer lunes no salió nada: «Pendientes» va por rondas
+
+**Qué pasó**: lunes 30-nov-2026, las dos corridas (10:50 y 11:20 UTC) dejaron los **93 clientes en `error`** en `cxc_estado_cuenta_automatico` (semana 2026-11-30) y no salió ni un correo ni un PDF de WhatsApp. El error decía «estadocuenta-imprimir: status 200», que no explica nada.
+
+**La causa**: `leerEstadoCuentaParaImprimir` hacía UN solo POST a `/clientes/estadodecuenta`. Switch contesta por RONDAS: mientras devuelve `{"response":true,"recordsTotal":N}` hay que volver a pedir con `key += chunk` (chunk 10.000), y solo con `response:false` llega `dataComplete.elements` y queda armado en la sesión lo que «Imprimir» imprime. Así lo hace el `clientes.js` del panel (`estadocuentaInfo`). Con una sola ronda, «Imprimir» devolvía la página «Exception - SWITCH SOFT: Undefined index: elements» **con status 200**. Medido el 30-nov en Active Shoes: D-105 y D-34 terminan en **2 rondas**.
+
+**El historial de D-34, D-29, D-28 y D-144 (Active Shoes)**: esos cuatro imprimieron el historial completo en vez de los pendientes (el candado del centavo los frenó bien). Era la misma causa: sin la ronda que completa «Pendientes», «Imprimir» sacaba lo que hubiera quedado de otra consulta. Con el bucle completo, D-34 imprime solo sus **2 pendientes ($16.229,76)**, igual que `dataComplete` (medido 30-nov). No hay otro parámetro de «Pendientes».
+
+**El arreglo**:
+1. El bucle del panel: `key = 0`; mientras `response:true`, `key += 10.000` y otra vez; se imprime solo con `response:false` y `dataComplete.elements`. Tope de **50 rondas** y error claro si se pasa («Switch siguió pidiendo rondas…»).
+2. Si «Imprimir» devuelve la página de excepción, el error dice el mensaje de Switch («Switch dio error al imprimir: Undefined index: elements»; `mensajeDeExcepcionSwitch`), no «status 200».
+3. 🔴 **El latido**: el cron anotaba su latido como sano con 0 enviados y 93 errores, y el vigía (8 días) nunca habría sonado. Ahora, si no salió NADIE (ni correo ni PDF de WhatsApp) y hubo fallas, no se anota el latido y queda en `cron_email_errors` (`latidoDeLaCorrida` en `lib/cxc/estado-cuenta-automatico.ts`).
+4. No cambió el candado del papel (del cliente y al centavo) ni la regla de una vez por (cliente, semana).
+
+Candado: `src/__tests__/lib/cxc-estado-cuenta-rondas.test.ts` (2 y 3 rondas, el tope, la página de excepción, el latido con 0 enviados y N errores).
+
 ## 27-nov-2026 — Estados de cuenta por WhatsApp (los sin correo)
 
 Daniel aprobó el mockup «HOY vs RECOMENDACIÓN»: los clientes con saldo y SIN correo (22 el 27-nov, unos $984.700) reciben el MISMO PDF de Switch, pero por WhatsApp y a mano. Daniel: «ella todo lo tiene, en los sistemas no están bien cargados ni correos ni teléfonos» — por eso no se usa el teléfono guardado: la secretaria elige el chat.

@@ -133,6 +133,16 @@ export interface ResumenCorrida {
 
 const TOPE_LISTA = 15;
 
+/**
+ * 🔴 ¿La corrida anota su latido? (30-nov-2026: los 93 fallaron y el latido
+ * quedó como sano, el vigía nunca sonó.) No, si no salió NADIE —ni correo ni
+ * PDF para WhatsApp— y hubo fallas. Lo demás (una semana ya resuelta, todo
+ * bien, algunas fallas) sí. PURA.
+ */
+export function latidoDeLaCorrida(r: ResumenCorrida): boolean {
+  return !(r.enviados === 0 && r.sinCorreo.length === 0 && r.fallaron.length > 0);
+}
+
 /** El mensaje a 🔒 NEGOCIO PRIVADO al terminar. */
 export function mensajeDelLunes(r: ResumenCorrida): string {
   const deuda = round(r.sinCorreo.reduce((s, c) => s + c.saldo, 0));

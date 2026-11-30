@@ -1071,6 +1071,21 @@ export async function leerFacturaMostrar(session: WebSession, facturaId: number)
   return bytes;
 }
 
+const PENDIENTES_CHUNK = 10_000;
+/** Tope de rondas de «Pendientes». Medido 30-nov-2026: 2 rondas por cliente. */
+const PENDIENTES_MAX_RONDAS = 50;
+
+/**
+ * La página «Exception - SWITCH SOFT» (llega con status 200) → su mensaje
+ * («Undefined index: elements»), sin la ruta del servidor. No es esa página → null. PURA.
+ */
+export function mensajeDeExcepcionSwitch(html: string): string | null {
+  if (!/<title>\s*Exception\b/i.test(html)) return null;
+  const m = html.match(/<div class="messageException">([^<]*)<\/div>/i);
+  const msg = (m?.[1] ?? "").replace(/\s*\(View:[^)]*\)/, "").replace(/\s+/g, " ").trim();
+  return msg || "página de excepción sin mensaje";
+}
+
 /**
  * El estado de cuenta PENDIENTE de un cliente tal cual lo IMPRIME el panel
  * (27-nov-2026, Daniel: «el PDF de Switch»): los mismos tres pasos que hace él
@@ -1087,23 +1102,44 @@ export async function leerEstadoCuentaParaImprimir(session: WebSession, clienteI
   });
   const token = rFicha.status === 200 ? extractToken(ficha) : null;
   if (!token) throw new SwitchWebError(session.empresaKey, "estadocuenta-ficha", `status ${rFicha.status}, sin token`);
-  const body = new URLSearchParams({ chunk: "10000", key: "0", tipo: "P", clienteId: String(clienteId), fechaDesde: "", _token: token });
-  const { res: rPend } = await webFetch(`${session.baseUrl}/clientes/estadodecuenta`, session.cookies, {
-    method: "POST",
-    body,
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-      "X-Requested-With": "XMLHttpRequest",
-      "X-CSRF-TOKEN": token,
-      Accept: "application/json",
-    },
-  });
-  if (rPend.status !== 200) throw new SwitchWebError(session.empresaKey, "estadocuenta-pendientes", `status ${rPend.status}`);
+  // 🔴 «Pendientes» va por RONDAS (30-nov-2026, `clientes.js` del panel): mientras
+  // Switch conteste `response:true` se vuelve a pedir con `key += chunk`; solo con
+  // `response:false` arma `dataComplete` en la sesión, y «Imprimir» imprime ESO.
+  // Con UNA sola ronda, «Imprimir» daba su página de excepción («Undefined index:
+  // elements») o el papel de otra consulta (el historial de D-34). Los 93 del 30-nov.
+  let completo = false;
+  for (let ronda = 0, key = 0; ronda < PENDIENTES_MAX_RONDAS; ronda++, key += PENDIENTES_CHUNK) {
+    const body = new URLSearchParams({ chunk: String(PENDIENTES_CHUNK), key: String(key), tipo: "P", clienteId: String(clienteId), fechaDesde: "", _token: token });
+    const { res: rPend, text: tPend } = await webFetch(`${session.baseUrl}/clientes/estadodecuenta`, session.cookies, {
+      method: "POST",
+      body,
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        "X-Requested-With": "XMLHttpRequest",
+        "X-CSRF-TOKEN": token,
+        Accept: "application/json",
+      },
+    });
+    if (rPend.status !== 200) throw new SwitchWebError(session.empresaKey, "estadocuenta-pendientes", `status ${rPend.status}`);
+    const j = jsonDeSwitch(session.empresaKey, "estadocuenta-pendientes", tPend, rPend.status);
+    if (j.response === true) continue;
+    const dc = j.dataComplete as { elements?: unknown } | undefined;
+    if (j.response !== false || !Array.isArray(dc?.elements)) {
+      throw new SwitchWebError(session.empresaKey, "estadocuenta-pendientes", `Switch no terminó los pendientes: ${tPend.slice(0, 120)}`);
+    }
+    completo = true;
+    break;
+  }
+  if (!completo) {
+    throw new SwitchWebError(session.empresaKey, "estadocuenta-pendientes", `Switch siguió pidiendo rondas después de ${PENDIENTES_MAX_RONDAS}`);
+  }
   const { res, text } = await webFetch(`${session.baseUrl}/clientes/exportarestadodecuenta/${id}/html`, session.cookies, {
     headers: { Accept: "text/html" },
   });
+  const excepcion = mensajeDeExcepcionSwitch(text);
+  if (excepcion) throw new SwitchWebError(session.empresaKey, "estadocuenta-imprimir", `Switch dio error al imprimir: ${excepcion}`);
   if (res.status !== 200 || !text.includes("Total General")) {
-    throw new SwitchWebError(session.empresaKey, "estadocuenta-imprimir", `status ${res.status}`);
+    throw new SwitchWebError(session.empresaKey, "estadocuenta-imprimir", `status ${res.status}, el papel no trae «Total General»`);
   }
   return text;
 }
