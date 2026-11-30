@@ -227,7 +227,7 @@ export default function BloqueDatosDelGasto({
                 cambiar({ esDeTienda: codigo.trim() !== "", tiendaNombre: nombre, tiendaCodigo: codigo })
               }
               permitirOtro={false}
-              placeholder={codigoSinNombre ? "Buscar otra…" : "Sin tienda — buscar…"}
+              placeholder={codigoSinNombre ? "Buscar otra…" : `${ROTULO_SIN_TIENDA} — buscar…`}
               inputClassName={`${CAMPO} pr-16`}
             />
             {datos.esDeTienda && datos.tiendaCodigo.trim() !== "" && (
@@ -236,7 +236,7 @@ export default function BloqueDatosDelGasto({
                 onClick={() => cambiar({ esDeTienda: false, tiendaNombre: "", tiendaCodigo: "" })}
                 className={`mt-1 text-sm min-h-[44px] inline-flex items-center ${ENLACE}`}
               >
-                Sin tienda
+                {ROTULO_SIN_TIENDA}
               </button>
             )}
           </>

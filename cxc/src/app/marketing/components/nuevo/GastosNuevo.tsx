@@ -27,7 +27,9 @@ import { CampoBuscar } from "@/components/BuscadorDeLista";
 import { FILTRO_A_2026_11 } from "@/lib/ui/revision-110-2026-11";
 import { SwipeableRow } from "@/components/ui";
 import OverflowMenu from "@/components/ui/OverflowMenu";
-import { ACCION_ANULAR, MKT_ANULAR_EN_LA_LISTA_2026_11, MOTIVO_ANULADO_DESDE_GASTOS } from "@/lib/ui/marketing-gastos-2026-11";
+import { ACCION_ANULAR, MKT_ANULAR_EN_LA_LISTA_2026_11, MKT_GENERAL_2026_11, MOTIVO_ANULADO_DESDE_GASTOS } from "@/lib/ui/marketing-gastos-2026-11";
+import { TIENDA_GENERAL } from "@/lib/marketing/gasto";
+import { CODIGO_GENERAL } from "@/lib/marketing/vista-tienda";
 
 /**
  * 🔴 «ANULAR» EN LA LISTA (27-nov-2026, `MKT_ANULAR_EN_LA_LISTA_2026_11`). Se
@@ -85,14 +87,32 @@ const SELECT =
  * 🔴 SIN «Sin tienda». Cada factura va a una tienda (obligatoria, Daniel): lo
  * único sin tienda son los pagos de impulsadora (Tipo = Impulsadora, o su
  * pestaña) y unos pocos gastos viejos, que salen con «Todas».
+ *
+ * 🔴 30-nov-2026 (`MKT_GENERAL_2026_11`): esa razón ya no vale — desde el
+ * 27-nov un gasto se registra sin tienda. El filtro trae «General» primero:
+ * solo los gastos sin tienda (`tiendaCodigo` vacío, impulsadoras incluidas),
+ * contados con la MISMA lista que el resto. Su valor es `CODIGO_GENERAL`, así
+ * que «Fotos de la tienda» abre la ficha `/marketing/tienda/general`.
  */
 export const ESTADO_AL_ABRIR: EstadoDelGasto = "por_cobrar";
 
 /** Las tiendas del filtro, por nombre. Solo las que tienen código. */
 export function opcionesDeTienda(gastos: ReadonlyArray<Pick<GastoDeLaLista, "tiendaCodigo" | "tiendaNombre">>): Array<[string, string]> {
   const m = new Map<string, string>();
-  for (const g of gastos) if (g.tiendaCodigo) m.set(g.tiendaCodigo, `${g.tiendaNombre} (${g.tiendaCodigo})`);
-  return Array.from(m).sort((a, b) => a[1].localeCompare(b[1], "es"));
+  let hayGeneral = false;
+  for (const g of gastos) {
+    if (g.tiendaCodigo) m.set(g.tiendaCodigo, `${g.tiendaNombre} (${g.tiendaCodigo})`);
+    else hayGeneral = true;
+  }
+  const tiendas = Array.from(m).sort((a, b) => a[1].localeCompare(b[1], "es"));
+  return MKT_GENERAL_2026_11 && hayGeneral ? [[CODIGO_GENERAL, TIENDA_GENERAL], ...tiendas] : tiendas;
+}
+
+/** ¿El gasto pasa el filtro «Tienda»? «General» = sin tienda. */
+export function pasaFiltroTienda(g: Pick<GastoDeLaLista, "tiendaCodigo">, tienda: string): boolean {
+  if (!tienda) return true;
+  if (MKT_GENERAL_2026_11 && tienda === CODIGO_GENERAL) return !g.tiendaCodigo;
+  return g.tiendaCodigo === tienda;
 }
 
 function Filtro({
@@ -196,7 +216,7 @@ export default function GastosNuevo({
   const filtrados = gastos.filter(
     (g) =>
       (!marca || g.marcaNombre === marca) &&
-      (!tienda || g.tiendaCodigo === tienda) &&
+      pasaFiltroTienda(g, tienda) &&
       (!tipo || g.tipo === tipo) &&
       (!estado || g.estado === estado) &&
       (!FILTRO_A_2026_11 || coincideGasto(g, busqueda)),

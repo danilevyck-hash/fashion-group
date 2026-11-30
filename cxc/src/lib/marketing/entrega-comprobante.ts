@@ -13,6 +13,8 @@
 import { supabaseServer } from "@/lib/supabase-server";
 import type { EntregaMueblePdfData } from "./pdf-entrega-mueble";
 import { normalizarBultos } from "./piezas-bultos";
+import { TIENDA_GENERAL } from "./gasto";
+import { MKT_GENERAL_2026_11 } from "@/lib/ui/marketing-gastos-2026-11";
 import { firmarPath } from "./storage";
 import type { RepartoItemEntry } from "./types";
 
@@ -268,7 +270,7 @@ export async function cargarComprobantes(
     const proy = e.proyecto_id ? proyectoById.get(e.proyecto_id) : undefined;
     const codigo = proy?.tienda_codigo ?? null;
     const cliente =
-      (codigo ? nombreCliente.get(codigo) : null) || proy?.tienda || "Sin cliente";
+      (codigo ? nombreCliente.get(codigo) : null) || proy?.tienda || (MKT_GENERAL_2026_11 ? TIENDA_GENERAL : "Sin cliente");
     out.set(String(e.id), {
       entregaId: String(e.id),
       numero: e.numero ?? null,

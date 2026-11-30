@@ -461,7 +461,7 @@ describe("nombres de ERP, no los de Daniel", () => {
     expect(ROTULO_COMPROBANTE).toBe("Comprobante");
     expect(ROTULO_ADJUNTAR_COMPROBANTE).toBe("Adjuntar comprobante");
     expect(ROTULO_TIENDA).toBe("Tienda");
-    expect(ROTULO_SIN_TIENDA).toBe("Sin tienda");
+    expect(ROTULO_SIN_TIENDA).toBe("General"); // 30-nov-2026, MKT_GENERAL_2026_11
     // Ninguno es una pregunta ni habla en primera o segunda persona.
     for (const r of [
       ROTULO_SE_COBRA_A,

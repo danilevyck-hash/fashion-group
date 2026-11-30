@@ -113,8 +113,8 @@ describe("7-oct-2026 · editar ya no es un asistente", () => {
 
   it("la tienda es un buscador que empieza vacío, no dos botones", () => {
     abrirEdicion();
-    expect(screen.getByPlaceholderText("Sin tienda — buscar…")).toBeTruthy();
-    expect(screen.queryByText("Sin tienda")).toBeNull(); // el enlace solo aparece con una tienda puesta
+    expect(screen.getByPlaceholderText("General — buscar…")).toBeTruthy(); // 30-nov-2026
+    expect(screen.queryByRole("button", { name: "General" })).toBeNull(); // el enlace solo aparece con una tienda puesta
     expect(screen.queryByRole("button", { name: "Tienda" })).toBeNull();
   });
 

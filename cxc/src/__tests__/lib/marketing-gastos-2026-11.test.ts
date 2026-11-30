@@ -52,3 +52,41 @@ describe("Anular desde la lista", () => {
     expect(JSON.parse(String(calls[0][1].body)).motivo).toBeTruthy();
   });
 });
+
+// 🔴 CANDADO (30-nov-2026, `MKT_GENERAL_2026_11`): el gasto sin tienda se llama
+// «General» — en el botón y en el filtro «Tienda» de Gastos.
+describe("«General» en vez de «Sin tienda»", () => {
+  it("el interruptor está prendido y el rótulo es «General»", async () => {
+    const ui = await import("@/lib/ui/marketing-gastos-2026-11");
+    const prov = await import("@/lib/marketing/proveedores-2026-10");
+    expect(ui.MKT_GENERAL_2026_11).toBe(true);
+    expect(ui.ROTULO_SIN_TIENDA).toBe("General");
+    expect(prov.ROTULO_SIN_TIENDA).toBe("General");
+  });
+
+  it("ningún botón vuelve a decir «Sin tienda» escrito a mano", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const f of [
+      "src/app/marketing/components/RegistroDelCargo.tsx",
+      "src/app/marketing/components/BloqueDatosDelGasto.tsx",
+      "src/app/marketing/components/nuevo/GastosNuevo.tsx",
+      "src/lib/marketing/zip-marca.ts",
+    ]) {
+      const sinComentarios = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+      expect(sinComentarios, f).not.toMatch(/Sin tienda/);
+    }
+  });
+
+  it("el filtro «Tienda» trae «General» y deja solo los sin tienda", async () => {
+    const { opcionesDeTienda, pasaFiltroTienda } = await import("@/app/marketing/components/nuevo/GastosNuevo");
+    const gastos = [
+      { tiendaCodigo: "D-25", tiendaNombre: "Paso Canoa" },
+      { tiendaCodigo: null, tiendaNombre: "General" },
+    ];
+    expect(opcionesDeTienda(gastos)[0]).toEqual(["general", "General"]);
+    expect(pasaFiltroTienda({ tiendaCodigo: null }, "general")).toBe(true);
+    expect(pasaFiltroTienda({ tiendaCodigo: "D-25" }, "general")).toBe(false);
+    expect(pasaFiltroTienda({ tiendaCodigo: "D-25" }, "D-25")).toBe(true);
+    expect(pasaFiltroTienda({ tiendaCodigo: "D-25" }, "")).toBe(true);
+  });
+});

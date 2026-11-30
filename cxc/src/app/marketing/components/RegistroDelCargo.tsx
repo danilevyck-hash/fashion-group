@@ -27,7 +27,7 @@ import {
   type SeCobraAlRegistrar,
 } from "@/lib/marketing/solo-cobrable-2026-10";
 import { ROTULO_COMPROBANTE, ROTULO_SE_COBRA } from "@/lib/marketing/proveedores-2026-10";
-import { MKT_SIN_TIENDA_AL_REGISTRAR_2026_11, ROTULO_SIN_TIENDA } from "@/lib/ui/marketing-gastos-2026-11";
+import { MKT_GENERAL_2026_11, MKT_SIN_TIENDA_AL_REGISTRAR_2026_11, ROTULO_SIN_TIENDA } from "@/lib/ui/marketing-gastos-2026-11";
 
 export const ROTULO_SUBIR_FACTURA = "Subir factura";
 
@@ -208,7 +208,8 @@ export function DestinoDelCargoBloque({
             data-testid="sin-tienda-elegida"
           >
             <span className="text-gray-900 font-medium">
-              {ROTULO_SIN_TIENDA} <span className="text-gray-500 font-normal">· va a «General»</span>
+              {ROTULO_SIN_TIENDA}
+              {!MKT_GENERAL_2026_11 && <span className="text-gray-500 font-normal"> · va a «General»</span>}
             </span>
             <button
               type="button"
