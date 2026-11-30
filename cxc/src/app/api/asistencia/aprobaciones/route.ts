@@ -18,7 +18,7 @@
 // Acá solo se ESCRIBE.
 
 import { NextRequest, NextResponse } from "next/server";
-import { empresaParaPedir } from "@/lib/asistencia/empresa-para-todo";
+import { ROTULO_GRUPO, empresaCoincide, empresaParaPedir, esGrupo } from "@/lib/asistencia/empresa-para-todo";
 import { etiquetaEmpresa } from "@/lib/asistencia/config";
 import { aprobacionesRoles } from "@/lib/asistencia/roles";
 import { requireAsistencia } from "@/lib/asistencia/guard";
@@ -114,10 +114,10 @@ export async function POST(req: NextRequest) {
     if (empresaFiltro) {
       const fichas = await leerPersonas();
       const empresaDe = new Map(fichas.filas.map((f) => [String(f.empleado_codigo), f.empresa ?? null]));
-      const deOtra = dias.filter((d) => empresaDe.get(d.codigo) !== empresaFiltro).map((d) => d.codigo);
+      const deOtra = dias.filter((d) => !empresaCoincide(empresaDe.get(d.codigo), empresaFiltro)).map((d) => d.codigo);
       if (deOtra.length > 0) {
         return NextResponse.json(
-          { error: `No se aprobó nada: ${deOtra.length === 1 ? "hay un colaborador que no es" : `hay ${deOtra.length} colaboradores que no son`} de ${etiquetaEmpresa(empresaFiltro)}.`, fuera: [...new Set(deOtra)] },
+          { error: `No se aprobó nada: ${deOtra.length === 1 ? "hay un colaborador que no es" : `hay ${deOtra.length} colaboradores que no son`} de ${esGrupo(empresaFiltro) ? ROTULO_GRUPO : etiquetaEmpresa(empresaFiltro)}.`, fuera: [...new Set(deOtra)] },
           { status: 400 },
         );
       }

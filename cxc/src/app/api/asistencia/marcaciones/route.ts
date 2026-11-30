@@ -21,7 +21,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAsistencia } from "@/lib/asistencia/guard";
-import { empresaParaPedir } from "@/lib/asistencia/empresa-para-todo";
+import { empresaCoincide, empresaParaPedir } from "@/lib/asistencia/empresa-para-todo";
 import { MARCACIONES_ROLES, MARCACIONES_PESTANA } from "@/lib/asistencia/marcaciones-pestana";
 import { supabaseServer } from "@/lib/supabase-server";
 import { leerTodoPaginado } from "@/lib/supabase-paginado";
@@ -149,7 +149,7 @@ export async function GET(req: NextRequest) {
     const marcas = filas
       .filter((f) => {
         if (!empresaFiltro) return true;
-        return empresaDeCodigo.get(String(f.empleado_codigo)) === empresaFiltro;
+        return empresaCoincide(empresaDeCodigo.get(String(f.empleado_codigo)), empresaFiltro);
       })
       .map((f) => {
         const codigo = String(f.empleado_codigo);

@@ -92,7 +92,8 @@ describe("B. 🔴 las opciones salen del rol", () => {
     const o = opcionesDeEmpresa("admin");
     // 14-nov-2026, Daniel: la cápsula dice qué filtra — «Todas las empresas».
     expect(o[0]).toEqual({ clave: TODAS, etiqueta: "Todas las empresas" });
-    expect(o.map((x) => x.clave)).toEqual([TODAS, ...EMPRESAS_ASISTENCIA]);
+    // 29-nov-2026: «Fashion Group» (Vistana + Fashion Wear) va después de «Todas».
+    expect(o.map((x) => x.clave)).toEqual([TODAS, "grupo", ...EMPRESAS_ASISTENCIA]);
     expect(o.find((x) => x.clave === "american_classic")!.etiqueta).toBe("Multifashion");
   });
   it("🔴 David (gerente_boston): solo Boston, SIN «Todas»", () => {
@@ -164,7 +165,7 @@ describe("E. las pantallas cuelgan del MISMO selector", () => {
   it("Planilla ya no tiene su propio selector, y con «Todas» pide elegir", () => {
     const src = puro("src/app/asistencia/PlanillaTab.tsx");
     expect(src).not.toMatch(/setEmpresa\(e\.target\.value\)/);
-    expect(src).toMatch(/const sinEmpresa = esTodas\(empresa\);/);
+    expect(src).toMatch(/const sinEmpresa = esTodas\(empresa\) \|\| esGrupo\(empresa\);/);
     expect(src).toMatch(/if \(!elegido \|\| sinEmpresa\) return;/);
     // 🔄 19-sep-2026 — CAMBIÓ EL TEXTO, NO LA REGLA. Con «Todas» ahora sale el
     // TABLERO de cierre (una línea por empresa, ver `asistencia-tablero-cierre`)
@@ -181,7 +182,7 @@ describe("E. las pantallas cuelgan del MISMO selector", () => {
   });
   it("Asistencia y Aprobaciones piden `empresa=` a sus rutas, y Préstamos filtra la lista", () => {
     expect(puro("src/app/asistencia/ReporteTab.tsx")).toMatch(/if \(emp\) p\.set\("empresa", emp\);/);
-    expect(puro("src/app/api/asistencia/reporte/route.ts")).toMatch(/\.filter\(\(p\) => !empresaFiltro \|\| p\.empresa === empresaFiltro\)/);
+    expect(puro("src/app/api/asistencia/reporte/route.ts")).toMatch(/\.filter\(\(p\) => !empresaFiltro \|\| empresaCoincide\(p\.empresa, empresaFiltro\)\)/);
     expect(puro("src/app/asistencia/AprobacionesTab.tsx")).toMatch(/if \(emp\) p\.set\("empresa", emp\);/);
     expect(puro("src/app/asistencia/PrestamosTab.tsx")).toMatch(/filtrarPorEmpresa\(j\.fichas \?\? \[\], props\.empresa\)/);
   });

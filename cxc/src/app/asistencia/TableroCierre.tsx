@@ -39,7 +39,7 @@ import { useToast } from "@/components/ToastSystem";
 import { ModalCierre } from "./PlanillaTab";
 import { etiquetaRango } from "@/lib/asistencia/planilla-guardada";
 import { nombreCortoEmpresa } from "@/lib/empresa-mapping";
-import { PARAM_EMPRESA, empresasQueVe, type AlcanceDeEmpresas } from "@/lib/asistencia/empresa-para-todo";
+import { EMPRESAS_DEL_GRUPO, PARAM_EMPRESA, empresasQueVe, type AlcanceDeEmpresas } from "@/lib/asistencia/empresa-para-todo";
 import { useUrlState } from "@/lib/hooks/useUrlState";
 import { antesDeCerrarDelCuadro, type CuadroParaAvisos } from "@/lib/asistencia/antes-de-cerrar-del-cuadro";
 import { PESTANA_FICHAS } from "@/lib/asistencia/persona-en-el-centro";
@@ -54,8 +54,10 @@ const money = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function TableroCierre({
-  rol, desde, hasta, corte, elegido, puedeCerrar, onCerrada, soloInforma = false, onRevisar,
+  rol, desde, hasta, corte, elegido, puedeCerrar, onCerrada, soloInforma = false, onRevisar, soloDelGrupo = false,
 }: {
+  /** «Fashion Group» arriba: solo las líneas de las empresas del grupo. */
+  soloDelGrupo?: boolean;
   rol: string;
   desde: string;
   hasta: string;
@@ -115,7 +117,7 @@ export default function TableroCierre({
     // mirando. Peor: a David y a Julio les mostraría un instante empresas que
     // su rol no puede ver. `undefined` = todavía no contestó.
     if (alcance === undefined) return;
-    const empresas = empresasQueVe(rol, alcance);
+    const empresas = empresasQueVe(rol, alcance).filter((e) => !soloDelGrupo || EMPRESAS_DEL_GRUPO.includes(e));
     setFilas(empresas.map((e) => filaVacia(e, nombreCortoEmpresa(e))));
 
     // 🔴 UNA PETICIÓN POR EMPRESA, a la MISMA ruta de siempre. No hay un
@@ -168,7 +170,7 @@ export default function TableroCierre({
         void etiqueta;
       }
     }));
-  }, [rol, alcance, desde, hasta, corte, elegido]);
+  }, [rol, alcance, desde, hasta, corte, elegido, soloDelGrupo]);
 
   useEffect(() => { void leer(); }, [leer]);
 
