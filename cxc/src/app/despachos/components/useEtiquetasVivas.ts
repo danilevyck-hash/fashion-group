@@ -29,7 +29,8 @@ export function useEtiquetasVivas(activo: boolean): EtiquetaFila[] {
   useEffect(() => {
     if (!activo) return;
     let cancelado = false;
-    fetch("/api/guias/etiquetas", { cache: "no-store" })
+    // `paraGuia=1` (30-nov-2026): el servidor saca las que ya están en una guía viva y las viejas.
+    fetch("/api/guias/etiquetas?paraGuia=1", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { etiquetas?: EtiquetaFila[] } | null) => {
         if (cancelado || !d || !Array.isArray(d.etiquetas)) return;

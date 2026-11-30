@@ -59,6 +59,10 @@ class Consulta implements PromiseLike<{ data: unknown; error: unknown }> {
     this.filtros.push((f) => (val === null ? f[col] == null : f[col] === val));
     return this;
   }
+  not(col: string, op: string, val: unknown) {
+    if (op === "is" && val === null) this.filtros.push((f) => f[col] != null);
+    return this;
+  }
   then<A, B>(
     ok?: (v: { data: unknown; error: unknown }) => A | PromiseLike<A>,
     bad?: (r: unknown) => B | PromiseLike<B>,
@@ -523,10 +527,30 @@ describe("ZIP por marca — carpetas por concepto (Impulsadoras y Mobiliario y e
     const r = await buildZipDeMarca({ marcaCodigo: "TH" }); // período abierto
     const paths = await rutas(r.buffer);
     expect(paths.some((p) => p.startsWith("Impulsadoras/facturas/"))).toBe(true);
-    expect(
-      paths.some((p) => p.startsWith("Impulsadoras/facturas/") && p.endsWith(".jpg")),
-    ).toBe(true);
     expect(r.carpetas).toContain("Impulsadoras");
+  });
+
+  // 🔄 30-nov-2026 (`MKT_IMPULSADORAS_2026_11`): hasta hoy el candado de
+  // arriba pedía el `.jpg` subido (la planilla de viáticos). Cambia de
+  // dirección: la planilla se ESCONDE y va el «Comprobante de pago» generado.
+  it("🔴 el ZIP lleva el Comprobante de pago GENERADO y no la planilla subida", async () => {
+    tablas.mk_comprobantes_pago = [{ factura_id: "f3", empresa_codigo: "fashion_wear", numero: 7 }];
+    const r = await buildZipDeMarca({ marcaCodigo: "TH" });
+    const zip = await JSZip.loadAsync(r.buffer);
+    const imp = Object.keys(zip.files).filter((p) => p.startsWith("Impulsadoras/facturas/") && !zip.files[p].dir);
+    expect(imp).toEqual([
+      "Impulsadoras/facturas/Comprobante de pago CP-0007 · Proveedor SA · jun 2026.pdf",
+    ]);
+    // Control: la planilla (a3, recibo-impulsadora.jpg) no viaja en ningún lado.
+    expect(Object.keys(zip.files).some((p) => /recibo-impulsadora/.test(p))).toBe(false);
+    const pdf = await zip.file(imp[0])!.async("string");
+    expect(pdf.startsWith("%PDF")).toBe(true);
+    // El Excel: la fila dice «Ver comprobante» y apunta al PDF generado.
+    const libro = XLSX.read(await zip.file(Object.keys(zip.files).find((p) => p.endsWith(".xlsx"))!)!.async("nodebuffer"));
+    const hoja = libro.Sheets["Impulsadoras"];
+    const celdas = Object.values(hoja).filter((c): c is XLSX.CellObject => typeof c === "object" && c !== null && "v" in c);
+    const link = celdas.find((c) => c.v === "Ver comprobante");
+    expect(link?.l?.Target).toMatch(/\/api\/marketing\/comprobante-pago\/f3\?t=/);
   });
 
   it("EN VIVO: una entrega de mobiliario SIN proyecto (antes de repartirse) va a 'Mobiliario y exhibición'", async () => {

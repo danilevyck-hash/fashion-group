@@ -709,9 +709,12 @@ export function useGuiaFormState({ editingId = null, alGuardar, despuesDeCrear, 
         // 🔴 LAS ETIQUETAS SE ATAN DESPUÉS, con ese id (18-sep-2026). Con
         // `await`, nunca fire-and-forget; y envuelto, porque una falla acá no
         // puede tirar un guardado que YA salió bien.
-        if (!editingId && despuesDeCrear && nuevoId) {
+        // 🔴 30-nov-2026 (`AGREGAR_ETIQUETAS_A_GUIA_2026_11`): al EDITAR también,
+        // con el id de la guía abierta — lo pasa solo «Editar guía».
+        const guiaAtada = editingId ?? nuevoId;
+        if (despuesDeCrear && guiaAtada) {
           try {
-            await despuesDeCrear(nuevoId);
+            await despuesDeCrear(guiaAtada);
           } catch { /* la guía ya está guardada; las etiquetas siguen pendientes */ }
         }
         // Aviso de creación eliminado (antes mandaba email interno a info@).

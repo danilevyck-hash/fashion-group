@@ -359,6 +359,11 @@ async function cargarRuta(): Promise<{
       llamadas.push(id);
       return { accion: "eliminada", nombre: "Ana Prueba" };
     },
+    // 30-nov-2026 (MKT_IMPULSADORAS_2026_11): el DELETE desactiva, nunca borra.
+    desactivarImpulsadora: async (id: string) => {
+      llamadas.push(id);
+      return { accion: "ocultada", nombre: "Ana Prueba", pagos: 0 };
+    },
   }));
   vi.doMock("@/lib/log-activity", () => ({ logActivity: async () => {} }));
   const mod = await import("@/app/api/marketing/impulsadoras/[id]/route");

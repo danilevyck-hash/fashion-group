@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/requireRole";
-import { eliminarImpulsadora, actualizarImpulsadora } from "@/lib/marketing/impulsadoras";
+import { eliminarImpulsadora, actualizarImpulsadora, desactivarImpulsadora } from "@/lib/marketing/impulsadoras";
+import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
 import { logActivity } from "@/lib/log-activity";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,8 @@ export const dynamic = "force-dynamic";
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// DELETE /api/marketing/impulsadoras/[id] — elimina una impulsadora.
+// DELETE /api/marketing/impulsadoras/[id] — con `MKT_IMPULSADORAS_2026_11`
+// DESACTIVA (activa = false, nunca borra); apagado, elimina como antes.
 //
 // La decisión de borrar de verdad u ocultar NO la toma el navegador: la toma
 // el servidor mirando si hay gastos que apunten a esa impulsadora (ver
@@ -25,7 +27,8 @@ export async function DELETE(
     return NextResponse.json({ error: "ID inválido" }, { status: 400 });
   }
   try {
-    const res = await eliminarImpulsadora(params.id);
+    // 🔴 30-nov-2026: «Desactivar» = activa false, NUNCA borrar (Daniel).
+    const res = MKT_IMPULSADORAS_2026_11 ? await desactivarImpulsadora(params.id) : await eliminarImpulsadora(params.id);
     logActivity(
       auth.role,
       res.accion === "eliminada" ? "impulsadora_eliminada" : "impulsadora_ocultada",

@@ -28,6 +28,7 @@
 // la comparten los dos paneles; sin ella, esta sección no se dibuja.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { ETIQUETAS_PENDIENTES_LIMPIAS_2026_11, fechaDeFacturaCorta } from "@/lib/ui/etiquetas-pendientes-2026-11";
 import { useEffect, useState } from "react";
 import type { GuiaItem } from "./types";
 import {
@@ -135,6 +136,9 @@ export default function EtiquetasPendientes({
                     className="h-4 w-4 shrink-0 accent-black disabled:opacity-60"
                   />
                   <span className="shrink-0 tabular-nums">{e.secuencial}</span>
+                  {ETIQUETAS_PENDIENTES_LIMPIAS_2026_11 && e.fecha_factura && (
+                    <span className="shrink-0 tabular-nums text-gray-500" data-testid="fecha-factura-etiqueta">{fechaDeFacturaCorta(e.fecha_factura)}</span>
+                  )}
                   <span className="shrink-0 text-gray-500">{e.empresa}</span>
                   <span className="min-w-0 truncate">{e.cliente_nombre}</span>
                   <span className="ml-auto shrink-0 tabular-nums text-gray-600">

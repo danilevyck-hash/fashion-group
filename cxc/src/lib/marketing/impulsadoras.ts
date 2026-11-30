@@ -3,8 +3,10 @@
 // ============================================================================
 // Catálogo de impulsadoras con sueldo mensual fijo repartido a marca(s). El
 // pago cae en mk_facturas como gastos SUELTOS (proyecto_id NULL,
-// impulsadora_id set), UNA fila por marca según el split, con comprobante
-// obligatorio en mk_adjuntos. Sin comprobante NO se guarda.
+// impulsadora_id set), UNA fila por marca según el split. Con
+// `MKT_IMPULSADORAS_2026_11` apagado lleva comprobante obligatorio en
+// mk_adjuntos; prendido (30-nov-2026) no se pide: cada pago recibe su
+// «Comprobante de pago» generado por el sistema (CP-0001… por empresa).
 //
 // PERÍODO TRABAJADO (jul-2026): el pago dejó de ser "un mes" y pasó a ser un
 // RANGO desde/hasta, para poder pagar por quincena. Consecuencias:
@@ -33,6 +35,9 @@ import {
 } from "./puerta-gasto-server";
 import { mesesSinPagar } from "./meses-sin-pagar";
 import { ZIP_E_IMPULSADORAS_NUEVO } from "./zip-e-impulsadoras";
+import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
+import { asignarNumeroComprobantePago, cargarComprobantesPago } from "./comprobante-pago-server";
+import type { DatosComprobantePago } from "./comprobante-pago";
 import {
   coberturaDelMes,
   etiquetaPeriodo,
@@ -156,11 +161,25 @@ export async function listImpulsadoras(): Promise<ImpulsadoraConEstado[]> {
   const impulsadoras = (data ?? []) as MkImpulsadora[];
   const ids = impulsadoras.map((i) => String(i.id));
 
-  const [splits, pagados, marcas] = await Promise.all([
+  const [splits, pagados, marcas, comprobantes] = await Promise.all([
     cargarSplits(ids),
     cargarPeriodosPagados(ids),
     getMarcas(),
+    // 30-nov-2026: el comprobante de pago de cada pago, para la tarjeta.
+    // Falla ABIERTA: si no se pudo leer, la tarjeta sale sin «Ver».
+    MKT_IMPULSADORAS_2026_11 && ids.length > 0
+      ? cargarComprobantesPago({ impulsadoraIds: ids }).catch((e: unknown) => {
+          console.error("listImpulsadoras[comprobantes]:", e instanceof Error ? e.message : String(e));
+          return new Map<string, DatosComprobantePago>();
+        })
+      : Promise.resolve(new Map<string, DatosComprobantePago>()),
   ]);
+  const comprobantesPorImpulsadora = new Map<string, DatosComprobantePago[]>();
+  for (const c of comprobantes.values()) {
+    const arr = comprobantesPorImpulsadora.get(c.impulsadoraId) ?? [];
+    arr.push(c);
+    comprobantesPorImpulsadora.set(c.impulsadoraId, arr);
+  }
   const marcaById = new Map(marcas.map((m) => [m.id, m]));
 
   const mesAnt = mesAnteriorISO();
@@ -197,6 +216,7 @@ export async function listImpulsadoras(): Promise<ImpulsadoraConEstado[]> {
       // Ya está calculado y deduplicado acá: el aviso previo a eliminar no
       // necesita una consulta aparte para decir "tiene N pagos registrados".
       pagosRegistrados: periodos.length,
+      comprobantes: (comprobantesPorImpulsadora.get(String(imp.id)) ?? []).sort((a, b) => b.desde.localeCompare(a.desde)),
     };
   });
 }
@@ -315,6 +335,23 @@ export async function eliminarImpulsadora(
   return { accion: "eliminada", nombre };
 }
 
+/**
+ * 🔴 DESACTIVAR (30-nov-2026, Daniel): `activa = false`, NUNCA se borra. Ya no
+ * sale en la lista ni pide pagos; sus pagos y comprobantes se quedan.
+ */
+export async function desactivarImpulsadora(id: string): Promise<ResultadoEliminarImpulsadora> {
+  if (!id) throw new Error("id requerido");
+  const { data, error } = await supabaseServer
+    .from("mk_impulsadoras")
+    .update({ activa: false })
+    .eq("id", id)
+    .select("id, nombre");
+  if (error) throw new Error(`desactivarImpulsadora: ${error.message}`);
+  const fila = (data ?? [])[0] as { nombre: string } | undefined;
+  if (!fila) throw new Error("La impulsadora no existe");
+  return { accion: "ocultada", nombre: String(fila.nombre), pagos: await contarPagosImpulsadora(id) };
+}
+
 /** Crea una impulsadora con su split de marcas. */
 export async function createImpulsadora(
   input: CreateImpulsadoraInput,
@@ -390,14 +427,18 @@ export async function registrarPagoImpulsadora(
 ): Promise<{ facturasCreadas: number; fotoGuardada: boolean | null }> {
   if (!impulsadoraId) throw new Error("impulsadoraId requerido");
 
-  // Comprobante obligatorio (validación dura server-side).
-  const comprobante = input.comprobante;
+  // 🔴 30-nov-2026 (`MKT_IMPULSADORAS_2026_11`): los viáticos se pagan aparte
+  // y el pago ya NO pide comprobante; lo que llegue no se guarda. Apagado, el
+  // comprobante sigue siendo obligatorio (validación dura server-side).
+  const comprobante = MKT_IMPULSADORAS_2026_11 ? null : input.comprobante ?? null;
   const comprobantePath = normalizarTexto(comprobante?.path ?? "");
-  if (!comprobantePath) {
-    throw new Error("El comprobante es obligatorio");
-  }
-  if (comprobante.tipo !== "pdf_factura" && comprobante.tipo !== "foto_factura") {
-    throw new Error("Tipo de comprobante inválido");
+  if (!MKT_IMPULSADORAS_2026_11) {
+    if (!comprobante || !comprobantePath) {
+      throw new Error("El comprobante es obligatorio");
+    }
+    if (comprobante.tipo !== "pdf_factura" && comprobante.tipo !== "foto_factura") {
+      throw new Error("Tipo de comprobante inválido");
+    }
   }
 
   const desde = normalizarTexto(input.desde ?? "").slice(0, 10);
@@ -514,19 +555,21 @@ export async function registrarPagoImpulsadora(
       if (fmErr) throw new Error(fmErr.message);
       paraSellar.push({ facturaId, marcaId: p.marca_id });
 
-      const { error: adjErr } = await supabaseServer
-        .from("mk_adjuntos")
-        .insert({
-          proyecto_id: null,
-          factura_id: facturaId,
-          tipo: comprobante.tipo,
-          url: comprobantePath,
-          nombre_original: comprobante.nombreOriginal
-            ? normalizarTexto(comprobante.nombreOriginal)
-            : null,
-          size_bytes: comprobante.sizeBytes ?? null,
-        });
-      if (adjErr) throw new Error(adjErr.message);
+      if (comprobante && comprobantePath) {
+        const { error: adjErr } = await supabaseServer
+          .from("mk_adjuntos")
+          .insert({
+            proyecto_id: null,
+            factura_id: facturaId,
+            tipo: comprobante.tipo,
+            url: comprobantePath,
+            nombre_original: comprobante.nombreOriginal
+              ? normalizarTexto(comprobante.nombreOriginal)
+              : null,
+            size_bytes: comprobante.sizeBytes ?? null,
+          });
+        if (adjErr) throw new Error(adjErr.message);
+      }
     }
   } catch (err) {
     // Rollback best-effort: borrar las facturas creadas (cascade a marcas/adjuntos).
@@ -544,6 +587,13 @@ export async function registrarPagoImpulsadora(
   //
   // Nunca es fatal: si el sello falla, el pago ya está guardado y el gasto se
   // ve como del período actual — que es el default correcto.
+  // 🔴 El N.º del «Comprobante de pago» (30-nov-2026): uno por factura, de
+  // la empresa que paga. Nunca es fatal: si falla, se da la primera vez que
+  // alguien mira el comprobante (`cargarComprobantesPago`).
+  if (MKT_IMPULSADORAS_2026_11) {
+    for (const facturaId of creadas) await asignarNumeroComprobantePago(facturaId);
+  }
+
   const bloqueDeMarca = await bloquePorMarcaId(paraSellar.map((s) => s.marcaId));
   for (const s of paraSellar) {
     const key = bloqueDeMarca.get(s.marcaId);

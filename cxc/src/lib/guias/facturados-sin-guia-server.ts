@@ -59,7 +59,7 @@ interface FilaFactura {
 // La ventana sale de UN solo lugar (`primerDiaDeFacturados`): 5 días hábiles con el corte.
 const desdeIso = (dia: string) => new Date(`${dia}T00:00:00-05:00`).toISOString();
 
-async function leerRenglonesVivos(): Promise<Array<{ empresa: string | null; facturas: string | null }>> {
+export async function leerRenglonesVivos(): Promise<Array<{ empresa: string | null; facturas: string | null }>> {
   const guias = await leerTodoPaginado<{ guia_items: Array<{ empresa: string | null; facturas: string | null; deleted: boolean | null }> | null }>(
     "guia_transporte (facturados)",
     (pedirCount, desde, hasta) =>

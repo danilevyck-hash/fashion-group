@@ -75,8 +75,9 @@ describe("3 · el pago guarda lo mismo", () => {
     expect(textoFaltaPago(faltaParaGuardarPago({ errorPeriodo: "x", monto: 0, hayComprobante: false })))
       .toBe("Falta: el período, el monto y el comprobante");
     const modal = leer("src/app/marketing/components/RegistrarPagoModal.tsx");
-    expect(modal).toContain("montoNum > 0 && !!comprobante && !errorPeriodo && !subiendo && !guardando;");
-    expect(modal).toContain("if (!puedeGuardar || !comprobante) return;");
+    // 30-nov-2026 (MKT_IMPULSADORAS_2026_11): el comprobante deja de contar con el interruptor prendido.
+    expect(modal).toContain("montoNum > 0 && (SIN_COMPROBANTE || !!comprobante) && !errorPeriodo && !subiendo && !guardando;");
+    expect(modal).toContain("if (!puedeGuardar || (!SIN_COMPROBANTE && !comprobante)) return;");
     expect(modal).toContain("`/api/marketing/impulsadoras/${impulsadora.id}/pagos`");
     expect(modal).toContain("desde,\n          hasta,\n          monto: montoNum,");
   });

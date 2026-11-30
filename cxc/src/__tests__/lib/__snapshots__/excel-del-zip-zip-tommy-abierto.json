@@ -12,7 +12,7 @@
   "City Mall David/fotos/letrero-puesto.jpg",
   "General/facturas/2026-06-10 · Tommy Hilfiger · evento apertura.pdf",
   "General/fotos/evento.jpg",
-  "Impulsadoras/facturas/2026-06-01 · Tommy Hilfiger · pago impulsadora junio.jpg",
+  "Impulsadoras/facturas/Comprobante de pago CP pendiente · Proveedor SA · jun 2026.pdf",
   "Nova Lux, S.A./facturas/2026-05-02 · Entrega de mobiliario ME-0007 · Tommy Hilfiger.pdf",
   "Nova Lux, S.A./facturas/2026-09-18 · Tommy Hilfiger · Instalación de paneles.pdf",
   "resumen_gastos.xlsx"
@@ -415,11 +415,11 @@
      "jun 2026",
      "pago impulsadora junio",
      "Proveedor, S.A.",
-     "IMP-1",
+     "CP pendiente",
      30,
      0,
      30,
-     "Ver factura"
+     "Ver comprobante"
     ],
     [
      "",
@@ -495,7 +495,7 @@
     ],
     [
      "I3",
-     "https://firmado/fact/f3.jpg",
+     "https://www.fashiongr.com/api/marketing/comprobante-pago/f3?t=xCn7bSxm_ho3AhyfeWTxxIHrjyXrNKQCj_3AK0BRpvo",
      null
     ]
    ],

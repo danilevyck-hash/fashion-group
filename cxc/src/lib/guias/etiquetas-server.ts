@@ -28,6 +28,10 @@ import { mapEmpresaName } from "@/lib/empresa-mapping";
 import { yaSalioEn } from "@/lib/guias/atajos-facturas";
 import { leerYaSalio } from "@/lib/guias/ya-salio-server";
 import { pedidosParaEtiquetar } from "@/lib/guias/pedido-de-factura";
+import { estaEnGuia, indiceEnGuia, primerDiaDeFacturados } from "@/lib/guias/facturados-sin-guia";
+import { leerRenglonesVivos } from "@/lib/guias/facturados-sin-guia-server";
+import { hoyPanama } from "@/lib/fecha-panama";
+import { ETIQUETAS_PENDIENTES_LIMPIAS_2026_11 } from "@/lib/ui/etiquetas-pendientes-2026-11";
 import { ETIQUETAS_2026_10 } from "@/lib/guias/guias-2026-10";
 import {
   guiaQueSeLlevo,
@@ -173,6 +177,37 @@ export async function leerEtiquetas(): Promise<EtiquetaFila[]> {
     .map((f) => aEtiqueta(f, f.guia_item_id ? (numeroPorRenglon.get(f.guia_item_id) ?? null) : null))
     // Lo más reciente arriba: la lista abre por lo que todavía no salió.
     .sort((a, b) => (a.creado_en < b.creado_en ? 1 : a.creado_en > b.creado_en ? -1 : b.id - a.id));
+}
+
+/**
+ * 🔴 LA LISTA QUE OFRECE «NUEVA GUÍA» (30-nov-2026, `ETIQUETAS_PENDIENTES_LIMPIAS_2026_11`):
+ * de las pendientes, fuera la que ya está en un renglón de una guía viva (por
+ * empresa + `claveDeFactura`, el índice de «Facturados») y la de una factura
+ * anterior a la ventana de «Facturados». Pura: la prueba le pasa el índice y el día.
+ */
+export function etiquetasParaOfrecer(
+  pendientes: readonly EtiquetaFila[],
+  enGuia: ReadonlySet<string>,
+  primerDia: string,
+): EtiquetaFila[] {
+  return pendientes.filter(
+    (e) =>
+      !(e.empresa_key && estaEnGuia(enGuia, e.empresa_key, e.secuencial)) &&
+      !(e.fecha_factura && e.fecha_factura < primerDia),
+  );
+}
+
+/** Las pendientes que se ofrecen al armar una guía. Falla ABIERTA si no se pueden leer las guías. */
+export async function leerEtiquetasParaGuia(hoy: string = hoyPanama()): Promise<EtiquetaFila[]> {
+  const pendientes = (await leerEtiquetas()).filter((e) => e.guia_numero === null);
+  if (!ETIQUETAS_PENDIENTES_LIMPIAS_2026_11) return pendientes;
+  const enGuia = await leerRenglonesVivos()
+    .then(indiceEnGuia)
+    .catch((e: unknown) => {
+      console.error("[guias/etiquetas] guías vivas:", e instanceof Error ? e.message : String(e));
+      return new Set<string>();
+    });
+  return etiquetasParaOfrecer(pendientes, enGuia, primerDiaDeFacturados(hoy));
 }
 
 /**

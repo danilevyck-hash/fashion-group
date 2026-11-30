@@ -75,7 +75,7 @@ import { formatearFecha } from "./normalizar";
 import { etiquetaPeriodoCorta, periodoEfectivo } from "./periodo";
 import { marcasDeEntrega, porcionEntregaParaMarca } from "./resumen-inicio";
 import { cargarComprobantes } from "./entrega-comprobante";
-import { signEntregaToken } from "./gallery-token";
+import { signComprobantePagoToken, signEntregaToken } from "./gallery-token";
 import {
   buildComprobanteEntregaPdf,
   nombreArchivoComprobante,
@@ -85,6 +85,9 @@ import { seReportaDe, TIENDA_GENERAL } from "./gasto";
 import { MARKETING_FOTOS_CON_PERIODO } from "./fotos-periodo";
 import type { ResultadoPg } from "./columnas-opcionales";
 import { ZIP_E_IMPULSADORAS_NUEVO } from "./zip-e-impulsadoras";
+import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
+import { buildComprobantePagoPdf, nombreArchivoComprobantePago, numeroComprobantePago, type DatosComprobantePago } from "./comprobante-pago";
+import { cargarComprobantesPago } from "./comprobante-pago-server";
 import {
   motivoNoRecuperable,
   type MotivoNoRecuperable,
@@ -696,6 +699,8 @@ interface PrepDescarga {
   fotosPorCarpeta: Map<string, AdjuntoFila[]>;
   urlFirmada: Map<string, string>;
   comprobantesEntrega: Awaited<ReturnType<typeof cargarComprobantes>>;
+  /** 30-nov-2026: el «Comprobante de pago» de cada pago de impulsadora, por factura. */
+  comprobantesPago: Map<string, DatosComprobantePago>;
   linkPorGasto: Map<string, string>;
 }
 
@@ -1040,9 +1045,11 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
       fotosPorCarpeta,
       urlFirmada: new Map(),
       comprobantesEntrega: new Map(),
+      comprobantesPago: new Map(),
       linkPorGasto: new Map(),
     };
   }
+  const comprobantesPago = await comprobantesPagoDelZip(gastos, facturaById, comprobantesPorFactura);
   const urlFirmada = await firmarLote(
     pathsParaFirmar(gastos, comprobantesPorFactura, fotosPorCarpeta),
   );
@@ -1052,6 +1059,7 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
   const linkPorGasto = asignarLinksYNumeros(gastos, {
     comprobantesPorFactura,
     comprobantesEntrega,
+    comprobantesPago,
     urlFirmada,
   });
 
@@ -1068,6 +1076,7 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
     fotosPorCarpeta,
     urlFirmada,
     comprobantesEntrega,
+    comprobantesPago,
     linkPorGasto,
   };
 }
@@ -1173,6 +1182,7 @@ async function prepararDescargaMultifashion(): Promise<PrepDescarga> {
       return e?.proyecto_id ? String(e.proyecto_id) : null;
     },
   });
+  const comprobantesPago = await comprobantesPagoDelZip(gastos, facturaById, comprobantesPorFactura);
   const urlFirmada = await firmarLote(
     pathsParaFirmar(gastos, comprobantesPorFactura, fotosPorCarpeta),
   );
@@ -1182,6 +1192,7 @@ async function prepararDescargaMultifashion(): Promise<PrepDescarga> {
   const linkPorGasto = asignarLinksYNumeros(gastos, {
     comprobantesPorFactura,
     comprobantesEntrega,
+    comprobantesPago,
     urlFirmada,
   });
 
@@ -1197,6 +1208,7 @@ async function prepararDescargaMultifashion(): Promise<PrepDescarga> {
     fotosPorCarpeta,
     urlFirmada,
     comprobantesEntrega,
+    comprobantesPago,
     linkPorGasto,
   };
 }
@@ -1234,6 +1246,33 @@ function armarComprobantesPorFactura(
     }
   }
   return out;
+}
+
+/**
+ * 🔴 EL PAGO DE IMPULSADORA VA CON SU «COMPROBANTE DE EGRESO» (30-nov-2026,
+ * `MKT_IMPULSADORAS_2026_11`). La planilla de viáticos que se subía como
+ * comprobante se ESCONDE (no se borra): sale de `comprobantesPorFactura`, así
+ * que ni entra al ZIP ni da el enlace del Excel. En su lugar va el PDF que
+ * genera el sistema (`comprobante-pago.ts`). Falla ABIERTA: si no se pudo
+ * leer, la fila va sin enlace y el ZIP sale igual.
+ */
+async function comprobantesPagoDelZip(
+  gastos: ReadonlyArray<GastoDeMarca>,
+  facturaById: ReadonlyMap<string, { impulsadora_id: string | null }>,
+  comprobantesPorFactura: Map<string, AdjuntoFila[]>,
+): Promise<Map<string, DatosComprobantePago>> {
+  if (!MKT_IMPULSADORAS_2026_11) return new Map();
+  const ids = gastos
+    .filter((g) => g.tipo === "factura" && g.documentoId && txt(facturaById.get(g.documentoId)?.impulsadora_id))
+    .map((g) => g.documentoId!);
+  for (const id of ids) comprobantesPorFactura.delete(id);
+  if (ids.length === 0) return new Map();
+  try {
+    return await cargarComprobantesPago({ facturaIds: ids });
+  } catch (e) {
+    console.error("[zip-marca] comprobantes de pago:", e instanceof Error ? e.message : String(e));
+    return new Map();
+  }
 }
 
 /**
@@ -1339,12 +1378,27 @@ function asignarLinksYNumeros(
   ctx: {
     comprobantesPorFactura: ReadonlyMap<string, AdjuntoFila[]>;
     comprobantesEntrega: PrepDescarga["comprobantesEntrega"];
+    comprobantesPago: PrepDescarga["comprobantesPago"];
     urlFirmada: ReadonlyMap<string, string>;
   },
 ): Map<string, string> {
   const out = new Map<string, string>();
   for (const g of gastos) {
     if (!g.documentoId) continue; // línea congelada sin papel vivo: sin link
+    const cpago = g.tipo === "factura" ? ctx.comprobantesPago.get(g.documentoId) : undefined;
+    if (cpago) {
+      // 30-nov-2026: el N.° es el del comprobante de pago y el enlace, su PDF.
+      g.numero = numeroComprobantePago(cpago.numero);
+      try {
+        out.set(
+          claveGasto(g),
+          `${GALERIA_BASE}/api/marketing/comprobante-pago/${encodeURIComponent(g.documentoId)}?t=${signComprobantePagoToken(g.documentoId)}`,
+        );
+      } catch {
+        // Sin SESSION_SECRET no se firma: la fila queda sin link, con su PDF en el ZIP.
+      }
+      continue;
+    }
     if (g.tipo === "factura") {
       const primero = (ctx.comprobantesPorFactura.get(g.documentoId) ?? [])[0];
       const firmado = primero ? ctx.urlFirmada.get(primero.url) : undefined;
@@ -1412,6 +1466,7 @@ function subtituloDescarga(prep: PrepDescarga): string {
 function armarWorkbookDescarga(prep: PrepDescarga): Buffer {
   const clientes = armarClientes(prep.gastos, {
     linkPorGasto: prep.linkPorGasto,
+    comprobantesPago: prep.comprobantesPago,
     fotosPorCarpeta: prep.fotosPorCarpeta,
     urlFirmada: prep.urlFirmada,
     marcaCodigo: prep.codigo,
@@ -1435,6 +1490,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
     marcaNombre,
     comprobantesPorFactura,
     comprobantesEntrega,
+    comprobantesPago,
     fotosPorCarpeta,
   } = prep;
 
@@ -1484,6 +1540,24 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
       }
     },
   );
+
+  // 8a-bis (30-nov-2026). El «Comprobante de pago» de cada pago de
+  //     impulsadora, generado al vuelo — en lugar de la planilla de viáticos.
+  for (const g of gastos) {
+    const datos = g.tipo === "factura" && g.documentoId ? comprobantesPago.get(g.documentoId) : undefined;
+    if (!datos) continue;
+    const usados = setDe(usadosPorCarpeta, `${g.carpeta}/facturas`);
+    try {
+      const nombre = unico(
+        sanitizeName(nombreArchivoComprobantePago(datos).replace(/\.pdf$/i, ""), `${marcaNombre} · Comprobante de pago`),
+        usados,
+      );
+      zip.file(`${g.carpeta}/facturas/${nombre}.pdf`, buildComprobantePagoPdf(datos));
+      pdfsIncluidos++;
+    } catch {
+      pdfsOmitidos++; // un comprobante que falle no tumba el ZIP entero
+    }
+  }
 
   // 8b. Comprobante de cada entrega de mobiliario: se GENERA al vuelo (no
   //     existe como adjunto), igual que en el ZIP global.
@@ -1750,6 +1824,7 @@ function armarClientes(
   gastos: ReadonlyArray<GastoDeMarca>,
   ctx: {
     linkPorGasto: ReadonlyMap<string, string>;
+    comprobantesPago?: ReadonlyMap<string, DatosComprobantePago>;
     fotosPorCarpeta: ReadonlyMap<string, AdjuntoFila[]>;
     urlFirmada: ReadonlyMap<string, string>;
     marcaCodigo: MarcaCodigo | typeof MULTIFASHION_KEY;
@@ -1789,7 +1864,10 @@ function armarClientes(
       monto: g.montoFactura,
       partes: [{ codigo: ctx.marcaCodigo, monto: g.monto }],
       signed: ctx.linkPorGasto.get(claveGasto(g)),
-      etiquetaLink: g.tipo === "entrega" ? "Ver comprobante" : "Ver factura",
+      etiquetaLink:
+        g.tipo === "entrega" || (g.documentoId && ctx.comprobantesPago?.has(g.documentoId))
+          ? "Ver comprobante"
+          : "Ver factura",
     });
   }
 
