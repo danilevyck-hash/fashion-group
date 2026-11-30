@@ -5,6 +5,7 @@ import { render, screen } from "@testing-library/react";
 import * as flags from "@/lib/ui/vista-general-todo-a-la-vista-2026-11";
 import { resumir, type VistaGeneralHoyData } from "@/lib/vista-general/hoy";
 import { resumirPlata } from "@/lib/vista-general/plata";
+import { totalConFacturas } from "@/lib/vista-general/vendido-por-tipo";
 
 vi.mock("@/lib/supabase-server", () => ({ supabaseServer: {} }));
 vi.mock("@/lib/ui/vista-general-todo-a-la-vista-2026-11", async (orig) => ({ ...(await orig<object>()), VG_PLATA_SIN_TOCAR_2026_11: true }));
@@ -27,10 +28,10 @@ const data = {
 } as unknown as VistaGeneralHoyData;
 
 describe("Vista general v12", () => {
-  it("A prendido; B apagado en el código hasta el sí de Daniel", async () => {
+  it("A y B prendidos (Daniel aprobó la v14)", async () => {
     const real = await vi.importActual<typeof flags>("@/lib/ui/vista-general-todo-a-la-vista-2026-11");
     expect(real.VG_SIN_TARJETA_VENTAS_2026_11).toBe(true);
-    expect(real.VG_PLATA_SIN_TOCAR_2026_11).toBe(false);
+    expect(real.VG_PLATA_SIN_TOCAR_2026_11).toBe(true);
   });
 
   it("la tarjeta queda igual y suma UNA barra bajo cada cifra: 0-90 / +90 y 0-120 / +120, con los mismos números", async () => {
@@ -43,5 +44,16 @@ describe("Vista general v12", () => {
     expect(barras).toEqual(["0-90 días $122k+90 días $62k", "0-120 días $355k+120 días $120k", "0-120 días $256k+120 días $90k"]);
     expect(screen.getByRole("button", { name: "Inventario: ver detalle" })).toBeTruthy();
     expect(screen.queryByText("Cobrado en noviembre")).toBeNull();
+  });
+
+  it("el Total es la venta de las facturas y la diferencia va en «Sin detalle por artículo»", () => {
+    const fila = { tipo: "Total", piezas: 387750, venta: 8_500_000.4, utilidad: 2_400_000, margen: 0.28 };
+    const c = totalConFacturas(fila, 8_680_123.45);
+    expect(c.total.venta).toBe(8_680_123.45);
+    expect(c.sinDetalle).toBeCloseTo(180_123.05, 2);
+    expect(fila.venta + c.sinDetalle!).toBeCloseTo(c.total.venta, 2);
+    expect(c.total.piezas).toBe(387750);
+    expect(totalConFacturas(fila, null)).toEqual({ total: fila, sinDetalle: null });
+    expect(totalConFacturas(fila, 8_500_000.4).sinDetalle).toBeNull();
   });
 });
