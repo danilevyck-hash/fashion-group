@@ -630,3 +630,11 @@ html[data-deslizar] body {
 .fg-ruedita-gira {
   animation: fg-ruedita-gira 0.8s steps(8) infinite;
 }
+
+/* PANTALLA BAJA (30-nov-2026, modal-cabe-2026-11.ts): en la laptop de 1366×768
+   al 125 % los campos de 44 px (tamaño de dedo) bajan a 36 px con mouse,
+   solo dentro del panel marcado `fg-compacto-bajo`. */
+@media (min-width: 1024px) and (max-height: 820px) and (pointer: fine) {
+  .fg-compacto-bajo .min-h-\[44px\] { min-height: 36px; }
+  .fg-compacto-bajo .h-11 { height: 36px; }
+}

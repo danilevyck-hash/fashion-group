@@ -4,6 +4,9 @@ const config: Config = {
   darkMode: "class",
   content: ["./src/**/*.{ts,tsx}"],
   theme: { extend: {
+    // Pantalla ancha y BAJA: la laptop de 1366×768 con Windows al 125 %
+    // (modal-cabe-2026-11.ts › PANTALLA BAJA). Solo la usan los modales.
+    screens: { bajo: { raw: "(min-width: 1024px) and (max-height: 820px)" } },
     colors: {
       // Los grises del iPhone en las pantallas de celular (antes hex sueltos):
       // fondo de la página, campo/control y la pista del control segmentado.
