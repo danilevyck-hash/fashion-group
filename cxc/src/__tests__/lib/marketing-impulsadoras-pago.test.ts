@@ -249,17 +249,22 @@ describe("registrarPagoImpulsadora — quincenas", () => {
     expect(estado.inserts["mk_facturas"]).toBeUndefined();
   });
 
-  it("sigue exigiendo comprobante", async () => {
+  // 🔄 30-nov-2026 — CAMBIA DE DIRECCIÓN (`MKT_IMPULSADORAS_2026_11`, «sí» de
+  // Daniel): hasta hoy decía «sigue exigiendo comprobante». Los viáticos se
+  // pagan aparte y el sistema genera el «Comprobante de pago»: el pago ya NO
+  // pide comprobante, y lo que llegue no se guarda como adjunto.
+  it("🔴 el pago ya NO pide comprobante (y no guarda adjunto)", async () => {
     const estado = estadoBase();
     const { registrarPagoImpulsadora } = await cargarLib(estado);
-    await expect(
-      registrarPagoImpulsadora("imp-1", {
-        desde: "2026-07-01",
-        hasta: "2026-07-15",
-        monto: 400,
-        comprobante: { path: "", tipo: "pdf_factura" },
-      }),
-    ).rejects.toThrow("El comprobante es obligatorio");
+    await registrarPagoImpulsadora("imp-1", { desde: "2026-07-01", hasta: "2026-07-15", monto: 400 });
+    await registrarPagoImpulsadora("imp-1", {
+      desde: "2026-07-16",
+      hasta: "2026-07-31",
+      monto: 400,
+      comprobante: { path: "", tipo: "pdf_factura" },
+    });
+    expect(estado.inserts["mk_facturas"]).toHaveLength(2);
+    expect(estado.inserts["mk_adjuntos"] ?? []).toHaveLength(0);
   });
 
   it("🔴 un error de la base que nombra la columna NO se traga: el pago falla y no se guarda a medias", async () => {

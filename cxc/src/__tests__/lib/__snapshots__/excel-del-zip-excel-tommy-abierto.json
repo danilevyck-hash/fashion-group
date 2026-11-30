@@ -398,11 +398,11 @@
      "jun 2026",
      "pago impulsadora junio",
      "Proveedor, S.A.",
-     "IMP-1",
+     "CP pendiente",
      30,
      0,
      30,
-     "Ver factura"
+     "Ver comprobante"
     ],
     [
      "",
@@ -478,7 +478,7 @@
     ],
     [
      "I3",
-     "https://firmado/fact/f3.jpg",
+     "https://www.fashiongr.com/api/marketing/comprobante-pago/f3?t=xCn7bSxm_ho3AhyfeWTxxIHrjyXrNKQCj_3AK0BRpvo",
      null
     ]
    ],

@@ -24,7 +24,7 @@
 
 import { useState } from "react";
 import ClientePicker from "@/components/ClientePicker";
-import { TIENDA_GENERAL } from "@/lib/marketing/gasto";
+import { CODIGOS_FUERA_DE_TIENDA_MARKETING, TIENDA_GENERAL } from "@/lib/marketing/gasto";
 import type { DatosDelGasto } from "@/lib/marketing/puerta-gasto";
 import type { MkMarca } from "@/lib/marketing/types";
 import {
@@ -227,6 +227,7 @@ export default function BloqueDatosDelGasto({
                 cambiar({ esDeTienda: codigo.trim() !== "", tiendaNombre: nombre, tiendaCodigo: codigo })
               }
               permitirOtro={false}
+              codigosOcultos={CODIGOS_FUERA_DE_TIENDA_MARKETING}
               placeholder={codigoSinNombre ? "Buscar otra…" : `${ROTULO_SIN_TIENDA} — buscar…`}
               inputClassName={`${CAMPO} pr-16`}
             />
@@ -285,6 +286,7 @@ export default function BloqueDatosDelGasto({
                 codigo={datos.tiendaCodigo}
                 onChange={(nombre, codigo) => cambiar({ tiendaNombre: nombre, tiendaCodigo: codigo })}
                 permitirOtro={false}
+              codigosOcultos={CODIGOS_FUERA_DE_TIENDA_MARKETING}
                 placeholder={
                   MARKETING_APPLE_2026_10
                     ? codigoSinNombre ? "Buscar otra…" : "Buscar…"

@@ -92,6 +92,8 @@ export interface FacturaDelCliente {
   pedidoPreparadoPor?: string | null;
   /** Revisión 110 · 61: en cuántas facturas está su pedido (más de 1 = el campo queda vacío). */
   pedidoFacturas?: number;
+  /** 30-nov-2026: los bultos salieron de las etiquetas vivas de la factura (el pedido no los traía). */
+  bultosDeEtiqueta?: boolean;
   /** ¿Ya se leyó el pedido del panel? `false` = la pantalla lo pide en segundo plano. */
   pedidoLeido?: boolean;
 }

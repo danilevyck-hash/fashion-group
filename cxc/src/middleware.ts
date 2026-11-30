@@ -58,6 +58,7 @@ const PUBLIC_PREFIXES = [
   "/marketing/galeria/",            // galería pública de fotos por cliente (token HMAC)
   "/api/marketing/facturas-pdf/",   // PDF combinado de facturas por cliente (token HMAC)
   "/api/marketing/entregas-pdf/",   // comprobante de entrega de mobiliario (token HMAC o sesión)
+  "/api/marketing/comprobante-pago/", // comprobante de pago de impulsadora (token HMAC o sesión)
   // 🩸 Acá estaba "/reclamos/galeria/" — la galería PÚBLICA de fotos por
   // reclamo, abierta con un token HMAC SIN VENCIMIENTO. Se retiró el
   // 11-sep-2026 con el último link que la citaba (Daniel: *«sin links»*): las

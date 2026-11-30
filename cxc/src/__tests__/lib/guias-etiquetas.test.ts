@@ -556,7 +556,10 @@ describe("🔴 11. la pestaña «Etiquetas» tiene su propia puerta", () => {
     // 🔄 1-oct-2026: con `GUIA_NUEVA_2026_10` la sección vieja se apaga y los
     // envíos viven en la tabla única (`DetalleDeEnvio`), que cuelga del MISMO
     // `GUIAS_ATAJOS_NUEVOS` por `atajosDeLaGuiaNueva`.
-    expect(form).toMatch(/GUIAS_ATAJOS_NUEVOS && !editingId && !soloCorregible && onReemplazarItems && !tablaUnica && \(\s*<EtiquetasPendientes/);
+    // 🔄 30-nov-2026: también al EDITAR (`etiquetasEnEdicion`, que cuelga del
+    // MISMO `GUIAS_ATAJOS_NUEVOS` y de `AGREGAR_ETIQUETAS_A_GUIA_2026_11`).
+    expect(form).toMatch(/\(\(GUIAS_ATAJOS_NUEVOS && !editingId && !soloCorregible && onReemplazarItems && !tablaUnica\) \|\| etiquetasEnEdicion\) && onReemplazarItems && \(\s*<EtiquetasPendientes/);
+    expect(form).toMatch(/AGREGAR_ETIQUETAS_A_GUIA_2026_11 && GUIAS_ATAJOS_NUEVOS && editingId/);
     expect(form).toMatch(/const tablaUnica = GUIA_NUEVA_2026_10 && atajosDeLaGuiaNueva;/);
   });
 

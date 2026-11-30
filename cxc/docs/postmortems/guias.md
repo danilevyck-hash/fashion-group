@@ -2770,3 +2770,39 @@ Daniel lo aprobó sin mockup: en Despachos › Pedidos › Facturados se puede Q
 - Si una quitada entra después a una guía, simplemente deja de ser pendiente (el filtro de guía corre antes). Las quitadas solo se listan dentro de la ventana de Facturados.
 
 **Candado:** `guias-facturados-quitar-route` (bodega y vendedor 403 sin escribir nada, soft delete firmado, la quitada no reaparece y la misma factura de otra empresa no se esconde).
+
+## 30-nov-2026 — Bultos de la etiqueta y etiquetas pendientes que ya se fueron
+
+### Los bultos llegan también por el respaldo y desde la etiqueta (`BULTOS_DE_LA_ETIQUETA_2026_11`)
+
+- **Caso medido**: fashion_shoes 11-000002677 (pedido 16-000002251, Recibido, 109 bultos) llegaba a Etiquetas SIN bultos si se abría antes de que el sync leyera el pedido; y GT-332 (D-108 · Fashion Wear, factura 11-000003429, pedido 16-000002958 sin fila en `pedidos_bodega_estado`) no sugería nada aunque la etiqueta #291 viva decía 6 cajas.
+- **Una función para los tres caminos**: `bultosDelPedido` (`lib/guias/bultos-del-pedido.ts`) la leen `facturas-cliente` (Etiquetas, «Facturas del cliente», la sugerencia de `AmarreDeFacturas`) y el respaldo `/api/guias/etiquetas/pedido`, que ahora devuelve `bultos` por factura. Orden: **primero el pedido** (Preparado/Recibido con bultos; el pedido partido en varias facturas deja el campo vacío, como antes) y **después la suma de `cajas` de las etiquetas VIVAS de esa misma factura** (misma empresa). Falla ABIERTA.
+- **Lo escrito a mano no se pisa** (`llenarBultosVacios`, `lib/guias/bultos-del-respaldo.ts`). En pantalla, «Etiquetada · N bultos» cuando la cifra viene de la etiqueta.
+- **Candado**: `src/__tests__/guias/etiquetas-bultos-del-respaldo.test.ts` (2677 → 109; GT-332 → 6; el pedido manda; lo escrito no se pisa; pedido partido vacío). Mutaciones: quitar los bultos de la ruta → rojo; interruptor en `false` → rojo.
+
+### Nueva guía ya no ofrece etiquetas que se fueron (`ETIQUETAS_PENDIENTES_LIMPIAS_2026_11`)
+
+- **Medido el 30-nov-2026**: 9 envíos ofrecidos, todos sin `guia_item_id`. #291 (FW 11-000003429) y #294 (AS 11-000000547) ya estaban en GT-332 (Pendiente Bodega); #178 (Sporting, FS 11-000002438) salió en GT-134 en junio; #94 (City Mall David, 15-oct) y #104 (Novedades La Reina, 28-oct) eran viejas.
+- **Regla (SERVIDOR, `leerEtiquetasParaGuia` en `etiquetas-server.ts`)**: de las pendientes, fuera la que tiene su factura en un renglón de una guía viva (Pendiente o Completada), cruzando por empresa + `claveDeFactura` con el MISMO índice de «Facturados» (`indiceEnGuia`, `leerRenglonesVivos`), y fuera la de fecha anterior a `primerDiaDeFacturados` (5 días hábiles, UN lugar). Solo la pide Nueva guía (`GET /api/guias/etiquetas?paraGuia=1`); la pestaña Etiquetas y su buscador leen la lista completa. Si no se pueden leer las guías, falla ABIERTA (no se esconde nada).
+- Cada opción dice la fecha de la factura («27 nov», `fechaDeFacturaCorta`). Nada se escribe ni se borra.
+- ⚠️ **Observación**: #275 (Vistana 11-000003250) y #288 (Vistana 11-000003259) aparecen en GT-256 y GT-262 en renglones rotulados «Fashion Wear»: por la regla de empresa, se siguen ofreciendo. Decisión de Daniel si esos renglones se corrigen.
+- **Candado**: `src/__tests__/guias/etiquetas-pendientes-limpias.test.ts` con los casos reales (Pendiente → no sale; Completada → no sale; +5 días hábiles → no sale en la lista y sí en la pestaña; la fecha se ve). Mutación: quitar la ventana → 2 rojas.
+
+### «Quitar de pendientes» y «Agregar a GT-n» (30-nov-2026, «sí» de Daniel)
+
+**Quitar de pendientes** (Nueva guía › «Etiquetados, sin marcar», cada envío lleva «Quitar»). No hizo falta una columna nueva: es la MISMA puerta que «Anular envío» (`DELETE /api/guias/etiquetas/[id]` → `borrarEtiqueta`): soft delete firmado (`deleted`, `borrado_por`, `borrado_en`), nunca un DELETE, bloqueado si el envío ya está en una guía, y solo admin · secretaria · bodega (`ETIQUETAS_ROLES`, en el servidor). El envío sale de la lista al instante y el servidor se entera a los 5 s (`useUndoAction`), así «Deshacer» no toca nada. Cuelga de `ETIQUETAS_PENDIENTES_LIMPIAS_2026_11`.
+
+**Agregar a una guía abierta** (`AGREGAR_ETIQUETAS_A_GUIA_2026_11`, `lib/ui/agregar-a-guia-2026-11.ts`):
+- En Despachos › Etiquetas, cada envío sin guía tiene casilla. Con envíos marcados, el botón depende de cuántas guías Pendiente Bodega vivas haya (`accionConMarcados`): con una, «Agregar a GT-332»; con varias, «Agregar a una guía», que abre la lista con número, fecha y cliente (o destino); con ninguna, «Crear guía».
+- La ruta es `POST /api/guias/[id]/etiquetas` y la lógica vive en `lib/guias/agregar-a-guia-server.ts`. Está aparte porque `etiquetas-server.ts`, por candado, no escribe `guia_items` ni `guia_transporte`.
+- Qué hace la ruta: solo deja entrar a `GUIAS_WRITE_ROLES` (vendedor 403). Una guía Completada da 400, igual que el PUT. Reescribe el estado leído con guarda; si otro lo cambió en el medio, da 409 y no escribe nada. Lo que ya salió en otra guía se salta. Suma un renglón por envío con `marcarEnvio` (bultos = cajas del envío, la misma regla de Nueva guía y del PUT), después de los que ya tenía, y ata con `importarEtiquetas`.
+- «Editar guía» (`?editar=1`) también dibuja «Facturas etiquetadas pendientes». El guardado ata lo marcado después del PUT, con el mismo `importarEtiquetas` (en `useGuiaFormState`, `despuesDeCrear` ahora también corre al editar, y solo lo pasa `EdicionGuia`).
+- Candado: `src/__tests__/guias/agregar-etiquetas-a-guia.test.ts` (ata y suma; Completada 400, comprobado con una mutación; vendedor 403; 409; «Quitar» por la puerta de «Anular envío»).
+- Capturas en `~/Downloads`: «Despachos - antes - etiquetas», «Despachos - despues - agregar a GT-332» y «Despachos - despues - elegir guia».
+
+
+## Lo que decía CLAUDE.md hasta el 30-nov-2026
+
+Se mudó de CLAUDE.md para que quepa bajo el tope; la regla sigue VIGENTE, sin cambios:
+
+- 🔴 **Facturas amarradas, buscador que etiqueta y Muestras como Pedidos (25-nov-2026, `GUIA_AMARRE_FACTURAS_2026_11` · `ETIQUETAS_BUSCA_PARA_ETIQUETAR_2026_11` · `MUESTRAS_COMO_PEDIDOS_2026_11`)**: para COMPLETAR una guía cada factura es de Switch (misma empresa y cliente, últimos 4 dígitos) o «Traslado» —PUT y PATCH 400 con el renglón; guardar no frena; Boston/ACS o Switch sin leer fallan ABIERTO— y al completar sus etiquetas pendientes se atan solas (`amarre-facturas.ts`); el buscador de Etiquetas trae la factura de Switch con «Etiquetar»/«Ver envío»; Muestras va por empresa y pedido, todo marcado, un «Enviar N muestras» con una guía para varios pedidos, y la lista lleva SOLO lo por mandar; Angel (sigue bodega) manda como Rey las 5 sin Vistana (`MANDAN_MUESTRAS_ADEMAS`, el servidor lo decide por usuario) y el aviso «Muestras pedidas» llega a todos los que mandan esa empresa (Angel y Rey; Vistana solo Edwin). 🔴 Bodega (julio: todas; rodrigo y jorman: Vistana; `MIRAN_MUESTRAS_SIN_ENVIAR` · `MUESTRAS_PARA_BODEGA_2026_11`) ve UNA lista: Por mandar arriba (quién lo manda), En camino abajo (guía) con «No llegó» como único toque; el número de la pestaña cuenta solo lo por mandar, sin avisos push. 🔴 El vendedor (Edwin: Vistana; Angel y Rey: las otras 5; `MUESTRAS_DEL_VENDEDOR_2026_11`) ve UNA lista a todo el ancho, sin estado por renglón: «No llegó · reenviar» (rojo) arriba y después del pedido más viejo al más nuevo; todo marcado, desmarca por referencia o pedido, UN «Enviar N muestras» con guía obligatoria.

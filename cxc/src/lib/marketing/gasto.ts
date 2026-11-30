@@ -77,6 +77,14 @@ export const ROTULO_DE_TIPO: Record<TipoGasto, string> = {
 export const TIENDA_GENERAL = "General";
 
 /**
+ * 🔴 Clientes del Directorio que el buscador de TIENDA de Marketing no ofrece
+ * (30-nov-2026, Daniel). Por CÓDIGO, nunca por nombre, escritos a mano:
+ * 131468 = «GENERAL», que se confundía con la opción «General» (sin tienda).
+ * No toca `clientes_master` ni otros módulos.
+ */
+export const CODIGOS_FUERA_DE_TIENDA_MARKETING: readonly string[] = ["131468"];
+
+/**
  * 🔴 «¿Se reporta a la marca?» nace PRENDIDO. Es el DEFAULT de la columna
  * (`se_reporta boolean NOT NULL DEFAULT true`) y el del formulario: lo que ya
  * existe no cambia, y lo nuevo se reporta salvo que alguien lo apague.

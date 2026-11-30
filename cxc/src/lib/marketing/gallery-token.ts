@@ -83,3 +83,18 @@ export function verifyEntregaToken(
 ): boolean {
   return verificar("entrega", entregaId, token);
 }
+
+/**
+ * Comprobante de pago de un pago de impulsadora (30-nov-2026). El sujeto es
+ * el ID DE LA FACTURA del pago: el enlace de uno no abre los demás.
+ */
+export function signComprobantePagoToken(facturaId: string): string {
+  return firmar("comprobante-pago", facturaId, requireSecret());
+}
+
+export function verifyComprobantePagoToken(
+  facturaId: string,
+  token: string | undefined | null,
+): boolean {
+  return verificar("comprobante-pago", facturaId, token);
+}

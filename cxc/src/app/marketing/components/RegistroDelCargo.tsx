@@ -17,6 +17,7 @@
 
 import { useState } from "react";
 import ClientePicker from "@/components/ClientePicker";
+import { CODIGOS_FUERA_DE_TIENDA_MARKETING } from "@/lib/marketing/gasto";
 import type { MkMarca } from "@/lib/marketing/types";
 import { ENLACE } from "@/lib/marketing/marketing-2026-10";
 import {
@@ -232,6 +233,7 @@ export function DestinoDelCargoBloque({
                   })
                 }
                 permitirOtro={false}
+                codigosOcultos={CODIGOS_FUERA_DE_TIENDA_MARKETING}
                 placeholder="Buscar…"
                 inputClassName={`${CAMPO} pr-16`}
               />

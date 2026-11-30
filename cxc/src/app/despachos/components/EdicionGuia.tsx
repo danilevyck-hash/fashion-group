@@ -25,6 +25,8 @@ import { Toast } from "@/components/ui";
 import GuiaForm from "./GuiaForm";
 import type { Guia } from "./types";
 import { useGuiaFormState } from "./useGuiaFormState";
+import { useCallback, useRef } from "react";
+import { AGREGAR_ETIQUETAS_A_GUIA_2026_11 } from "@/lib/ui/agregar-a-guia-2026-11";
 
 interface Props {
   id: string;
@@ -47,7 +49,25 @@ export default function EdicionGuia({ id, guia, onSalir, onGuardado }: Props) {
   // 🔴 `alGuardar` es lo que evita que guardar te saque de la guía. Sin esto el
   // hook hace `router.push("/despachos")` —lo correcto cuando el formulario ES la
   // pantalla entera— y quien estaba por despachar terminaba en el listado.
-  const s = useGuiaFormState({ editingId: id, alGuardar: onGuardado, guiaInicial: guia });
+  // 🔴 30-nov-2026 (`AGREGAR_ETIQUETAS_A_GUIA_2026_11`): las etiquetas marcadas
+  // en «Facturas etiquetadas pendientes» se atan DESPUÉS del PUT, como en Nueva guía.
+  const etiquetasRef = useRef<number[]>([]);
+  const atarEtiquetas = useCallback(async (guiaId: string) => {
+    const ids = etiquetasRef.current;
+    if (ids.length === 0) return;
+    await fetch("/api/guias/etiquetas/importar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ guia_id: guiaId, ids }),
+    }).catch(() => {});
+    etiquetasRef.current = [];
+  }, []);
+  const s = useGuiaFormState({
+    editingId: id,
+    alGuardar: onGuardado,
+    guiaInicial: guia,
+    despuesDeCrear: AGREGAR_ETIQUETAS_A_GUIA_2026_11 ? atarEtiquetas : undefined,
+  });
 
   if (!s.loaded) {
     return (
@@ -74,6 +94,8 @@ export default function EdicionGuia({ id, guia, onSalir, onGuardado }: Props) {
         observaciones={s.observaciones}
         setObservaciones={s.setObservaciones}
         items={s.items}
+        onReemplazarItems={AGREGAR_ETIQUETAS_A_GUIA_2026_11 ? s.reemplazarItems : undefined}
+        onEtiquetasSeleccionadas={(ids) => { etiquetasRef.current = ids; }}
         transportistas={s.transportistas}
         direcciones={s.direcciones}
         validationErrors={s.validationErrors}

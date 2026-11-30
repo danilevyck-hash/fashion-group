@@ -331,7 +331,8 @@ export interface RegistrarPagoImpulsadoraInput {
   desde: string; // "YYYY-MM-DD" inclusive
   hasta: string; // "YYYY-MM-DD" inclusive
   monto: number; // total del pago (editable; default = monto_mensual)
-  comprobante: ComprobanteInput;
+  /** Obligatorio con `MKT_IMPULSADORAS_2026_11` apagado; con él prendido ya no se pide. */
+  comprobante?: ComprobanteInput | null;
   /**
    * Foto OPCIONAL del pago (un evento, una activación). Daniel: *"no limites
    * subir fotos de impulsadora porque si hago un evento y quiero subir fotos
@@ -391,6 +392,12 @@ export interface ImpulsadoraConEstado extends MkImpulsadora {
    * antes de eliminarla ("tiene 3 pagos registrados").
    */
   pagosRegistrados: number;
+  /**
+   * 30-nov-2026 (`MKT_IMPULSADORAS_2026_11`): el «Comprobante de pago» de
+   * cada pago vigente, para verlo o descargarlo desde la tarjeta. Sin el
+   * interruptor, lista vacía.
+   */
+  comprobantes?: import("./comprobante-pago").DatosComprobantePago[];
 }
 
 /**

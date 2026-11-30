@@ -369,6 +369,7 @@ const DATASETS: Dataset[] = [
   { table: "mk_impulsadoras" },
   { table: "mk_impulsadora_marcas" },
   { table: "mk_mobiliario_notas_proveedor" },
+  { table: "mk_comprobantes_pago" },
   // Multifashion: las metas se escriben a mano, nunca se reparten solas.
   { table: "multifashion_metas" },
   { table: "multifashion_meta_participantes" },
