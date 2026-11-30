@@ -40,6 +40,8 @@ import OverflowMenu from "@/components/ui/OverflowMenu";
 import { ConfirmModal } from "@/components/ui";
 import { useToast } from "@/components/ToastSystem";
 import FichaImpulsadora from "./FichaImpulsadora";
+import { MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 } from "@/lib/ui/mkt-impulsadoras-empieza-en-2026-11";
+import { mesesDesde } from "@/lib/marketing/empieza-en";
 
 const MESES_A_LA_VISTA = 4;
 const COMPROBANTES_A_LA_VISTA = 4;
@@ -55,6 +57,30 @@ export function mesesALaVista(hoy: string, n: number = MESES_A_LA_VISTA): string
     out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
   }
   return out;
+}
+
+/**
+ * Los meses de la tarjeta (30-nov-2026, `MKT_IMPULSADORAS_EMPIEZA_EN_2026_11`):
+ * con `empieza_en`, TODOS desde ese mes hasta el de hoy; sin él (NULL), los
+ * últimos 4, como antes.
+ */
+export function mesesDeLaTarjeta(hoy: string, empiezaEn: string | null | undefined): string[] {
+  if (MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 && empiezaEn && /^\d{4}-\d{2}/.test(empiezaEn)) {
+    return mesesDesde(empiezaEn.slice(0, 7), hoy);
+  }
+  return mesesALaVista(hoy);
+}
+
+/**
+ * Cuántos meses del PRINCIPIO se pliegan en «N meses pagados»: solo cuando la
+ * fila pasa de 4 meses, solo los ya pagados o cobrados seguidos desde el más
+ * viejo, y solo si son 2 o más. El orden no cambia: lo plegado va primero.
+ */
+export function mesesPlegados(estados: ReadonlyArray<{ estado: EstadoDelMes }>): number {
+  if (!MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 || estados.length <= MESES_A_LA_VISTA) return 0;
+  let n = 0;
+  while (n < estados.length && estados[n].estado !== "falta") n++;
+  return n >= 2 ? n : 0;
 }
 
 /** El estado de un mes de una impulsadora, según los gastos (que son los del ZIP). */
@@ -116,6 +142,7 @@ export default function ImpulsadorasNuevo({
   const [desactivando, setDesactivando] = useState<ImpulsadoraConEstado | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [todos, setTodos] = useState<ReadonlySet<string>>(new Set());
+  const [desplegadas, setDesplegadas] = useState<ReadonlySet<string>>(new Set());
   const administra = MKT_IMPULSADORAS_2026_11 && escribe;
 
   useEffect(() => {
@@ -200,7 +227,7 @@ export default function ImpulsadorasNuevo({
     );
   }
 
-  const meses = mesesALaVista(hoyPanama());
+  const hoy = hoyPanama();
 
   return (
     <>
@@ -210,7 +237,9 @@ export default function ImpulsadorasNuevo({
     )}
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
       {lista.map((imp) => {
-        const estados = meses.map((mes) => ({ mes, estado: estadoDelMes(datos.gastos, imp.id, mes) }));
+        const estados = mesesDeLaTarjeta(hoy, imp.empieza_en).map((mes) => ({ mes, estado: estadoDelMes(datos.gastos, imp.id, mes) }));
+        const plegados = desplegadas.has(imp.id) ? 0 : mesesPlegados(estados);
+        const tocaElMes = MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 && escribe;
         const faltan = estados.filter((e) => e.estado === "falta");
         const marca = imp.marcas[0]?.marca?.nombre ?? "";
         const suyos = datos.gastos.filter((g) => g.impulsadoraId === imp.id && g.estado !== "no_recuperable" && g.monto > 0);
@@ -261,12 +290,39 @@ export default function ImpulsadorasNuevo({
               </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {estados.map((e) => (
-                <div key={e.mes} className={`rounded-md px-2 py-2 text-xs ${CLASE_MES[e.estado]}`} data-testid="mes-impulsadora" data-estado={e.estado}>
-                  <div className="font-medium">{etiquetaMes(`${e.mes}-01`)}</div>
-                  <div>{ROTULO_MES[e.estado]}</div>
-                </div>
-              ))}
+              {plegados > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDesplegadas((d) => new Set(d).add(imp.id))}
+                  className="rounded-md bg-gray-100 px-2 py-2 text-left text-xs text-gray-600 active:bg-gray-200"
+                  data-testid="meses-plegados"
+                >
+                  <div className="font-medium">{plegados} meses pagados</div>
+                  <div className="text-blue-600">Ver ›</div>
+                </button>
+              )}
+              {estados.slice(plegados).map((e) =>
+                tocaElMes && e.estado === "falta" ? (
+                  // 30-nov-2026: tocar un mes pendiente registra el pago de ESE mes.
+                  <button
+                    key={e.mes}
+                    type="button"
+                    onClick={() => setSubiendo({ imp, mes: e.mes })}
+                    className={`rounded-md px-2 py-2 text-left text-xs active:opacity-70 ${CLASE_MES[e.estado]}`}
+                    data-testid="mes-impulsadora"
+                    data-estado={e.estado}
+                    aria-label={`Registrar pago de ${etiquetaMes(`${e.mes}-01`).toLowerCase()}`}
+                  >
+                    <div className="font-medium">{etiquetaMes(`${e.mes}-01`)}</div>
+                    <div>{ROTULO_MES[e.estado]} ›</div>
+                  </button>
+                ) : (
+                  <div key={e.mes} className={`rounded-md px-2 py-2 text-xs ${CLASE_MES[e.estado]}`} data-testid="mes-impulsadora" data-estado={e.estado}>
+                    <div className="font-medium">{etiquetaMes(`${e.mes}-01`)}</div>
+                    <div>{ROTULO_MES[e.estado]}</div>
+                  </div>
+                ),
+              )}
             </div>
             {comprobantes.length > 0 && (
               <div data-testid="comprobantes-impulsadora">
