@@ -14,7 +14,7 @@ import { useUrlState } from "@/lib/hooks/useUrlState";
 import { hoyPanama } from "@/lib/fecha-panama";
 import { nombreCortoEmpresa } from "@/lib/empresa-mapping";
 import { VALOR_GRUPO, empresasDe, porcentaje, type Comparado } from "@/lib/vista-general/hoy";
-import { rotuloCampo } from "@/lib/vista-general/inventario-por-tipo";
+import { rotuloCampo, tituloVendido } from "@/lib/vista-general/inventario-por-tipo";
 import {
   agruparPorTipo,
   articulosDeFila,
@@ -101,7 +101,7 @@ export default function VendidoPorTipo({
   return (
     <section className={`block rounded-[14px] border border-gray-200 bg-white p-4 ${className}`} data-vendido-por-tipo>
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium text-gray-500">Vendido por tipo</h2>
+        <h2 className="text-sm font-medium text-gray-500">{tituloVendido(empresas)}</h2>
         <span className="flex-1" />
         <ChipSelector rotulo="Período" soloValor valor={periodo} opciones={opciones} onCambiar={setPeriodo} />
       </div>

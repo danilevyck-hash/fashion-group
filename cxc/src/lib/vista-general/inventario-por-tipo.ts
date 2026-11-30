@@ -43,6 +43,14 @@ export function rotuloCampo(empresas: readonly string[]): string {
   return campos.length === 1 ? campos[0] : campos.join(" / ");
 }
 
+/**
+ * Título de la tarjeta de lo vendido (Daniel, 29-nov-2026: «el tipo no me gusta»):
+ * el campo de la empresa elegida; Fashion Group dice «subrubro», el de 5 de las 6.
+ */
+export function tituloVendido(empresas: readonly string[]): string {
+  return `Vendido por ${(empresas.length === 1 ? campoDe(empresas[0]) : "Subrubro").toLowerCase()}`;
+}
+
 const n = (v: unknown) => {
   const x = typeof v === "number" ? v : Number.parseFloat(String(v ?? ""));
   return Number.isFinite(x) ? x : 0;

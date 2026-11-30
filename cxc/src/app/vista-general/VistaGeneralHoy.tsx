@@ -126,7 +126,7 @@ function Tarjetas({ data, empresa, puede }: { data: VistaGeneralHoyData; empresa
     r.cxc.estado === "no-maneja" && "Por cobrar",
     r.cxp.estado === "no-maneja" && "Por pagar",
     r.inventario.estado === "no-maneja" && "Inventario",
-    nuevo && empresa === BOSTON && "Vendido por tipo",
+    nuevo && empresa === BOSTON && "Vendido por subrubro",
   ].filter(Boolean) as string[];
 
   const series = useMemo(() => {
