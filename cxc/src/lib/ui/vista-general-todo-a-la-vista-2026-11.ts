@@ -10,11 +10,13 @@
 export const VG_SIN_TARJETA_VENTAS_2026_11 = true;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// VISTA GENERAL › EL TRAMO VIEJO SIN TOCAR (29-nov-2026, PROPUESTA v13,
-// esperando el sí de Daniel; la v12 con tablas la rechazó: «No se siente simple»).
-// La tarjeta queda igual; bajo su cifra, una línea chica gris: Inventario
-// «+90 días $X» (al costo), Por cobrar «+120 días $X» (monto en rojo), Por pagar
-// «+120 días $X». Los mismos números de la hoja, que sigue abriendo al tocar.
-// `false` = sin la línea (lo de hoy).
+// VISTA GENERAL › LOS TRAMOS EN UNA BARRA (29-nov-2026, PROPUESTA v14, esperando
+// el sí de Daniel; rechazó las tablas de la v12 y la línea gris de la v13: «¿Cómo
+// hacen los profesionales?»). Como la barra de Almacenamiento del iPhone: bajo la
+// cifra de Inventario al costo, Por cobrar y Por pagar, una barra delgada partida
+// en 0-90 / +90 días (inventario) o 0-120 / +120 días, gris oscuro + rojo (por
+// cobrar) o ámbar, y los dos montos con su punto. La tarjeta no cambia de lugar ni
+// de cifras; la hoja sigue abriendo al tocar.
+// `false` = sin la barra (lo de hoy).
 // ─────────────────────────────────────────────────────────────────────────────
 export const VG_PLATA_SIN_TOCAR_2026_11 = false;

@@ -56,7 +56,7 @@ export default function DondeEstaTuPlata({
         <Renglon onTocar={() => setAbierto("inventario")} etiqueta="Inventario">
           <Linea rotulo="Inventario a la venta" c={plata.venta} grande />
           <Linea rotulo="Inventario al costo" c={plata.costo} />
-          {VG_PLATA_SIN_TOCAR_2026_11 && inv?.antiguedad && <TramoViejo rotulo={`+${DIAS_INVENTARIO_NUEVO} días`} v={inv.antiguedad.viejo} />}
+          {VG_PLATA_SIN_TOCAR_2026_11 && inv?.antiguedad && <BarraTramos dias={DIAS_INVENTARIO_NUEVO} nuevo={inv.antiguedad.nuevo} viejo={inv.antiguedad.viejo} color="ambar" />}
           {plata.venta.estado === "ok" && plata.ventaDisponible != null && (() => {
             const t = apartadoTexto(plata.venta.valor, plata.ventaDisponible, montoCorto);
             return t ? <p className="text-sm tabular-nums text-gray-500">{t}</p> : null;
@@ -67,14 +67,14 @@ export default function DondeEstaTuPlata({
       {plata.cxc.estado !== "no-maneja" && (
         <Renglon onTocar={() => setAbierto("cxc")} etiqueta="Por cobrar">
           <Linea rotulo="Por cobrar" c={plata.cxc} />
-          {VG_PLATA_SIN_TOCAR_2026_11 && r.cxc.estado === "ok" && <TramoViejo rotulo="+120 días" v={r.cxc.valor.mas120} rojo />}
+          {VG_PLATA_SIN_TOCAR_2026_11 && r.cxc.estado === "ok" && <BarraTramos dias={120} nuevo={r.cxc.valor.total - r.cxc.valor.mas120} viejo={r.cxc.valor.mas120} color="rojo" />}
           {plata.dias != null && <p className="text-sm tabular-nums text-gray-500">{diasTexto(plata.dias)}</p>}
         </Renglon>
       )}
       {plata.cxp.estado !== "no-maneja" && (
         <Renglon onTocar={() => setAbierto("cxp")} etiqueta="Por pagar">
           <Linea rotulo="Por pagar" c={plata.cxp} negativo />
-          {VG_PLATA_SIN_TOCAR_2026_11 && r.cxp.estado === "ok" && <TramoViejo rotulo="+120 días" v={r.cxp.valor.mas120} />}
+          {VG_PLATA_SIN_TOCAR_2026_11 && r.cxp.estado === "ok" && <BarraTramos dias={120} nuevo={r.cxp.valor.total - r.cxp.valor.mas120} viejo={r.cxp.valor.mas120} color="ambar" />}
         </Renglon>
       )}
       {plata.capital != null && (
@@ -160,11 +160,32 @@ export default function DondeEstaTuPlata({
   );
 }
 
-/** La línea chica gris bajo la cifra con el tramo viejo («+120 días $X»): lo que antes se veía solo al tocar. */
-function TramoViejo({ rotulo, v, rojo = false }: { rotulo: string; v: number; rojo?: boolean }) {
+const TONO_VIEJO = { rojo: "bg-red-600", ambar: "bg-amber-500" } as const;
+
+/**
+ * La barra de Almacenamiento del iPhone: una barra delgada partida en el tramo
+ * nuevo (gris oscuro) y el viejo (rojo o ámbar), proporcional al monto, y debajo
+ * los dos montos con su punto. Los mismos números de la hoja que abre al tocar.
+ */
+function BarraTramos({ dias, nuevo, viejo, color }: { dias: number; nuevo: number; viejo: number; color: keyof typeof TONO_VIEJO }) {
+  const total = Math.max(nuevo, 0) + Math.max(viejo, 0);
+  const pctViejo = total > 0 ? (Math.max(viejo, 0) / total) * 100 : 0;
+  const rotulo = (tono: string, texto: string, v: number) => (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${tono}`} />
+      {texto} <span className="font-medium text-gray-900">{montoCorto(v)}</span>
+    </span>
+  );
   return (
-    <span data-tramo-viejo className="block text-right text-sm tabular-nums text-gray-500">
-      {rotulo} <span className={rojo && v > 0 ? "text-red-700" : ""}>{montoCorto(v)}</span>
+    <span data-barra-tramos className="mb-1.5 mt-1.5 block">
+      <span className="flex h-2 overflow-hidden rounded-full bg-gray-100">
+        <span className="h-full bg-gray-700" style={{ width: `${100 - pctViejo}%` }} />
+        <span className={`h-full ${TONO_VIEJO[color]}`} style={{ width: `${pctViejo}%` }} />
+      </span>
+      <span className="mt-1 flex justify-between gap-3 text-sm tabular-nums text-gray-500">
+        {rotulo("bg-gray-700", `0-${dias} días`, nuevo)}
+        {rotulo(TONO_VIEJO[color], `+${dias} días`, viejo)}
+      </span>
     </span>
   );
 }
