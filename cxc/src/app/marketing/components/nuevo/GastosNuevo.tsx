@@ -27,7 +27,7 @@ import { CampoBuscar } from "@/components/BuscadorDeLista";
 import { FILTRO_A_2026_11 } from "@/lib/ui/revision-110-2026-11";
 import { SwipeableRow } from "@/components/ui";
 import OverflowMenu from "@/components/ui/OverflowMenu";
-import { ACCION_ANULAR, MKT_ANULAR_EN_LA_LISTA_2026_11, MKT_GENERAL_2026_11, MOTIVO_ANULADO_DESDE_GASTOS } from "@/lib/ui/marketing-gastos-2026-11";
+import { ACCION_ANULAR, MKT_ANULAR_EN_LA_LISTA_2026_11, MKT_GENERAL_2026_11, MKT_GENERAL_SIN_IMPULSADORAS_2026_11, MOTIVO_ANULADO_DESDE_GASTOS } from "@/lib/ui/marketing-gastos-2026-11";
 import { TIENDA_GENERAL } from "@/lib/marketing/gasto";
 import { CODIGO_GENERAL } from "@/lib/marketing/vista-tienda";
 
@@ -97,21 +97,33 @@ const SELECT =
 export const ESTADO_AL_ABRIR: EstadoDelGasto = "por_cobrar";
 
 /** Las tiendas del filtro, por nombre. Solo las que tienen código. */
-export function opcionesDeTienda(gastos: ReadonlyArray<Pick<GastoDeLaLista, "tiendaCodigo" | "tiendaNombre">>): Array<[string, string]> {
+export function opcionesDeTienda(
+  gastos: ReadonlyArray<Pick<GastoDeLaLista, "tiendaCodigo" | "tiendaNombre"> & { tipo?: GastoDeLaLista["tipo"] }>,
+): Array<[string, string]> {
   const m = new Map<string, string>();
   let hayGeneral = false;
   for (const g of gastos) {
     if (g.tiendaCodigo) m.set(g.tiendaCodigo, `${g.tiendaNombre} (${g.tiendaCodigo})`);
-    else hayGeneral = true;
+    else if (esDeGeneral(g)) hayGeneral = true;
   }
   const tiendas = Array.from(m).sort((a, b) => a[1].localeCompare(b[1], "es"));
   return MKT_GENERAL_2026_11 && hayGeneral ? [[CODIGO_GENERAL, TIENDA_GENERAL], ...tiendas] : tiendas;
 }
 
-/** ¿El gasto pasa el filtro «Tienda»? «General» = sin tienda. */
-export function pasaFiltroTienda(g: Pick<GastoDeLaLista, "tiendaCodigo">, tienda: string): boolean {
+/**
+ * ¿Un gasto sin tienda entra a «General»? 30-nov-2026 (Daniel, «dale»,
+ * `MKT_GENERAL_SIN_IMPULSADORAS_2026_11`): el pago de impulsadora NO — se ve en
+ * su pestaña y con «Todas». Solo es el filtro: cobro, ZIP y Excel no cambian.
+ */
+function esDeGeneral(g: { tiendaCodigo: string | null; tipo?: GastoDeLaLista["tipo"] }): boolean {
+  if (g.tiendaCodigo) return false;
+  return !(MKT_GENERAL_SIN_IMPULSADORAS_2026_11 && g.tipo === "impulsadora");
+}
+
+/** ¿El gasto pasa el filtro «Tienda»? «General» = sin tienda (sin impulsadoras). */
+export function pasaFiltroTienda(g: Pick<GastoDeLaLista, "tiendaCodigo"> & { tipo?: GastoDeLaLista["tipo"] }, tienda: string): boolean {
   if (!tienda) return true;
-  if (MKT_GENERAL_2026_11 && tienda === CODIGO_GENERAL) return !g.tiendaCodigo;
+  if (MKT_GENERAL_2026_11 && tienda === CODIGO_GENERAL) return esDeGeneral(g);
   return g.tiendaCodigo === tienda;
 }
 

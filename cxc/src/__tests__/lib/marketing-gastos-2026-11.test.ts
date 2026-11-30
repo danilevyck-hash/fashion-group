@@ -90,3 +90,19 @@ describe("«General» en vez de «Sin tienda»", () => {
     expect(pasaFiltroTienda({ tiendaCodigo: "D-25" }, "")).toBe(true);
   });
 });
+
+// 🔴 CANDADO (30-nov-2026, `MKT_GENERAL_SIN_IMPULSADORAS_2026_11`): en «General»
+// la factura sin tienda SÍ y el pago de impulsadora sin tienda NO.
+describe("«General» sin los pagos de impulsadora", () => {
+  it("la impulsadora sin tienda no entra; la factura sin tienda sí", async () => {
+    const ui = await import("@/lib/ui/marketing-gastos-2026-11");
+    const { opcionesDeTienda, pasaFiltroTienda } = await import("@/app/marketing/components/nuevo/GastosNuevo");
+    expect(ui.MKT_GENERAL_SIN_IMPULSADORAS_2026_11).toBe(true);
+    expect(pasaFiltroTienda({ tiendaCodigo: null, tipo: "impulsadora" }, "general")).toBe(false);
+    expect(pasaFiltroTienda({ tiendaCodigo: null, tipo: "factura" }, "general")).toBe(true);
+    // Con «Todas» la impulsadora se sigue viendo.
+    expect(pasaFiltroTienda({ tiendaCodigo: null, tipo: "impulsadora" }, "")).toBe(true);
+    // Si solo hay impulsadoras sin tienda, «General» no se ofrece (quedaría vacío).
+    expect(opcionesDeTienda([{ tiendaCodigo: null, tiendaNombre: "Impulsadoras", tipo: "impulsadora" }])).toEqual([]);
+  });
+});
