@@ -17,6 +17,8 @@
 //     NULL) se llama «General» en toda pantalla, igual que su carpeta del ZIP y
 //     la ficha `/marketing/tienda/general`; y el filtro «Tienda» de Gastos trae
 //     la opción «General» (solo los sin tienda). Ningún dato cambia.
+//     Y (30-nov, `MKT_GENERAL_SIN_IMPULSADORAS_2026_11`): «General» deja afuera
+//     los pagos de impulsadora; siguen en su pestaña y con «Todas».
 //
 // `false` = lo de antes, cada uno por separado.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,6 +29,7 @@ export const MKT_SIN_TIENDA_AL_REGISTRAR_2026_11 = true;
 export const MKT_ANULAR_EN_LA_LISTA_2026_11 = true;
 export const MKT_EDITAR_DESDE_EL_COBRO_2026_11 = true;
 export const MKT_GENERAL_2026_11 = true;
+export const MKT_GENERAL_SIN_IMPULSADORAS_2026_11 = true;
 
 /** El rótulo del gasto sin tienda: «General», como su carpeta (`TIENDA_GENERAL`). */
 export const ROTULO_SIN_TIENDA = MKT_GENERAL_2026_11 ? TIENDA_GENERAL : "Sin tienda";
