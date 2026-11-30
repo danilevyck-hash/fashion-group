@@ -9,6 +9,7 @@ import SelectorDia, { useDiaMarcaciones } from "@/components/asistencia/Selector
 import { capitalizarNombre } from "@/lib/nombre-en-pantalla";
 import { horaAmPm } from "@/lib/marcacion/marcacion";
 import { SIN_MARCAS_TODOS, TITULO_TODOS_DEL_DIA } from "@/lib/ui/marcacion-todos-del-dia-2026-11";
+import { COLUMNAS_DEL_DIA, MARCACIONES_POR_PERSONA, porPersona } from "@/lib/ui/marcaciones-por-persona-2026-11";
 
 interface Fila {
   codigo: string;
@@ -17,10 +18,13 @@ interface Fila {
   origen: string;
 }
 
+const REJILLA = "grid grid-cols-4 gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_repeat(4,96px)]";
+
 export default function MarcacionesDelDia() {
   const { dia } = useDiaMarcaciones();
   const [filas, setFilas] = useState<Fila[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [abierta, setAbierta] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -48,7 +52,54 @@ export default function MarcacionesDelDia() {
       {error && <p className="py-4 text-[14px] text-gray-600">{error}</p>}
       {!error && filas === null && <p className="py-4 text-[14px] text-gray-500">Cargando…</p>}
       {!error && filas?.length === 0 && <p className="py-6 text-center text-[15px] text-gray-500">{SIN_MARCAS_TODOS}</p>}
-      {!error && filas && filas.length > 0 && (
+      {MARCACIONES_POR_PERSONA && !error && filas && filas.length > 0 && (
+        <div data-por-persona className="text-[15px] tabular-nums">
+          {/* Un renglón por persona: en el celular el nombre arriba y sus horas
+              abajo; en la computadora todo en una línea. */}
+          <div className={`${REJILLA} pb-2 text-[12px] font-semibold text-gray-500`}>
+            <span className="hidden sm:block" />
+            {COLUMNAS_DEL_DIA.map((c) => (
+              <span key={c}>{c}</span>
+            ))}
+          </div>
+          {porPersona(filas).map((p) => {
+            const abierto = abierta === p.codigo;
+            return (
+              <div key={p.codigo} className="border-t border-gray-100">
+                <button
+                  type="button"
+                  aria-expanded={abierto}
+                  onClick={() => setAbierta(abierto ? null : p.codigo)}
+                  className={`${REJILLA} min-h-[44px] w-full py-2.5 text-left active:bg-gray-50`}
+                >
+                  <span className="col-span-4 truncate font-medium sm:col-span-1">
+                    {capitalizarNombre(p.nombre) || `Código ${p.codigo}`}
+                  </span>
+                  {COLUMNAS_DEL_DIA.map((c, i) => {
+                    const m = p.marcas[i];
+                    return (
+                      <span key={c} className={`whitespace-nowrap ${m ? "" : "text-gray-400"}`}>
+                        {m ? horaAmPm(m.ocurrioEn) : "—"}
+                      </span>
+                    );
+                  })}
+                </button>
+                {abierto && (
+                  <ul className="pb-3 text-[14px] text-gray-600">
+                    {p.marcas.map((m, i) => (
+                      <li key={`${m.ocurrioEn}-${i}`} className="flex justify-between py-1">
+                        <span>{horaAmPm(m.ocurrioEn)}</span>
+                        <span>{m.origen}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {!MARCACIONES_POR_PERSONA && !error && filas && filas.length > 0 && (
         <table className="w-full table-fixed border-collapse text-[15px] tabular-nums">
           <colgroup>
             <col className="w-[84px]" />
