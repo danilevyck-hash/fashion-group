@@ -1145,3 +1145,9 @@ Al registrar o editar un gasto, el buscador de TIENDA (`BloqueDatosDelGasto.tsx`
 - **Elegir el mes**: tocar un mes pendiente abre «Registrar pago» de ESE mes (solo quien escribe). El botón principal sigue siendo el más viejo pendiente.
 - **Sueldo**: Editar sigue cambiando `monto_mensual`, con la línea «Aplica a los pagos que registres desde ahora»; lo pagado no se toca (ya era así en `actualizarImpulsadora`).
 - **Candado**: `src/__tests__/marketing/impulsadoras-empieza-en.test.tsx` (Yeisbeth mayo–noviembre, NULL da 4, el plegado, tocar agosto abre agosto y el botón queda en mayo, POST/PUT rechazan un «Empieza en» inválido).
+
+## 30-nov-2026 — Impulsadoras: «Cobrado · 15 dic» (`MKT_IMPULSADORAS_COBRADO_FECHA_2026_11`)
+
+- **Hoy**: el mes que entró en un cierre decía solo «Cobrado», sin decir cuándo.
+- **Ahora**: dice «Cobrado · 15 dic», la fecha en que se cerró el período de ese gasto. Se cruza el `periodoId` del gasto con `datos.cerrados[]` (su `cerradoEn`), que ya viajan en los datos del cobro: **no hay lectura nueva**. La fecha va en hora de Panamá (`fechaPanamaDe`) y con la fecha corta del sistema (`fechaCortaRelativa`: «hoy», «ayer», «15 dic», y el año solo si no es el actual). Sin cierre conocido, «Cobrado» a secas. «✓ Pagado» y «Pago pendiente» no cambian (`fechaDelCobro` · `rotuloDelMes` en `ImpulsadorasNuevo.tsx`). `false` = lo de antes.
+- **Candado**: `src/__tests__/marketing/impulsadoras-cobrado-fecha.test.tsx` (mes cobrado con su fecha, un cierre de noche que en UTC ya es el día siguiente, y el mes pagado sin cerrar sigue con «✓ Pagado»).

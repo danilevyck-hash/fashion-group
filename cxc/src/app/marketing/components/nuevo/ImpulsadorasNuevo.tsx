@@ -19,7 +19,7 @@
 
 import { useReleerAlVolver } from "@/lib/hooks/useReleerAlVolver";
 import { useEffect, useState } from "react";
-import { hoyPanama } from "@/lib/fecha-panama";
+import { fechaCortaRelativa, fechaPanamaDe, hoyPanama } from "@/lib/fecha-panama";
 import { etiquetaMes } from "@/lib/marketing/meses";
 import { formatearMonto } from "@/lib/marketing/normalizar";
 import type { ImpulsadoraConEstado } from "@/lib/marketing/types";
@@ -42,6 +42,8 @@ import { useToast } from "@/components/ToastSystem";
 import FichaImpulsadora from "./FichaImpulsadora";
 import { MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 } from "@/lib/ui/mkt-impulsadoras-empieza-en-2026-11";
 import { mesesDesde } from "@/lib/marketing/empieza-en";
+import { MKT_IMPULSADORAS_COBRADO_FECHA_2026_11 } from "@/lib/ui/mkt-impulsadoras-cobrado-fecha-2026-11";
+import type { ResumenDelCobro } from "@/lib/marketing/zip-marca";
 
 const MESES_A_LA_VISTA = 4;
 const COMPROBANTES_A_LA_VISTA = 4;
@@ -94,6 +96,33 @@ export function estadoDelMes(gastos: ReadonlyArray<GastoDeLaLista>, impulsadoraI
 const ROTULO_MES: Record<EstadoDelMes, string> = MKT_IMPULSADORAS_2026_11
   ? { cobrado: "Cobrado", comprobante: "✓ Pagado", falta: "Pago pendiente" }
   : { cobrado: "Cobrado", comprobante: "✓ Comprobante", falta: "Falta comprobante" };
+/**
+ * «Cobrado · 15 dic» (30-nov-2026, `MKT_IMPULSADORAS_COBRADO_FECHA_2026_11`):
+ * la fecha en que se cerró el período del gasto cobrado de ese mes, en hora de
+ * Panamá y con la fecha corta del sistema. Se cruza el `periodoId` del gasto
+ * con `cerrados[]` (ya vienen en los datos del cobro). Sin fecha = null.
+ */
+export function fechaDelCobro(
+  gastos: ReadonlyArray<GastoDeLaLista>,
+  cerrados: ReadonlyArray<Pick<ResumenDelCobro, "periodoId" | "cerradoEn">>,
+  impulsadoraId: string,
+  mes: string,
+  hoy: string,
+): string | null {
+  if (!MKT_IMPULSADORAS_COBRADO_FECHA_2026_11) return null;
+  for (const g of gastos) {
+    if (g.impulsadoraId !== impulsadoraId || g.impulsadoraMes !== mes || g.estado !== "cobrado" || !g.periodoId) continue;
+    const cerradoEn = cerrados.find((c) => c.periodoId === g.periodoId && c.cerradoEn)?.cerradoEn;
+    if (cerradoEn) return fechaCortaRelativa(fechaPanamaDe(cerradoEn), hoy);
+  }
+  return null;
+}
+
+/** El rótulo del mes: «Cobrado · 15 dic» si se sabe la fecha; si no, el de siempre. */
+export function rotuloDelMes(estado: EstadoDelMes, fechaCobro: string | null): string {
+  return estado === "cobrado" && fechaCobro ? `${ROTULO_MES.cobrado} · ${fechaCobro}` : ROTULO_MES[estado];
+}
+
 const CLASE_MES: Record<EstadoDelMes, string> = {
   cobrado: "bg-gray-100 text-gray-600",
   comprobante: "bg-emerald-50 text-emerald-700",
@@ -237,7 +266,11 @@ export default function ImpulsadorasNuevo({
     )}
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
       {lista.map((imp) => {
-        const estados = mesesDeLaTarjeta(hoy, imp.empieza_en).map((mes) => ({ mes, estado: estadoDelMes(datos.gastos, imp.id, mes) }));
+        const estados = mesesDeLaTarjeta(hoy, imp.empieza_en).map((mes) => {
+          const estado = estadoDelMes(datos.gastos, imp.id, mes);
+          const fecha = estado === "cobrado" ? fechaDelCobro(datos.gastos, datos.cerrados ?? [], imp.id, mes, hoy) : null;
+          return { mes, estado, rotulo: rotuloDelMes(estado, fecha) };
+        });
         const plegados = desplegadas.has(imp.id) ? 0 : mesesPlegados(estados);
         const tocaElMes = MKT_IMPULSADORAS_EMPIEZA_EN_2026_11 && escribe;
         const faltan = estados.filter((e) => e.estado === "falta");
@@ -319,7 +352,7 @@ export default function ImpulsadorasNuevo({
                 ) : (
                   <div key={e.mes} className={`rounded-md px-2 py-2 text-xs ${CLASE_MES[e.estado]}`} data-testid="mes-impulsadora" data-estado={e.estado}>
                     <div className="font-medium">{etiquetaMes(`${e.mes}-01`)}</div>
-                    <div>{ROTULO_MES[e.estado]}</div>
+                    <div>{e.rotulo}</div>
                   </div>
                 ),
               )}
