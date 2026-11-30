@@ -188,3 +188,18 @@ export function margenTexto(p: number | null): string {
   const r = Math.round(p * 100);
   return `${r < 0 ? "−" : ""}${Math.abs(r)}%`;
 }
+
+/**
+ * 🔴 EL TOTAL DICE LO MISMO QUE VENTAS (29-nov-2026, Daniel). Con «Año» y con el
+ * mes en curso, el Total es la venta de las FACTURAS (la de Ventas y la que mide
+ * el ▲% contra el año pasado); las filas siguen por artículo y lo que falta
+ * (lo vendido hoy, lo que no trae renglón) sale en «Sin detalle por artículo»,
+ * así filas + esa fila = Total. Sin venta de facturas, todo queda como venía.
+ */
+export const ROTULO_SIN_DETALLE = "Sin detalle por artículo";
+
+export function totalConFacturas(total: FilaTipo, ventaFacturas: number | null | undefined): { total: FilaTipo; sinDetalle: number | null } {
+  if (ventaFacturas == null || !Number.isFinite(ventaFacturas)) return { total, sinDetalle: null };
+  const dif = ventaFacturas - total.venta;
+  return { total: { ...total, venta: ventaFacturas }, sinDetalle: Math.abs(dif) < 0.005 ? null : dif };
+}

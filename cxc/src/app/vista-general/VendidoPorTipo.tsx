@@ -13,13 +13,15 @@ import { BottomSheet } from "@/components/ui";
 import { useUrlState } from "@/lib/hooks/useUrlState";
 import { hoyPanama } from "@/lib/fecha-panama";
 import { nombreCortoEmpresa } from "@/lib/empresa-mapping";
-import { VALOR_GRUPO, empresasDe } from "@/lib/vista-general/hoy";
+import { VALOR_GRUPO, empresasDe, porcentaje, type Comparado } from "@/lib/vista-general/hoy";
 import { rotuloCampo } from "@/lib/vista-general/inventario-por-tipo";
 import {
   agruparPorTipo,
   articulosDeFila,
   esBoston,
   margenTexto,
+  ROTULO_SIN_DETALLE,
+  totalConFacturas,
   opcionesPeriodoTipo,
   periodoTipoValido,
   piezasTexto,
@@ -53,7 +55,29 @@ function Celdas({ f, fuerte = false }: { f: FilaTipo; fuerte?: boolean }) {
   );
 }
 
-export default function VendidoPorTipo({ empresa, className = "" }: { empresa: string; className?: string }) {
+/**
+ * La comparación de la tarjeta «Ventas» que se retiró (`VG_SIN_TARJETA_VENTAS_2026_11`):
+ * la MISMA regla (mismos días del año pasado), con «Año» y con el mes en curso.
+ */
+export interface ComparacionTotal {
+  anio: Comparado | null;
+  mes: Comparado | null;
+  /** «2025» y «nov 2025». */
+  rotuloAnio: string;
+  rotuloMes: string;
+}
+
+export default function VendidoPorTipo({
+  empresa,
+  className = "",
+  comparacion = null,
+  mantenerTotal,
+}: {
+  empresa: string;
+  className?: string;
+  comparacion?: ComparacionTotal | null;
+  mantenerTotal?: object;
+}) {
   const hoy = hoyPanama();
   const [periodoUrl, setPeriodo] = useUrlState("periodoTipo", "anio");
   const empresas = empresasDe(empresa);
@@ -69,6 +93,9 @@ export default function VendidoPorTipo({ empresa, className = "" }: { empresa: s
   const r = useMemo(() => (data ? agruparPorTipo(data.articulos) : null), [data]);
   const [abierto, setAbierto] = useState<string | null>(null);
   const max = r ? Math.max(0, ...r.filas.map((f) => f.venta)) : 0;
+  // Con «Año» o el mes en curso, el Total es el de Ventas (facturas) y la diferencia va en su fila.
+  const comparado = comparacion ? (periodo === "anio" ? comparacion.anio : periodo === "mes" ? comparacion.mes : null) : null;
+  const cuadre = r ? totalConFacturas(r.total, comparado?.actual) : null;
   const vacio = r != null && (r.total.venta <= 0 || r.filas.length === 0);
 
   return (
@@ -130,9 +157,23 @@ export default function VendidoPorTipo({ empresa, className = "" }: { empresa: s
               );
             })}
           </ul>
-          <div className={`${COLUMNAS} mt-1 border-t border-gray-200 pt-2`} data-vendido-total>
-            <span className="font-semibold text-gray-900">Total</span>
-            <Celdas f={r.total} fuerte />
+          {cuadre?.sinDetalle != null && (
+            <div className={`${COLUMNAS} min-h-[44px] py-1.5`} data-vendido-sin-detalle>
+              <span className="min-w-0 leading-snug text-gray-500">{ROTULO_SIN_DETALLE}</span>
+              <span className={`text-right font-semibold ${cuadre.sinDetalle < 0 ? "text-red-700" : "text-gray-900"}`}>{moneyK(cuadre.sinDetalle)}</span>
+              <span className="text-right text-gray-500">—</span>
+              <span className="text-right text-gray-500">—</span>
+              <span />
+            </div>
+          )}
+          <div {...mantenerTotal} className="mt-1 border-t border-gray-200 pt-2" data-vendido-total>
+            <div className={COLUMNAS}>
+              <span className="font-semibold text-gray-900">Total</span>
+              <Celdas f={cuadre?.total ?? r.total} fuerte />
+            </div>
+            {comparacion && (periodo === "anio" || periodo === "mes") && (
+              <VsAnioPasado c={periodo === "anio" ? comparacion.anio : comparacion.mes} rotulo={periodo === "anio" ? comparacion.rotuloAnio : comparacion.rotuloMes} />
+            )}
           </div>
         </div>
       )}
@@ -147,6 +188,18 @@ export default function VendidoPorTipo({ empresa, className = "" }: { empresa: s
         />
       )}
     </section>
+  );
+}
+
+/** «▲ +5% vs 2025» bajo el Total; sin base, no se dibuja. */
+function VsAnioPasado({ c, rotulo }: { c: Comparado | null; rotulo: string }) {
+  if (!c || c.pct == null) return null;
+  const sube = c.pct >= 0;
+  return (
+    <p data-vendido-vs className={`mt-0.5 text-right text-sm font-medium ${sube ? "text-emerald-700" : "text-red-700"}`}>
+      {sube ? "▲ +" : "▼ −"}
+      {porcentaje(Math.abs(c.pct))} <span className="font-normal text-gray-500">vs {rotulo}</span>
+    </p>
   );
 }
 
