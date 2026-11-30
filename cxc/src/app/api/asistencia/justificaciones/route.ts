@@ -7,7 +7,7 @@
 // Es un RANGO y no un día suelto: unas vacaciones son UNA fila, no diez.
 
 import { NextRequest, NextResponse } from "next/server";
-import { empresaParaPedir } from "@/lib/asistencia/empresa-para-todo";
+import { empresaCoincide, empresaParaPedir } from "@/lib/asistencia/empresa-para-todo";
 import { asistenciaRoles, diaLibreRoles } from "@/lib/asistencia/roles";
 import { requireAsistencia } from "@/lib/asistencia/guard";
 import { alcanceDelRol, empresaEnAlcance, empresaForzada, rechazarFueraDeAlcance } from "@/lib/asistencia/alcance-boston-server";
@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
   // 🔴 Filtro por empresa (10-sep-2026): las justificaciones de la gente de ESA empresa.
   const empresaDe = new Map(filas.map((f) => [String(f.empleado_codigo), f.empresa ?? null]));
   const lista = (data ?? [])
-    .filter((j) => !empresaFiltro || empresaDe.get(String(j.empleado_codigo)) === empresaFiltro);
+    .filter((j) => !empresaFiltro || empresaCoincide(empresaDe.get(String(j.empleado_codigo)), empresaFiltro));
   return NextResponse.json({
     justificaciones: lista,
     // Los siete de siempre; «Permiso personal» solo con su interruptor prendido.

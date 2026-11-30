@@ -5,7 +5,7 @@
 // acá solo se junta el dato.
 
 import { NextRequest, NextResponse } from "next/server";
-import { empresaParaPedir } from "@/lib/asistencia/empresa-para-todo";
+import { empresaCoincide, empresaParaPedir } from "@/lib/asistencia/empresa-para-todo";
 import { asistenciaRoles } from "@/lib/asistencia/roles";
 import { requireAsistencia } from "@/lib/asistencia/guard";
 import { alcanceDelRol, empresaForzada } from "@/lib/asistencia/alcance-boston-server";
@@ -395,7 +395,7 @@ export async function GET(req: NextRequest) {
       .map((p) => ({ ...p, empresa: empresaDe.get(p.codigo) ?? null }))
       .map((p) => (servicioProfesional.has(p.codigo) ? { ...p, servicioProfesional: true } : p))
       .map((p) => (sinHorasExtra.has(p.codigo) ? { ...p, cobraHorasExtra: false } : p))
-      .filter((p) => !empresaFiltro || p.empresa === empresaFiltro);
+      .filter((p) => !empresaFiltro || empresaCoincide(p.empresa, empresaFiltro));
 
     // 🔴 QUIÉNES no tienen su hora de salida confirmada, con nombre y código.
     const conHorario = new Set(horariosLeidos.horarios.map((h) => h.empleado_codigo));

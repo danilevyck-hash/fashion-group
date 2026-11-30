@@ -22,11 +22,13 @@ export async function GET(req: NextRequest) {
   try {
     const [marcas, { data: fichas }] = await Promise.all([
       leerMarcasEfectivas(dia, dia),
-      supabaseServer.from("asistencia_personas").select("empleado_codigo, nombre"),
+      supabaseServer.from("asistencia_personas").select("empleado_codigo, nombre, empresa"),
     ]);
     const nombreDe = new Map<string, string>();
-    for (const f of (fichas ?? []) as Array<{ empleado_codigo: string; nombre: string | null }>) {
+    const empresaDe = new Map<string, string>();
+    for (const f of (fichas ?? []) as Array<{ empleado_codigo: string; nombre: string | null; empresa: string | null }>) {
       if (f.nombre) nombreDe.set(String(f.empleado_codigo).trim(), f.nombre);
+      if (f.empresa) empresaDe.set(String(f.empleado_codigo).trim(), f.empresa);
     }
     const filas = marcas
       .map((m) => {
@@ -35,6 +37,8 @@ export async function GET(req: NextRequest) {
           codigo,
           // La ficha manda: el nombre del reloj puede ser de otro (el 5 de dos relojes).
           nombre: nombreDe.get(codigo) ?? m.empleado_nombre ?? codigo,
+          // La empresa de la FICHA, para el filtro de la pantalla. Sin ficha, null.
+          empresa: empresaDe.get(codigo) ?? null,
           ocurrioEn: m.ocurrio_en,
           origen: origenDeLaMarca((m as { dispositivo?: string | null }).dispositivo),
         };

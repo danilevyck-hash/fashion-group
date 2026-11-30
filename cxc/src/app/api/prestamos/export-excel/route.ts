@@ -8,6 +8,7 @@ import { buildPrestamosWorkbook, type EmpleadoRow } from "@/lib/exports/prestamo
 import { calcularSaldoPrestamo } from "@/lib/prestamos-saldo";
 import { alcanceDelRol } from "@/lib/asistencia/alcance-boston-server";
 import { EMPRESA_KEY_TO_NAME } from "@/lib/empresa-mapping";
+import { EMPRESAS_DEL_GRUPO, ROTULO_GRUPO } from "@/lib/asistencia/empresa-para-todo";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,9 @@ export async function GET(req: NextRequest) {
     .or("deleted.is.null,deleted.eq.false")
     .order("nombre", { ascending: true });
 
-  if (empresaFilter) query = query.eq("empresa", empresaFilter);
+  // «Fashion Group» (29-nov-2026): las empresas del grupo, por su NOMBRE.
+  if (empresaFilter === ROTULO_GRUPO) query = query.in("empresa", EMPRESAS_DEL_GRUPO.map((k) => EMPRESA_KEY_TO_NAME[k] ?? k));
+  else if (empresaFilter) query = query.eq("empresa", empresaFilter);
 
   const { data, error } = await query;
   if (error) { console.error(error); return NextResponse.json({ error: "Error interno" }, { status: 500 }); }

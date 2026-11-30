@@ -26,7 +26,7 @@
 
 import { useEffect, useState } from "react";
 import { hoyPanama } from "@/lib/fecha-panama";
-import { empresaParaPedir } from "@/lib/asistencia/empresa-para-todo";
+import { empresaCoincide, empresaParaPedir, esGrupo } from "@/lib/asistencia/empresa-para-todo";
 import { resumenPendientes, type DiaAprobacion } from "@/lib/asistencia/aprobaciones";
 import { hm, resumenPorDecidir } from "@/lib/asistencia/aprobaciones-vistas";
 import { ASIS_PENDIENTES_CON_UNIDAD_R110 } from "@/lib/ui/revision-110-asistencia";
@@ -178,7 +178,7 @@ function useConteosPortada(empresa: string, desde: string, hasta: string): Conte
         if (!vivo) return;
         // 🔑 El MISMO filtro por empresa que la pestaña, y el MISMO campo de
         // saldo. Acá no se recalcula nada: se suman los saldos que ya vienen.
-        const fichas = (j.fichas ?? []).filter((f) => !emp || f.empresa === emp);
+        const fichas = (j.fichas ?? []).filter((f) => empresaCoincide(f.empresa, emp));
         const total = fichas.reduce((a, f) => a + (f.saldo ?? 0), 0);
         setConteos((c) => ({
           ...c,
@@ -189,7 +189,7 @@ function useConteosPortada(empresa: string, desde: string, hasta: string): Conte
     })();
 
     /** ¿Esta quincena ya está cerrada? Solo con UNA empresa elegida. */
-    if (emp) {
+    if (emp && !esGrupo(emp)) {
       void (async () => {
         try {
           const r = await fetch(`/api/asistencia/planilla-guardada?${q}`, { cache: "no-store" });

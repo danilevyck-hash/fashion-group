@@ -28,6 +28,7 @@ import { lineasSinDinero } from "@/lib/boston/planilla-sin-dinero";
 import { requireAsistencia, MODULOS_PLANILLA } from "@/lib/asistencia/guard";
 import { rechazarFueraDeAlcance } from "@/lib/asistencia/alcance-boston-server";
 import { alcanza } from "@/lib/asistencia/aprobador-empresa";
+import { GRUPO, empresaCoincide, esGrupo } from "@/lib/asistencia/empresa-para-todo";
 import { leerAlcanceAprobador } from "@/lib/asistencia/aprobador-empresa-server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { leerFeriados } from "@/lib/asistencia/feriados-server";
@@ -718,10 +719,16 @@ export async function GET(req: NextRequest) {
     //
     // ⚠️ Con `empresas === null` —admin, o la tabla sin correr— no filtra nada y
     // la respuesta es EXACTAMENTE la de siempre.
-    const conAlcance =
+    const enAlcance =
       alcance.empresas === null
         ? todasLasLineas
         : todasLasLineas.filter((l) => l.empresa == null || alcanza(alcance, l.empresa));
+    // «Fashion Group» (29-nov-2026): `empresa` queda null (= todas) y aquí se
+    // acota a las del grupo. Solo lectura: nada de esto cierra una planilla.
+    const conAlcance =
+      !empresa && esGrupo(empresaRaw)
+        ? enAlcance.filter((l) => l.empresa == null || empresaCoincide(l.empresa, GRUPO))
+        : enAlcance;
     const { lineas, sinFicha } = separarSinFicha(conAlcance);
     const marcasPorCodigo = new Map<string, number>();
     for (const m of marcaciones) {

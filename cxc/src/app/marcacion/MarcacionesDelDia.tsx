@@ -10,12 +10,25 @@ import { capitalizarNombre } from "@/lib/nombre-en-pantalla";
 import { horaAmPm } from "@/lib/marcacion/marcacion";
 import { SIN_MARCAS_TODOS, TITULO_TODOS_DEL_DIA } from "@/lib/ui/marcacion-todos-del-dia-2026-11";
 import { COLUMNAS_DEL_DIA, MARCACIONES_POR_PERSONA, porPersona } from "@/lib/ui/marcaciones-por-persona-2026-11";
+import { ChipSelector } from "@/components/celular/BarraDeControles";
+import { useUrlState } from "@/lib/hooks/useUrlState";
+import { PARAM_EMPRESA, TODAS, filtrarPorEmpresa, opcionesDeEmpresa } from "@/lib/asistencia/empresa-para-todo";
+import { APARTE_EN_EL_SELECTOR, FILTRO_FASHION_GROUP_2026_11, ROTULO_OTRAS } from "@/lib/ui/filtro-fashion-group-2026-11";
+
+// Las MISMAS opciones del selector de Asistencia (la pantalla es solo de admin),
+// con Boston y Multifashion aparte, como en Vista general.
+const OPCIONES_EMPRESA = opcionesDeEmpresa("admin").map((o) => ({
+  valor: o.clave,
+  etiqueta: o.etiqueta,
+  ...(APARTE_EN_EL_SELECTOR.includes(o.clave) ? { grupo: ROTULO_OTRAS } : {}),
+}));
 
 interface Fila {
   codigo: string;
   nombre: string;
   ocurrioEn: string;
   origen: string;
+  empresa?: string | null;
 }
 
 const REJILLA = "grid grid-cols-4 gap-x-2 gap-y-1 sm:grid-cols-[minmax(0,1fr)_repeat(4,96px)]";
@@ -25,6 +38,9 @@ export default function MarcacionesDelDia() {
   const [filas, setFilas] = useState<Fila[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<string | null>(null);
+  const [empresaUrl, setEmpresa] = useUrlState(PARAM_EMPRESA, TODAS);
+  const empresa = OPCIONES_EMPRESA.some((o) => o.valor === empresaUrl) ? empresaUrl : TODAS;
+  const vistas = filas && FILTRO_FASHION_GROUP_2026_11 ? filtrarPorEmpresa(filas, empresa) : filas;
 
   useEffect(() => {
     let vivo = true;
@@ -45,14 +61,19 @@ export default function MarcacionesDelDia() {
 
   return (
     <section data-marcaciones-del-dia className="mt-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="text-[17px] font-semibold">{TITULO_TODOS_DEL_DIA}</h2>
-        <SelectorDia />
+        <div className="flex min-w-0 items-center gap-2">
+          {FILTRO_FASHION_GROUP_2026_11 && (
+            <ChipSelector rotulo="Empresa" soloValor valor={empresa} opciones={OPCIONES_EMPRESA} onCambiar={setEmpresa} />
+          )}
+          <SelectorDia />
+        </div>
       </div>
       {error && <p className="py-4 text-[14px] text-gray-600">{error}</p>}
       {!error && filas === null && <p className="py-4 text-[14px] text-gray-500">Cargando…</p>}
-      {!error && filas?.length === 0 && <p className="py-6 text-center text-[15px] text-gray-500">{SIN_MARCAS_TODOS}</p>}
-      {MARCACIONES_POR_PERSONA && !error && filas && filas.length > 0 && (
+      {!error && vistas?.length === 0 && <p className="py-6 text-center text-[15px] text-gray-500">{SIN_MARCAS_TODOS}</p>}
+      {MARCACIONES_POR_PERSONA && !error && vistas && vistas.length > 0 && (
         <div data-por-persona className="text-[15px] tabular-nums">
           {/* Un renglón por persona: en el celular el nombre arriba y sus horas
               abajo; en la computadora todo en una línea. */}
@@ -62,7 +83,7 @@ export default function MarcacionesDelDia() {
               <span key={c}>{c}</span>
             ))}
           </div>
-          {porPersona(filas).map((p) => {
+          {porPersona(vistas).map((p) => {
             const abierto = abierta === p.codigo;
             return (
               <div key={p.codigo} className="border-t border-gray-100">
@@ -99,7 +120,7 @@ export default function MarcacionesDelDia() {
           })}
         </div>
       )}
-      {!MARCACIONES_POR_PERSONA && !error && filas && filas.length > 0 && (
+      {!MARCACIONES_POR_PERSONA && !error && vistas && vistas.length > 0 && (
         <table className="w-full table-fixed border-collapse text-[15px] tabular-nums">
           <colgroup>
             <col className="w-[84px]" />
@@ -116,7 +137,7 @@ export default function MarcacionesDelDia() {
             </tr>
           </thead>
           <tbody>
-            {filas.map((f, i) => (
+            {vistas.map((f, i) => (
               <tr key={`${f.ocurrioEn}-${f.codigo}-${i}`} className="border-t border-gray-100">
                 <td className="whitespace-nowrap px-1 py-2.5">{horaAmPm(f.ocurrioEn)}</td>
                 <td className="truncate px-1 py-2.5">{capitalizarNombre(f.nombre) || `Código ${f.codigo}`}</td>

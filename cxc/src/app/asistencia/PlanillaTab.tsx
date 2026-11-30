@@ -39,7 +39,7 @@ import { Aviso } from "@/components/ui/Aviso";
 // (ver `planilla-guardada.ts`). Acá solo se muestra el estado y se pide.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { esTodas } from "@/lib/asistencia/empresa-para-todo";
+import { esGrupo, esTodas } from "@/lib/asistencia/empresa-para-todo";
 import { createPortal } from "react-dom";
 import { CalendarDays } from "lucide-react";
 import { useToast } from "@/components/ToastSystem";
@@ -395,7 +395,8 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
 } = {}) {
   const { toast } = useToast();
   const empresa = empresaElegidaArriba ?? EMPRESAS_ASISTENCIA[0];
-  const sinEmpresa = esTodas(empresa);
+  // «Fashion Group» no es UNA empresa: como «Todas», el tablero pide elegirla.
+  const sinEmpresa = esTodas(empresa) || esGrupo(empresa);
 
   // 🔑 `hoy` se calcula UNA vez y en hora de Panamá. Recalcularlo en cada
   // render haría que la lista de quincenas cambiara sola a la medianoche
@@ -1681,6 +1682,7 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
           soloInforma={ASISTENCIA_PANTALLA_2026_09 && celular}
           onCerrada={() => setDesactualizada(true)}
           onRevisar={revisarEmpresa}
+          soloDelGrupo={esGrupo(empresa)}
         />
       )}
 

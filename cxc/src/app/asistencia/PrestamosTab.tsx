@@ -42,7 +42,7 @@ import { BUSCADOR_EN_LA_FILA } from "@/lib/ui/revision-110-ajustes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { empresaParaPedir, filtrarPorEmpresa } from "@/lib/asistencia/empresa-para-todo";
+import { ROTULO_GRUPO, empresaParaPedir, esGrupo, filtrarPorEmpresa } from "@/lib/asistencia/empresa-para-todo";
 import { EMPRESA_KEY_TO_NAME } from "@/lib/empresa-mapping";
 import { descargarHistorialPrestamos, type AmbitoHistorial } from "@/lib/prestamos-descargar-historial";
 import { useToast } from "@/components/ToastSystem";
@@ -338,7 +338,7 @@ function ListaDeDeuda(props: { desde?: string; hasta?: string; empresa?: string 
     setDescargaAbierta(false);
     setDescargando(true);
     const clave = empresaParaPedir(props.empresa);
-    const empresa = clave ? EMPRESA_KEY_TO_NAME[clave] ?? clave : null;
+    const empresa = clave ? (esGrupo(clave) ? ROTULO_GRUPO : EMPRESA_KEY_TO_NAME[clave] ?? clave) : null;
     if (!(await descargarHistorialPrestamos(ambito, empresa, hoyPanama()))) {
       toast("No se pudo descargar. Intenta de nuevo.", "error");
     }

@@ -16,10 +16,30 @@
 import { TODAS_LAS_EMPRESAS_2026_11 } from "@/lib/ui/revision-110-2026-11";
 import { EMPRESAS_ASISTENCIA } from "./config";
 import { EMPRESA_BOSTON, esGerenteBoston } from "@/lib/boston/rol";
-import { nombreCortoEmpresa } from "@/lib/empresa-mapping";
+import { B2B_EMPRESA_KEYS, nombreCortoEmpresa } from "@/lib/empresa-mapping";
+import { FILTRO_FASHION_GROUP_2026_11 } from "@/lib/ui/filtro-fashion-group-2026-11";
 
 export const PARAM_EMPRESA = "empresa";
 export const TODAS = "todas";
+/** «Fashion Group» (29-nov-2026): las empresas del grupo que tienen colaboradores. */
+export const GRUPO = "grupo";
+export const ROTULO_GRUPO = "Fashion Group";
+/** Derivado: las de Asistencia que son del grupo (sin Boston ni Multifashion). */
+export const EMPRESAS_DEL_GRUPO: readonly string[] = EMPRESAS_ASISTENCIA.filter((k) =>
+  (B2B_EMPRESA_KEYS as readonly string[]).includes(k),
+);
+export const esGrupo = (e: string | null | undefined): boolean => String(e ?? "").trim() === GRUPO;
+
+/**
+ * ¿La empresa de la ficha entra en el filtro? Con «Fashion Group», cualquiera
+ * del grupo; si no, igualdad exacta. Sin filtro (`null`/«Todas»), todo entra.
+ * UNA sola regla para la pantalla y las rutas.
+ */
+export function empresaCoincide(deLaFicha: string | null | undefined, filtro: string | null | undefined): boolean {
+  if (esTodas(filtro)) return true;
+  if (esGrupo(filtro)) return !!deLaFicha && EMPRESAS_DEL_GRUPO.includes(deLaFicha);
+  return deLaFicha === String(filtro).trim();
+}
 /** La llave de `useLastUsed` (queda como `fg_last_asistencia_empresa`). */
 export const RECORDAR_EMPRESA = "asistencia_empresa";
 
@@ -57,7 +77,13 @@ export function opcionesDeEmpresa(rol: string | null | undefined, alcance?: Alca
   const mias = empresasQueVe(rol, alcance);
   const propias = mias.map((k) => ({ clave: k, etiqueta: nombreCortoEmpresa(k) }));
   const todas = TODAS_LAS_EMPRESAS_2026_11 ? "Todas las empresas" : "Todas";
-  return mias.length > 1 ? [{ clave: TODAS, etiqueta: todas }, ...propias] : propias;
+  // «Fashion Group» solo cuando dice algo distinto de «Todas» y de una sola.
+  const delGrupo = mias.filter((k) => EMPRESAS_DEL_GRUPO.includes(k));
+  const grupo =
+    FILTRO_FASHION_GROUP_2026_11 && delGrupo.length > 1 && delGrupo.length < mias.length
+      ? [{ clave: GRUPO, etiqueta: ROTULO_GRUPO }]
+      : [];
+  return mias.length > 1 ? [{ clave: TODAS, etiqueta: todas }, ...grupo, ...propias] : propias;
 }
 
 export const esTodas = (e: string | null | undefined): boolean =>
@@ -81,11 +107,12 @@ export function empresaParaPedir(e: string | null | undefined): string | null {
 /** Filtra lo que trae `empresa`. Con «Todas», todo — incluido quien no tiene empresa. */
 export function filtrarPorEmpresa<T extends { empresa?: string | null }>(lista: readonly T[], e: string | null | undefined): T[] {
   if (esTodas(e)) return [...lista];
-  return lista.filter((x) => x.empresa === e);
+  return lista.filter((x) => empresaCoincide(x.empresa, e));
 }
 
 /** «Todas» o el nombre corto, para la pantalla y el nombre del archivo. */
 export function etiquetaDeFiltro(e: string | null | undefined): string {
+  if (esGrupo(e)) return ROTULO_GRUPO;
   return esTodas(e) ? "Todas" : nombreCortoEmpresa(String(e));
 }
 
