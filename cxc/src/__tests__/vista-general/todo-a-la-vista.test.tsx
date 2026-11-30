@@ -1,5 +1,5 @@
 // Vista general v12 (29-nov-2026): sin la tarjeta «Ventas» (su comparación pasa
-// al Total de «Vendido por tipo») y «Dónde está tu plata» sin tocar (propuesta).
+// al Total de «Vendido por tipo») y el tramo viejo bajo cada cifra (propuesta v13).
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import * as flags from "@/lib/ui/vista-general-todo-a-la-vista-2026-11";
@@ -33,18 +33,15 @@ describe("Vista general v12", () => {
     expect(real.VG_PLATA_SIN_TOCAR_2026_11).toBe(false);
   });
 
-  it("sin tocar: los tramos, lo cobrado y el desglose se ven en la tarjeta, con los mismos números", async () => {
+  it("la tarjeta queda igual y suma UNA línea bajo cada cifra: +90 días y +120 días, con los mismos números", async () => {
     const { default: DondeEstaTuPlata } = await import("@/app/vista-general/DondeEstaTuPlata");
     const r = resumir(["active_shoes"], data);
-    render(
-      <DondeEstaTuPlata plata={resumirPlata(["active_shoes"], r, data)} r={r} keys={["active_shoes"]} nombreEmpresa="Active Shoes" rotuloMes="noviembre" anio={2026} enlaceCxc="/cxc" enlaceCxp={null} enlaceInventario={null} />,
+    const { container } = render(
+      <DondeEstaTuPlata plata={resumirPlata(["active_shoes"], r, data)} r={r} keys={["active_shoes"]} nombreEmpresa="Active Shoes" rotuloMes="noviembre" anio={2026} enlaceCxc={null} enlaceCxp={null} enlaceInventario={null} />,
     );
-    expect(screen.queryByRole("button", { name: /ver detalle/ })).toBeNull();
-    expect(screen.getAllByText("0-120 días")).toHaveLength(2);
-    expect(screen.getByText("$355k")).toBeTruthy(); // 475,368 − 120,000
-    expect(screen.getByText("Cobrado en noviembre")).toBeTruthy();
-    expect(screen.getByText("0-90 días")).toBeTruthy();
-    expect(screen.getAllByText("SHOES").length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: /Por cobrar/ }).getAttribute("href")).toBe("/cxc");
+    const lineas = [...container.querySelectorAll("[data-tramo-viejo]")].map((e) => e.textContent);
+    expect(lineas).toEqual(["+90 días $62k", "+120 días $120k", "+120 días $90k"]);
+    expect(screen.getByRole("button", { name: "Inventario: ver detalle" })).toBeTruthy();
+    expect(screen.queryByText("Cobrado en noviembre")).toBeNull();
   });
 });
