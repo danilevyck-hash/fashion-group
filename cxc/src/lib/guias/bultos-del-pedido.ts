@@ -1,22 +1,70 @@
 /**
- * Los bultos del pedido de cada factura (13-nov-2026), en UN lugar: los leen
- * la lista de facturas (`/api/guias/facturas-cliente`) y el respaldo que lee el
- * N.° de pedido del panel (`/api/guias/etiquetas/pedido`, 30-nov-2026).
+ * Los bultos de cada factura (13-nov-2026), en UN lugar. La leen los TRES
+ * caminos: la lista de facturas (`/api/guias/facturas-cliente`: Etiquetas y la
+ * sugerencia al crear o editar una guía, `AmarreDeFacturas`) y el respaldo que
+ * lee el N.° de pedido del panel (`/api/guias/etiquetas/pedido`, 30-nov-2026).
+ *
+ * 🔴 ORDEN (30-nov-2026, Daniel): primero el PEDIDO (lo que bodega anotó al
+ * marcar Preparado); si el pedido no trae bultos —sin fila, sin Preparado o
+ * Recibido, o vacío—, la suma de `cajas` de las ETIQUETAS VIVAS de esa misma
+ * factura (misma empresa). 🩸 GT-332: la 11-000003429 de Fashion Wear tenía
+ * su pedido 16-000002958 sin fila en bodega, pero la etiqueta 291 (6 cajas)
+ * sí existía, y la sugerencia salía sin bultos.
+ * La regla del pedido partido en varias facturas sigue igual (solo aplica al
+ * pedido). Falla ABIERTA: sin lectura, la factura viaja sin bultos.
  */
 import { supabaseServer } from "@/lib/supabase-server";
+import { leerTodoPaginado } from "@/lib/supabase-paginado";
 import { pedidoDeReferencia } from "@/lib/guias/pedidos-flujo-simple";
 import { TIPO_FACTURA } from "@/lib/guias/atajos-facturas";
 import { BULTOS_EN_EL_PEDIDO } from "@/lib/ui/revision-110-61";
+import { BULTOS_DE_LA_ETIQUETA_2026_11 } from "@/lib/ui/bultos-de-la-etiqueta-2026-11";
+import type { BultosDelPedido } from "@/lib/guias/bultos-del-respaldo";
 
-/**
- * 🔴 13-nov-2026 (propuesta): los bultos que bodega anotó al marcar Preparado,
- * amarrados por el N.° de pedido de la factura (`pedido_referencia`
- * «16-000002463» = pedido 2463 de esa MISMA empresa). Solo Preparado o
- * Recibido con bultos. Falla ABIERTA: sin lectura, la factura viaja sin ellos.
- */
+export interface FacturaParaBultos {
+  empresa_key: string;
+  pedido_referencia?: string | null;
+  secuencial?: string | null;
+  switch_factura_id?: number | string | null;
+}
+
+/** La suma de cajas de las etiquetas VIVAS, por `empresa|secuencial` y `empresa|#id`. */
+async function cajasDeEtiquetas(filas: ReadonlyArray<FacturaParaBultos>): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const empresas = [...new Set(filas.map((f) => f.empresa_key))];
+  const secuenciales = [...new Set(filas.map((f) => String(f.secuencial ?? "")).filter(Boolean))];
+  const ids = [...new Set(filas.map((f) => Number(f.switch_factura_id)).filter((n) => Number.isFinite(n) && n > 0))];
+  if (empresas.length === 0 || (secuenciales.length === 0 && ids.length === 0)) return out;
+  type Fila = { id: number; empresa_key: string; secuencial: string | null; switch_factura_id: number | null; cajas: number | null };
+  const leer = (col: "secuencial" | "switch_factura_id", valores: ReadonlyArray<string | number>) =>
+    valores.length === 0
+      ? Promise.resolve([] as Fila[])
+      : leerTodoPaginado<Fila>(`guias_etiquetas (bultos, ${col})`, (pedirCount, desde, hasta) =>
+          supabaseServer
+            .from("guias_etiquetas")
+            .select("id, empresa_key, secuencial, switch_factura_id, cajas", pedirCount ? { count: "exact" } : {})
+            .in("empresa_key", empresas)
+            .in(col, [...valores])
+            .or("deleted.is.null,deleted.eq.false")
+            .order("id", { ascending: true })
+            .range(desde, hasta),
+        );
+  const [porSec, porId] = await Promise.all([leer("secuencial", secuenciales), leer("switch_factura_id", ids)]);
+  const vistas = new Set<number>();
+  for (const e of [...porSec, ...porId]) {
+    if (vistas.has(e.id)) continue;
+    vistas.add(e.id);
+    const cajas = Number(e.cajas ?? 0);
+    if (!(cajas > 0)) continue;
+    if (e.secuencial) out.set(`${e.empresa_key}|${e.secuencial}`, (out.get(`${e.empresa_key}|${e.secuencial}`) ?? 0) + cajas);
+    if (e.switch_factura_id != null) out.set(`${e.empresa_key}|#${e.switch_factura_id}`, (out.get(`${e.empresa_key}|#${e.switch_factura_id}`) ?? 0) + cajas);
+  }
+  return out;
+}
+
 export async function bultosDelPedido(
-  filas: ReadonlyArray<{ empresa_key: string; pedido_referencia?: string | null }>,
-): Promise<(f: { empresa_key: string; pedido_referencia?: string | null }) => { pedidoBultos?: number; pedidoPreparadoPor?: string | null; pedidoFacturas?: number }> {
+  filas: ReadonlyArray<FacturaParaBultos>,
+): Promise<(f: FacturaParaBultos) => BultosDelPedido> {
   const idDe = pedidoDeReferencia;
   const ids = [...new Set(filas.map((f) => idDe(f.pedido_referencia)).filter((n): n is number => n != null))];
   const porClave = new Map<string, { bultos: number; preparado_por: string | null }>();
@@ -28,8 +76,8 @@ export async function bultosDelPedido(
       .in("pedido_switch_id", ids)
       .in("estado", ["preparado", "recibido"]);
     if (error) console.error("[guias/bultos-del-pedido] bultos del pedido:", error.message);
-    for (const r of (data ?? []) as Array<{ empresa_key: string; pedido_switch_id: number; bultos: number; preparado_por: string | null }>) {
-      if (r.bultos != null) porClave.set(`${r.empresa_key}|${r.pedido_switch_id}`, r);
+    for (const r of (data ?? []) as Array<{ empresa_key: string; pedido_switch_id: number; bultos: number | null; preparado_por: string | null }>) {
+      if (r.bultos != null && r.bultos > 0) porClave.set(`${r.empresa_key}|${r.pedido_switch_id}`, { bultos: r.bultos, preparado_por: r.preparado_por });
     }
   }
   // Revisión 110 · 61: ¿en cuántas facturas se partió el pedido? (0 casos el
@@ -49,12 +97,27 @@ export async function bultosDelPedido(
       facturasPorPedido.set(k, (facturasPorPedido.get(k) ?? 0) + 1);
     }
   }
+  // Las etiquetas, solo para las facturas cuyo pedido no trajo bultos.
+  let deEtiquetas = new Map<string, number>();
+  if (BULTOS_DE_LA_ETIQUETA_2026_11) {
+    const sinPedido = filas.filter((f) => !porClave.has(`${f.empresa_key}|${idDe(f.pedido_referencia)}`));
+    try {
+      deEtiquetas = await cajasDeEtiquetas(sinPedido);
+    } catch (e) {
+      console.error("[guias/bultos-del-pedido] etiquetas:", e instanceof Error ? e.message : String(e));
+    }
+  }
   return (f) => {
     const k = `${f.empresa_key}|${idDe(f.pedido_referencia)}`;
     const r = porClave.get(k);
-    if (!r) return {};
-    return BULTOS_EN_EL_PEDIDO
-      ? { pedidoBultos: r.bultos, pedidoPreparadoPor: r.preparado_por, pedidoFacturas: Math.max(1, facturasPorPedido.get(k) ?? 1) }
-      : { pedidoBultos: r.bultos, pedidoPreparadoPor: r.preparado_por };
+    if (r) {
+      return BULTOS_EN_EL_PEDIDO
+        ? { pedidoBultos: r.bultos, pedidoPreparadoPor: r.preparado_por, pedidoFacturas: Math.max(1, facturasPorPedido.get(k) ?? 1) }
+        : { pedidoBultos: r.bultos, pedidoPreparadoPor: r.preparado_por };
+    }
+    const cajas =
+      (f.secuencial ? deEtiquetas.get(`${f.empresa_key}|${f.secuencial}`) : undefined) ??
+      (f.switch_factura_id != null ? deEtiquetas.get(`${f.empresa_key}|#${f.switch_factura_id}`) : undefined);
+    return cajas ? { pedidoBultos: cajas, bultosDeEtiqueta: true } : {};
   };
 }

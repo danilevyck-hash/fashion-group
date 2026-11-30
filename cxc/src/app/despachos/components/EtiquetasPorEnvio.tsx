@@ -1234,7 +1234,11 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
                                       {rango && rango.hasta >= rango.desde && (
                                         <div className="mt-1 text-xs tabular-nums text-gray-500">Bultos {textoRango(rango)}</div>
                                       )}
-                                      {f.pedidoBultos != null && BULTOS_EN_EL_PEDIDO && f.pedido ? (
+                                      {f.pedidoBultos != null && f.bultosDeEtiqueta ? (
+                                        <div data-bultos-del-pedido className="mt-1 max-w-[220px] text-xs text-gray-500">
+                                          Etiquetada · {f.pedidoBultos} {f.pedidoBultos === 1 ? "bulto" : "bultos"}
+                                        </div>
+                                      ) : f.pedidoBultos != null && BULTOS_EN_EL_PEDIDO && f.pedido ? (
                                         <div data-bultos-del-pedido className="mt-1 max-w-[220px] text-xs text-gray-500">
                                           {notaBultosDelPedido(f.pedido, f.pedidoBultos, f.pedidoFacturas ?? 1).nota}
                                         </div>

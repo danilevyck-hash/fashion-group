@@ -15,6 +15,8 @@ export interface BultosDelPedido {
   pedidoBultos?: number;
   pedidoPreparadoPor?: string | null;
   pedidoFacturas?: number;
+  /** 30-nov-2026: el pedido no traía bultos y salieron de las etiquetas vivas de la factura. */
+  bultosDeEtiqueta?: boolean;
 }
 
 /**

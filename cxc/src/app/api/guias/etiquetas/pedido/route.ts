@@ -24,16 +24,19 @@ import type { BultosDelPedido } from "@/lib/guias/bultos-del-respaldo";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/** Los bultos del pedido de cada factura hallada. Falla ABIERTA: sin lectura, `{}`. */
+/**
+ * Los bultos de cada factura pedida: los de su pedido y, si el pedido no los
+ * trae, las cajas de sus etiquetas vivas. Falla ABIERTA: sin lectura, `{}`.
+ */
 async function bultosDe(empresa: string, pedidos: Record<string, string | null>): Promise<Record<string, BultosDelPedido>> {
-  const conPedido = Object.entries(pedidos).filter((e): e is [string, string] => !!e[1]);
-  if (conPedido.length === 0) return {};
+  const filas = Object.entries(pedidos).map(([id, p]) => ({ empresa_key: empresa, pedido_referencia: p, switch_factura_id: Number(id) }));
+  if (filas.length === 0) return {};
   try {
-    const de = await bultosDelPedido(conPedido.map(([, p]) => ({ empresa_key: empresa, pedido_referencia: p })));
+    const de = await bultosDelPedido(filas);
     const out: Record<string, BultosDelPedido> = {};
-    for (const [id, p] of conPedido) {
-      const b = de({ empresa_key: empresa, pedido_referencia: p });
-      if (b.pedidoBultos != null) out[id] = b;
+    for (const f of filas) {
+      const b = de(f);
+      if (b.pedidoBultos != null) out[String(f.switch_factura_id)] = b;
     }
     return out;
   } catch (e) {
