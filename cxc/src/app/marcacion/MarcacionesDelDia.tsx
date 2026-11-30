@@ -11,6 +11,10 @@ import { horaAmPm } from "@/lib/marcacion/marcacion";
 import { SIN_MARCAS_TODOS, TITULO_TODOS_DEL_DIA } from "@/lib/ui/marcacion-todos-del-dia-2026-11";
 import { COLUMNAS_DEL_DIA, MARCACIONES_POR_PERSONA, porPersona } from "@/lib/ui/marcaciones-por-persona-2026-11";
 import { ChipSelector } from "@/components/celular/BarraDeControles";
+import { LineaBuscarYCapsulas } from "@/components/filtros/FiltroA";
+import { VacioDeBusqueda } from "@/components/BuscadorDeLista";
+import { LIMPIAR_BUSQUEDA, VACIO_BUSQUEDA, filtrarPorTexto } from "@/lib/buscar-en-lista";
+import { MARCACIONES_BUSCADOR_2026_11 } from "@/lib/ui/marcaciones-buscador-2026-11";
 import { useUrlState } from "@/lib/hooks/useUrlState";
 import { PARAM_EMPRESA, TODAS, filtrarPorEmpresa, opcionesDeEmpresa } from "@/lib/asistencia/empresa-para-todo";
 import { APARTE_EN_EL_SELECTOR, FILTRO_FASHION_GROUP_2026_11, ROTULO_OTRAS } from "@/lib/ui/filtro-fashion-group-2026-11";
@@ -40,7 +44,16 @@ export default function MarcacionesDelDia() {
   const [abierta, setAbierta] = useState<string | null>(null);
   const [empresaUrl, setEmpresa] = useUrlState(PARAM_EMPRESA, TODAS);
   const empresa = OPCIONES_EMPRESA.some((o) => o.valor === empresaUrl) ? empresaUrl : TODAS;
-  const vistas = filas && FILTRO_FASHION_GROUP_2026_11 ? filtrarPorEmpresa(filas, empresa) : filas;
+  const [busqueda, setBusqueda] = useState("");
+  const deLaEmpresa = filas && FILTRO_FASHION_GROUP_2026_11 ? filtrarPorEmpresa(filas, empresa) : filas;
+  const vistas =
+    deLaEmpresa && MARCACIONES_BUSCADOR_2026_11
+      ? filtrarPorTexto(deLaEmpresa, busqueda, (f) => [f.nombre, f.codigo])
+      : deLaEmpresa;
+  const sinCoincidencias = !!deLaEmpresa?.length && vistas?.length === 0;
+  const chipEmpresa = FILTRO_FASHION_GROUP_2026_11 && (
+    <ChipSelector rotulo="Empresa" soloValor valor={empresa} opciones={OPCIONES_EMPRESA} onCambiar={setEmpresa} />
+  );
 
   useEffect(() => {
     let vivo = true;
@@ -64,15 +77,22 @@ export default function MarcacionesDelDia() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="text-[17px] font-semibold">{TITULO_TODOS_DEL_DIA}</h2>
         <div className="flex min-w-0 items-center gap-2">
-          {FILTRO_FASHION_GROUP_2026_11 && (
-            <ChipSelector rotulo="Empresa" soloValor valor={empresa} opciones={OPCIONES_EMPRESA} onCambiar={setEmpresa} />
-          )}
+          {!MARCACIONES_BUSCADOR_2026_11 && chipEmpresa}
           <SelectorDia />
         </div>
       </div>
+      {/* El buscador «donde siempre»: el MISMO de Asistencia › Reporte, con la empresa a la derecha. */}
+      {MARCACIONES_BUSCADOR_2026_11 && (
+        <LineaBuscarYCapsulas className="mb-3 w-full" busqueda={busqueda} onBuscar={setBusqueda} placeholder="Buscar colaborador">
+          {chipEmpresa}
+        </LineaBuscarYCapsulas>
+      )}
       {error && <p className="py-4 text-[14px] text-gray-600">{error}</p>}
       {!error && filas === null && <p className="py-4 text-[14px] text-gray-500">Cargando…</p>}
-      {!error && vistas?.length === 0 && <p className="py-6 text-center text-[15px] text-gray-500">{SIN_MARCAS_TODOS}</p>}
+      {!error && sinCoincidencias && (
+        <VacioDeBusqueda texto={VACIO_BUSQUEDA} onLimpiar={() => setBusqueda("")} rotulo={LIMPIAR_BUSQUEDA} />
+      )}
+      {!error && !sinCoincidencias && vistas?.length === 0 && <p className="py-6 text-center text-[15px] text-gray-500">{SIN_MARCAS_TODOS}</p>}
       {MARCACIONES_POR_PERSONA && !error && vistas && vistas.length > 0 && (
         <div data-por-persona className="text-[15px] tabular-nums">
           {/* Un renglón por persona: en el celular el nombre arriba y sus horas
