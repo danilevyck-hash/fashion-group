@@ -53,7 +53,8 @@ import {
 import { enParalelo } from "@/lib/switch-api/en-paralelo";
 import { leerPausaSwitch } from "@/lib/switch-api/pausa-io";
 import { textoPausa } from "@/lib/switch-api/pausa";
-import { encolarPedidoEnEspera } from "./pedidos-en-espera";
+import { encolarPedidoEnEspera, encolarPorSesion } from "./pedidos-en-espera";
+import { REINTENTO_POR_SESION_2026_12, TEXTO_EN_ESPERA, esErrorDeSesion } from "./reintento-por-sesion";
 import { type AvisoEnvio, hayQueDetenerse, textosDeAvisos } from "./switch-prevalidacion";
 import {
   DOCUMENTO_POR_DEFECTO,
@@ -88,7 +89,12 @@ const SKU_CONCURRENCIA = 4;
  * la tanda entera (su primer error se propaga) y el motor devuelva
  * `switch_caido`, igual que hacía el `return` temprano del bucle serial.
  */
-class SwitchCaidoError extends Error {}
+class SwitchCaidoError extends Error {
+  /** El choque fue con la SESIÓN de Switch (token inválido), no con el pedido. */
+  constructor(message: string, readonly sesion = false) {
+    super(message);
+  }
+}
 
 /** Lo que produce UNA línea: su error o su línea resuelta, más sus avisos. */
 interface ResolucionLinea {
@@ -179,6 +185,8 @@ export type EnvioResult =
   | { kind: "preorders"; count: number }
   | { kind: "ya_enviado"; detalle: string }
   | { kind: "switch_caido"; error: string }
+  /** Chocó con la sesión de Switch y quedó en la lista de espera (intento N). */
+  | { kind: "en_espera"; mensaje: string; intento: number }
   // «Pausar Switch»: no se llamó a Switch ni se escribió envío. El pedido quedó
   // en espera (`switch_pausa_pedidos`) y sale solo al terminar la pausa.
   | { kind: "en_pausa"; mensaje: string }
@@ -272,7 +280,7 @@ export async function enviarPedidoSwitch(p: EnvioParams): Promise<EnvioResult> {
       const msg = e instanceof Error ? e.message : String(e);
       // Aborta la tanda entera (enParalelo propaga el primer error), igual que
       // el `return` temprano del bucle serial.
-      throw new SwitchCaidoError(`No se pudo consultar Switch (${msg}). Intenta de nuevo en unos minutos.`);
+      throw new SwitchCaidoError(`No se pudo consultar Switch (${msg}). Intenta de nuevo en unos minutos.`, esErrorDeSesion(e));
     }
     if (!articulo) {
       return { avisos: avisosItem, error: `SKU ${sku} no existe en Switch (${p.empresaKey})` };
@@ -333,7 +341,21 @@ export async function enviarPedidoSwitch(p: EnvioParams): Promise<EnvioResult> {
     // que el pedido conserva el orden de sus líneas.
     resoluciones = await enParalelo(p.items, SKU_CONCURRENCIA, resolverItem);
   } catch (e) {
-    if (e instanceof SwitchCaidoError) return { kind: "switch_caido", error: e.message };
+    if (e instanceof SwitchCaidoError) {
+      // 🔴 Reintento por sesión (`reintento-por-sesion.ts`): todavía no se anotó
+      // 'pendiente' ni se mandó nada → a la lista de espera, con tope.
+      if (e.sesion && REINTENTO_POR_SESION_2026_12 && !p.dry) {
+        const intento = await encolarPorSesion({
+          enviosTable: p.enviosTable,
+          orderId: p.orderId,
+          orderNumber: p.orderNumber,
+          documento,
+          auto: p.auto === true,
+        }).catch(() => null);
+        if (intento) return { kind: "en_espera", mensaje: TEXTO_EN_ESPERA, intento };
+      }
+      return { kind: "switch_caido", error: e.message };
+    }
     throw e;
   }
   for (const r of resoluciones) {

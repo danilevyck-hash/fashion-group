@@ -85,7 +85,8 @@ export default function ConfirmacionClient({ marca, orderId }: { marca: MarcaUiK
     ]);
     setOrder(oRes);
     setEnvio(eRes?.envio ?? null);
-    setEnEspera(eRes?.envio ? null : eRes?.enEspera ?? null);
+    // Una fila «error» vieja no tapa la espera (reintento por sesión).
+    setEnEspera(eRes?.envio && eRes.envio.estado !== "error" ? null : eRes?.enEspera ?? null);
   }, [cfg.api, orderId]);
 
   useEffect(() => { load(); }, [load]);

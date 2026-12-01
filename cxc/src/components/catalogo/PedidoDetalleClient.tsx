@@ -566,6 +566,10 @@ export default function PedidoDetalleClient({ marca }: { marca: MarcaUiKey }) {
         setSwitchEnvio({ estado: d.verificado ? "verificado" : "enviado", pedido_switch_id: d.pedidoSwitchId, numero_interno: d.numeroInterno, error_detalle: null, documento: d.documento ?? documento });
         setShowSwitchModal(false); setSwitchProblema(null);
         showToast(`Listo — ${tituloCreadoEnSwitch(normalizarDocumento(d.documento ?? documento)).toLowerCase()}: ${d.numeroInterno}`);
+      } else if (res.ok && d.enEspera) {
+        // Pausa o choque de sesión: quedó en espera y sale solo. No es un error.
+        setShowSwitchModal(false); setSwitchProblema(null);
+        showToast(String(d.mensaje || "En espera · sale en unos minutos"));
       } else if (d.ambiguo) {
         setSwitchEnvio({ estado: "enviado", pedido_switch_id: null, numero_interno: null, error_detalle: d.error, documento });
         setShowSwitchModal(false); setSwitchProblema(null);
