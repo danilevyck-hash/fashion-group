@@ -29,16 +29,16 @@ describe("Marketing por empresa", () => {
       columnaEmpresa: "No recuperable",
       etiquetaMonto: "A cobrar",
     });
-    // Karl Lagerfeld (Active Wear) sigue como antes.
-    expect(encabezadosC2("Active Wear", "Karl Lagerfeld")).toEqual({
-      columnaEmpresa: "Active Wear",
-      etiquetaMonto: "Karl Lagerfeld",
-    });
+    expect(encabezadosC2("Active Wear", "Active Wear").etiquetaMonto).toBe("A cobrar");
+    // Una unidad con nombre distinto a su empresa conserva el formato C2.
+    expect(encabezadosC2("Active Wear", "Otra")).toEqual({ columnaEmpresa: "Active Wear", etiquetaMonto: "Otra" });
   });
 
   it("los nombres viejos se siguen reconociendo (líneas congeladas y links guardados)", () => {
     expect(codigoDeNombreDeMarca("Tommy Hilfiger", [])).toBe("TH");
     expect(codigoDeNombreDeMarca("Reebok", [])).toBe("RBK");
+    expect(codigoDeNombreDeMarca("Karl Lagerfeld", [])).toBe("KL");
+    expect(nombreDeBloque("KL")).toBe("Active Wear");
     expect(codigoDeNombreDeMarca("Fashion Shoes", [])).toBe("FS");
     expect(bloqueDeSlug("tommy-hilfiger")).toBe("TH");
     expect(bloqueDeSlug("calvin-klein")).toBe("CK");

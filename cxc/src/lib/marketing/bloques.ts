@@ -82,7 +82,7 @@ export const MARCAS_BLOQUE: readonly MarcaBloque[] = MKT_POR_EMPRESA_2026_12
       { key: "TH", nombreFallback: "Fashion Wear", nombreAnterior: "Tommy Hilfiger" },
       { key: "FS", nombreFallback: "Fashion Shoes" },
       { key: "CK", nombreFallback: "Vistana", nombreAnterior: "Calvin Klein" },
-      { key: "KL", nombreFallback: "Karl Lagerfeld" },
+      { key: "KL", nombreFallback: "Active Wear", nombreAnterior: "Karl Lagerfeld" },
       { key: "RBK", nombreFallback: "Active Shoes", nombreAnterior: "Reebok" },
       { key: "J", nombreFallback: "Joystep", nombreAnterior: "Joybees" },
     ]
