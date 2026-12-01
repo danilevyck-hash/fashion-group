@@ -21,13 +21,14 @@
 //
 // 🔴 Ningún número ni cálculo cambia. Excel, PDF, comprobante y cierre siguen
 // con TODAS las columnas (`COLUMNAS_DINERO_PLANILLA`).
+// PRENDIDO el 1-dic-2026 (Daniel: «Sí al mockup planilla. Sí con esconder 0.»).
 // ⚠️ `false` = la tabla de siempre.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { CampoDineroPlanilla, ColumnaDineroPlanilla } from "@/lib/asistencia/columnas-dinero-planilla";
 import type { DiaLibreEnLinea } from "@/lib/asistencia/dia-libre-empresa";
 
-export const PLANILLA_UN_PANTALLAZO_2026_12 = false;
+export const PLANILLA_UN_PANTALLAZO_2026_12 = true;
 
 /** Encabezado corto (una línea) y el nombre completo para el `title`. */
 export const ROTULO_CORTO: Record<CampoDineroPlanilla, [corto: string, completo: string]> = {

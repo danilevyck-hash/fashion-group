@@ -23,8 +23,8 @@ const julio = {
 };
 
 describe("Planilla en un pantallazo", () => {
-  it("nace apagado", () => {
-    expect(PLANILLA_UN_PANTALLAZO_2026_12).toBe(false);
+  it("prendido el 1-dic-2026 (Daniel: «Sí con esconder 0»)", () => {
+    expect(PLANILLA_UN_PANTALLAZO_2026_12).toBe(true);
   });
 
   it("esconde solo las columnas en cero para TODOS, y nunca salario, bruto ni neto", () => {

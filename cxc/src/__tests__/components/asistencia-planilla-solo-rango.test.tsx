@@ -53,6 +53,13 @@ import PlanillaTab from "@/app/asistencia/PlanillaTab";
 // renderiza el componente suelto, sin el router de la app: este doble es el
 // mismo que ya usan los otros tests de Asistencia.
 let URL_PLANILLA = "";
+// 🔑 Estos casos prueban las casillas a mano (ISR y demás), que con la planilla
+// en un pantallazo se esconden si están en cero para todos («Ver todas» las
+// devuelve; candado `planilla-un-pantallazo*`). Aquí se miran todas.
+vi.mock("@/lib/ui/planilla-un-pantallazo-2026-12", async (orig) => ({
+  ...(await orig<object>()),
+  PLANILLA_UN_PANTALLAZO_2026_12: false,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn((u: string) => { URL_PLANILLA = String(u).split("?")[1] ?? ""; }),
