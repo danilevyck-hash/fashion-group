@@ -284,6 +284,7 @@ describe("1 — producción 11-ago-2026: ningún monto se mueve", () => {
     });
     expect(r.bloques.map((b) => b.key)).toEqual([
       "TH",
+      "FS",
       "CK",
       "KL",
       "RBK",
@@ -930,7 +931,7 @@ describe("barrido estático — una sola fuente de verdad", () => {
   });
 
   it("las 5 marcas están declaradas, y TODAS cierran solas — no hay grupos de cierre", () => {
-    expect(MARCAS_BLOQUE.map((m) => m.key)).toEqual(["TH", "CK", "KL", "RBK", "J"]);
+    expect(MARCAS_BLOQUE.map((m) => m.key)).toEqual(["TH", "FS", "CK", "KL", "RBK", "J"]);
     // Daniel (11-ago-2026): *"que sea por separado mejor no?"* — el concepto de
     // grupo de cierre no puede volver al módulo. Lo único que se conserva es el
     // mapeo legacy 'pvh' (CLAVE_LEGACY), que es histórico, no un grupo.
@@ -962,6 +963,6 @@ describe("barrido estático — una sola fuente de verdad", () => {
   it("el nombre de un bucket no se confunde con el de una marca", () => {
     expect(nombreDeBloque("multifashion")).toBe("Multifashion");
     expect(nombreDeBloque(SIN_BLOQUE)).toBe("Sin marca asignada");
-    expect(nombreDeBloque("TH")).toBe("Tommy Hilfiger");
+    expect(nombreDeBloque("TH")).toBe("Fashion Wear");
   });
 });

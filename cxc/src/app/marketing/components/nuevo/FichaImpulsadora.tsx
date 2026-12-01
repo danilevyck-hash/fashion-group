@@ -8,7 +8,7 @@
 // (POST /api/marketing/impulsadoras · PUT /api/marketing/impulsadoras/[id]).
 // ============================================================================
 
-import { MKT_IMPULSADORA_POR_MARCA_2026_12 } from "@/lib/ui/marketing-2026-12";
+import { fraseCortaDelCobroImpulsadora } from "@/lib/ui/marketing-2026-12";
 import { useEffect, useState } from "react";
 import VentanaCentrada from "@/components/ui/VentanaCentrada";
 import { useToast } from "@/components/ToastSystem";
@@ -193,7 +193,7 @@ export default function FichaImpulsadora({
             </div>
           </fieldset>
         )}
-        <p className="text-sm text-gray-500">{MKT_IMPULSADORA_POR_MARCA_2026_12 ? "Se cobra al 100 % a su marca; Reebok, al 50 %." : "Se cobra al 100 % a su marca."}</p>
+        <p className="text-sm text-gray-500">{fraseCortaDelCobroImpulsadora()}</p>
       </div>
     </VentanaCentrada>
   );

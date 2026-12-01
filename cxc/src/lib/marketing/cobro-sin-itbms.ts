@@ -21,10 +21,14 @@
 // Reebok, Joybees y Karl no cambian. `false` = lo de antes.
 // ============================================================================
 
+import { MKT_POR_EMPRESA_2026_12 } from "@/lib/ui/marketing-2026-12";
+
 export const MKT_COBRO_SIN_ITBMS_2026_12 = true;
 
 /** Marca → % que se le cobra de TODO (sin ITBMS). */
-export const COBRA_SIN_ITBMS: Readonly<Record<string, number>> = { TH: 50, CK: 50 };
+export const COBRA_SIN_ITBMS: Readonly<Record<string, number>> = MKT_POR_EMPRESA_2026_12
+  ? { TH: 50, FS: 50, CK: 50 } // Fashion Shoes = la MISMA regla que Fashion Wear (Daniel, 1-dic-2026)
+  : { TH: 50, CK: 50 };
 
 /** 1-dic-2026 a las 00:00 de Panamá (UTC−5). */
 export const COBRO_SIN_ITBMS_DESDE = "2026-12-01T05:00:00.000Z";

@@ -228,11 +228,11 @@ describe("0. la regla pura: una marca no se pregunta, dos sí", () => {
       { periodoId: CK_ABIERTO, proveedorKey: "CK" },
     ]);
     expect(m.map((x) => x.proveedorKey)).toEqual(["TH", "CK"]);
-    expect(m.map((x) => x.nombre)).toEqual(["Tommy Hilfiger", "Calvin Klein"]);
+    expect(m.map((x) => x.nombre)).toEqual(["Fashion Wear", "Vistana"]);
   });
 
   it("una clave desconocida no se adivina: se lee tal cual", () => {
-    expect(nombreDeMarcaAbierta("TH")).toBe("Tommy Hilfiger");
+    expect(nombreDeMarcaAbierta("TH")).toBe("Fashion Wear");
     expect(nombreDeMarcaAbierta("pvh")).toBe("PVH");
     expect(nombreDeMarcaAbierta("XYZ")).toBe("XYZ");
     expect(nombreDeMarcaAbierta("")).toBe("");
@@ -337,7 +337,7 @@ describe("2. DOS marcas abiertas: se pregunta, y el sello es la elegida", () => 
     const { GET } = await import("@/app/api/marketing/tienda/[codigo]/fotos/marcas/route");
     const res = await GET({} as never, { params: { codigo: "D-118" } });
     const body = (await res.json()) as { marcas: MarcaAbiertaDeLaTienda[]; hayQueElegir: boolean };
-    expect(body.marcas.map((m) => m.nombre)).toEqual(["Tommy Hilfiger", "Calvin Klein"]);
+    expect(body.marcas.map((m) => m.nombre)).toEqual(["Fashion Wear", "Vistana"]);
     expect(body.hayQueElegir).toBe(true);
   });
 

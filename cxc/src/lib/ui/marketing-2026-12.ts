@@ -40,6 +40,17 @@ export const MKT_FOTOS_OBLIGATORIAS_2026_12 = true;
 
 export const MKT_IMPULSADORA_POR_MARCA_2026_12 = true;
 
+/**
+ * 🔴 MARKETING POR EMPRESA (1-dic-2026, Daniel). La unidad del cobro pasa a
+ * llamarse como la EMPRESA: Tommy → Fashion Wear · Calvin → Vistana · Reebok →
+ * Active Shoes · Joybees → Joystep, y nace Fashion Shoes (`FS`, en cero, misma
+ * regla que Fashion Wear). El nombre vive en `mk_marcas.nombre` (migración
+ * `20270212120000`); los CÓDIGOS (TH, CK, RBK, J) no cambian, así que reglas,
+ * sellos, rutas y ZIP siguen igual. Esto prende lo que vive en el código: FS en
+ * las listas, los nombres de respaldo y las frases. `false` = lo de antes.
+ */
+export const MKT_POR_EMPRESA_2026_12 = true;
+
 export const PCT_IMPULSADORA_POR_MARCA: Readonly<Record<string, number>> = {
   RBK: 50,
 };
@@ -51,10 +62,17 @@ export function pctImpulsadoraDeMarca(codigoMarca: string | null | undefined): n
   return pct === undefined ? null : pct;
 }
 
+/** La frase de la ficha de la impulsadora. */
+export function fraseCortaDelCobroImpulsadora(): string {
+  return MKT_IMPULSADORA_POR_MARCA_2026_12
+    ? `Se cobra al 100 % a su marca; ${MKT_POR_EMPRESA_2026_12 ? "Active Shoes" : "Reebok"}, al 50 %.`
+    : "Se cobra al 100 % a su marca.";
+}
+
 /** La frase de la pestaña Impulsadoras. */
 export function fraseDelCobroImpulsadoras(): string {
   return MKT_IMPULSADORA_POR_MARCA_2026_12
-    ? "Cada impulsadora se cobra al 100 % a su marca; Reebok, al 50 %."
+    ? `Cada impulsadora se cobra al 100 % a su marca; ${MKT_POR_EMPRESA_2026_12 ? "Active Shoes" : "Reebok"}, al 50 %.`
     : "Cada impulsadora se cobra al 100 % a su marca.";
 }
 

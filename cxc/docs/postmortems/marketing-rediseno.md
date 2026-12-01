@@ -1189,3 +1189,16 @@ Angela subió fotos desde «Editar factura» y al reabrirla solo veía «Agregar
 
 - **Arreglo (#962)**: la foto del gasto se cuelga de SU factura como `foto_instalacion` (el CHECK ya lo permitía y el ZIP ya la pone en la carpeta del gasto, con o sin período). «Editar factura» muestra las que tiene (miniatura, tocar para ver, «Quitar» con «Deshacer» 5 s) y la fila de Gastos dice «· N fotos». La puerta de fotos de la tienda volvió a como estaba.
 - **Las 4 de Angela** (Daniel: «sí»): migración `20270213120000_mk_fotos_del_gasto_angela.sql`, aplicada. Por la hora (~3 s tras guardar cada factura): 0000007996 ← las dos «WhatsApp Image» (15:41:03 y 15:41:55), 0000008065 ← «habaldor» 15:46:19, 0000008235 ← «habaldor» 15:49:26. Medido después: no queda ninguna foto de tienda sin factura ni proyecto subida desde que entró #956.
+
+## 1-dic-2026 — Marketing por EMPRESA (`MKT_POR_EMPRESA_2026_12`)
+
+Daniel (1-dic-2026, aprobado): *Marketing se organiza por EMPRESA, no por marca.* Tommy → **Fashion Wear** · (nueva) **Fashion Shoes**, en cero · Reebok → **Active Shoes** · Calvin → **Vistana** · Joybees → **Joystep**. Fashion Shoes cobra con **la MISMA regla que Fashion Wear** (Daniel: «sí»).
+
+- **Solo cambia el nombre**: vive en `mk_marcas.nombre` (migración `20270214120000_mk_marketing_por_empresa.sql`: 5 UPDATE + Fashion Shoes `FS`/`fashion_shoes`/externa + su período abierto «Desde el 1 dic 2026»). Los códigos TH · CK · RBK · J no cambian: reglas, sellos, ZIP, rutas y candados siguen leyéndolos. La empresa que paga ya coincidía (`empresa_codigo`). Karl Lagerfeld (KL) → **Active Wear** (Daniel: «sí», 1-dic-2026).
+- **En el código** (`false` = lo de antes): `FS` en `MARCAS_BLOQUE` (sin clave vieja: no hereda el `'pvh'` de mid 2026) y en `COBRA_SIN_ITBMS` (TH, FS, CK al 50 % sin ITBMS); nombres de respaldo con el de la empresa, y el nombre anterior se sigue reconociendo (`nombreAnterior`: líneas congeladas y links `/marketing/tommy-hilfiger`); la impulsadora dice «Active Shoes, al 50 %». En el Excel C2, si la empresa y la unidad se llaman igual, las columnas son «No recuperable» · «A cobrar» (`encabezadosC2`), nunca «Fashion Wear · Fashion Wear».
+- **La historia no cambia de números**: el corte `COBRO_SIN_ITBMS_DESDE` sigue igual; mid 2026 solo cambia de nombre visible.
+- **Candado**: `src/__tests__/lib/marketing-por-empresa.test.ts`.
+
+### Lo que decía CLAUDE.md hasta el 1-dic-2026 (podado por espacio, verbatim)
+
+- 🔴 **Gastos y Cobro (27-nov-2026, `lib/ui/marketing-gastos-2026-11.ts`)**: 🩸 editar ya no borra la tienda (al editar viaja SOLO lo que cambió, `soloLoQueCambio`) · sin tienda = «General»; filtro «General» sin impulsadoras · «Anular» en la lista · tocar un gasto en «Cobro · Marca» abre «Editar factura». 📄 Postmortem › «27-nov» y «30-nov-2026».
