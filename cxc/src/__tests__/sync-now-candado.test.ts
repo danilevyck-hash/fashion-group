@@ -135,8 +135,11 @@ describe("lockKeyDe / config por módulo", () => {
     expect(moduloConfig("recibos").empresas).toContain("joystep");
     // Boston ENTRÓ a recibos el 27-jul-2026: trae sus cobros para su pestaña
     // aparte del CXC. Lo que no cambió es que su plata no es del grupo.
-    expect(moduloConfig("recibos").empresas).toContain("confecciones_boston");
-    expect(moduloConfig("facturas").empresas).toContain("confecciones_boston");
+    // 🔴 Desde el 1-dic-2026 «Actualizar» NUNCA la toca (Daniel: «Al hacer
+    // refresh, que sean de todas las empresas menos Boston»): la traen sus
+    // crons de la noche. Candado `boston-solo-de-noche.test.ts`.
+    expect(moduloConfig("recibos").empresas).not.toContain("confecciones_boston");
+    expect(moduloConfig("facturas").empresas).not.toContain("confecciones_boston");
     // Pero "Actualizar ahora" de estado de cuenta sigue siendo SOLO el grupo:
     // Boston cuesta ~20 min (1.951 clientes × 604 ms medidos) contra los 800 s
     // de techo de la función. Un botón que se muere a la mitad es peor que no

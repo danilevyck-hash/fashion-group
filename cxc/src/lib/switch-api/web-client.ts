@@ -24,6 +24,7 @@
 
 import { resolveSwitchEnvKey } from "./empresas";
 import { frenoDePausaSwitch } from "./pausa-io";
+import { EMPRESA_BOSTON_KEY, frenoHorarioBoston } from "./boston-horario";
 // El reconocedor del CSV de egresos vive con SU parser, no acá: acá solo se
 // baja el archivo. Una segunda copia de "¿esto es el CSV bueno?" es una que
 // alguien corrige y otra que se queda vieja.
@@ -95,6 +96,18 @@ function readWebConfig(empresaKey: string): WebConfig {
   return { baseUrl: baseUrl!.replace(/\/+$/, ""), user: user!, password: password! };
 }
 
+/** ¿La dirección es del panel de Boston? Por su variable de entorno, o por el
+ *  subdominio de siempre si la variable no está. */
+function esUrlDeBoston(url: string): boolean {
+  const base = process.env[`SWITCH_${resolveSwitchEnvKey(EMPRESA_BOSTON_KEY)}_API_URL`]?.replace(/\/+$/, "");
+  if (base && url.startsWith(base)) return true;
+  try {
+    return new URL(url).hostname.startsWith("confeccionesboston.");
+  } catch {
+    return false;
+  }
+}
+
 // ─── HTTP helpers (cookie jar manual) ────────────────────────────────────────
 
 function storeCookies(jar: Map<string, string>, res: Response): void {
@@ -118,6 +131,9 @@ async function webFetch(
   // 🔴 «Pausar Switch»: en pausa no se abre el panel (ni el login con
   // changesession=SI, que expulsa a Daniel). Lanza SwitchEnPausaError.
   await frenoDePausaSwitch();
+  // 🔴 Boston solo de 6 p. m. a 8 a. m. de Panamá (1-dic-2026): el panel de
+  // Boston se reconoce por su dirección. Lanza BostonFueraDeHorarioError.
+  if (esUrlDeBoston(url)) frenoHorarioBoston(EMPRESA_BOSTON_KEY);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {

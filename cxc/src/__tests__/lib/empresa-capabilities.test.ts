@@ -77,8 +77,10 @@ describe("EMPRESA_SYNC_CAPABILITIES es la fuente única", () => {
     // ofrecía la empresa. El comentario del archivo se consolaba con que "un
     // desfase solo produciría un 400 visible" — falso: no hay 400 que ver
     // cuando la opción no aparece en el menú.
-    expect(orden(SYNC_NOW_RECIBOS_OPCIONES.map((o) => o.empresa!))).toEqual(orden(RECIBOS_EMPRESA_KEYS));
-    expect(orden(SYNC_NOW_FACTURAS_OPCIONES.map((o) => o.empresa!))).toEqual(orden(empresasConFacturas()));
+    // Boston sale de las dos a propósito (1-dic-2026: «Actualizar» nunca la toca).
+    const sinBoston = (l: readonly string[]) => l.filter((k) => k !== "confecciones_boston");
+    expect(orden(SYNC_NOW_RECIBOS_OPCIONES.map((o) => o.empresa!))).toEqual(orden(sinBoston(RECIBOS_EMPRESA_KEYS)));
+    expect(orden(SYNC_NOW_FACTURAS_OPCIONES.map((o) => o.empresa!))).toEqual(orden(sinBoston(empresasConFacturas())));
   });
 });
 

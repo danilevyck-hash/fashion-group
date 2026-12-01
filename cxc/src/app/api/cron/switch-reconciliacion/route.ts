@@ -46,6 +46,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { NextRequest, NextResponse } from "next/server";
+import { empresasQueEntranAhora } from "@/lib/switch-api/boston-horario";
 import { respuestaSiSwitchEnPausa } from "@/lib/switch-api/pausa-cron";
 import { switchEnPausaOGracia } from "@/lib/switch-api/pausa-io";
 import { esCronDeSwitch } from "@/lib/switch-api/pausa";
@@ -175,7 +176,9 @@ function panamaDate(offsetDays = 0): string {
  */
 function expectedPairs(): Pair[] {
   const pairs: Pair[] = [];
-  for (const e of empresasConFacturas()) {
+  // 🔴 Boston solo de 6 p. m. a 8 a. m. de Panamá (1-dic-2026): de día no se
+  // reclama ni se recupera; lo trae su corrida de la noche.
+  for (const e of empresasQueEntranAhora(empresasConFacturas())) {
     pairs.push({ empresa: e, syncType: "facturas" });
     pairs.push({ empresa: e, syncType: "costo" });
   }
@@ -188,7 +191,7 @@ function expectedPairs(): Pair[] {
   // hasta el 30-jul-2026 esta reconciliación reintentaba boston/estadocuenta a
   // las 10:00, 14:00 y 18:00 y las tres corridas se morían igual, dejando las
   // filas en 'running' hasta que el run siguiente las cerraba con #atascado.
-  for (const e of empresasConEstadoCuentaEnCron()) {
+  for (const e of empresasQueEntranAhora(empresasConEstadoCuentaEnCron())) {
     pairs.push({ empresa: e, syncType: "estadocuenta" });
   }
   return pairs;
@@ -324,7 +327,7 @@ const COLATERAL_CRONS: ColateralCron[] = [
       const desde = panamaDate(-3);
       const hasta = panamaDate(0);
       const bad: string[] = [];
-      for (const empresaKey of empresasConFacturas()) {
+      for (const empresaKey of empresasQueEntranAhora(empresasConFacturas())) {
         try {
           await syncArticulosDiario(empresaKey, desde, hasta);
         } catch (err) {

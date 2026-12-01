@@ -158,8 +158,11 @@ describe("🔴 la tabla de recibos NO se vigila, y por eso esto vive en la regla
     // con 4 pasadas, un fallo se cura en horas. Solo suena si los pagos se
     // detienen un día entero. Si alguien bajara el cron a 1×/día, este número
     // cambia y hay que volver a medir el umbral.
+    // 🔴 Boston solo de 6 p. m. a 8 a. m. (1-dic-2026): le quedan 2 (02:50 y
+    // 18:15 de Panamá). Un fallo suelto sigue sin llegar a 24 h al mirarlo la
+    // reconciliación de las 5:00 a. m.: la de las 02:50 ya trajo los pagos.
     for (const e of empresasConRecibos()) {
-      expect(corridasPorDiaDelPar(e, "recibos"), `${e}: cambió el ritmo del cron`).toBe(4);
+      expect(corridasPorDiaDelPar(e, "recibos"), `${e}: cambió el ritmo del cron`).toBe(e === "confecciones_boston" ? 2 : 4);
     }
   });
 });

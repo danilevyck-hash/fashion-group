@@ -31,6 +31,7 @@
  */
 
 import { leerPausaSwitch } from "@/lib/switch-api/pausa-io";
+import { sinBostonParaPersonas, TEXTO_HORARIO_BOSTON } from "@/lib/switch-api/boston-horario";
 import { textoPausa } from "@/lib/switch-api/pausa";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/requireRole";
@@ -245,6 +246,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (pausa) return NextResponse.json({ error: `${textoPausa(pausa)}.`, motivo: "pausa" }, { status: 423 });
   }
   let empresa: string | null = null;
+  // 🔴 «Actualizar» nunca toca Boston (1-dic-2026): lo trae su cron de la noche.
+  if (cfg.tocaSwitch && typeof body.empresa === "string" && sinBostonParaPersonas([body.empresa]).length === 0) {
+    return NextResponse.json({ error: `${TEXTO_HORARIO_BOSTON}.`, motivo: "boston" }, { status: 423 });
+  }
   if (cfg.empresas) {
     empresa = typeof body.empresa === "string" ? body.empresa : "";
     if (!empresa || !cfg.empresas.includes(empresa)) {
