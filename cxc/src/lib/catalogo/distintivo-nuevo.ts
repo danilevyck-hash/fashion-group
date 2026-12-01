@@ -71,6 +71,8 @@ async function leerNuevos(empresaKey: string): Promise<string[]> {
       db.from("switch_ingresos_mercancia")
         .select("codigo_articulo,fecha", pedirCount ? { count: "exact" } : {})
         .eq("empresa_key", empresaKey)
+        // Cantidad 0 = renglón ANULADO por una salida (`ingresos-anulaciones.ts`): no llegó.
+        .neq("cantidad", 0)
         .gte("fecha", desdeNuevo(hoy))
         .order("n_interno").order("linea")
         .range(a, b),

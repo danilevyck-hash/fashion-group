@@ -19,7 +19,7 @@
 //  7. Con el interruptor en `false`, todo como antes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import { readFileSync } from "fs";
 import path from "path";
 import {
@@ -190,6 +190,10 @@ describe("2 · Productos: el total es el del Resumen, y lo que falta se dice", (
   });
 
   it("🔴 la ruta: `totales.venta` es la suma del Resumen para la ventana, con el desglose", async () => {
+    // Fecha fija: desde el 1-dic el diciembre de 9999 entraba a la ventana del año.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-23T18:00:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     doble.rpcData = {
       ventas_dashboard_summary_v2: RESUMEN_2026,
       switch_top_descripciones_reciente: [

@@ -142,6 +142,9 @@ vi.mock("@/lib/supabase-server", () => {
 
 // ─── Doble del login web ─────────────────────────────────────────────────────
 let csvsDevueltos = { detalleCsv: DETALLE_OK, resumenCsv: RESUMEN_OK };
+const HDR_AJUSTES =
+  "FECHA;N.INTERNO; TIPO  AJUSTE ;OBSERVACION;SUCURSAL;CODIGO;DESCRIPCION;REFERENCIA; CODIGO  BARRA ;CANTIDAD;COSTO; TOTAL  COSTO ";
+let ajustesCsv = HDR_AJUSTES;
 let loginFalla = false;
 const sesionesCerradas: string[] = [];
 const rangosPedidos: { desde: string; hasta: string }[] = [];
@@ -155,6 +158,7 @@ vi.mock("@/lib/switch-api/web-client", () => ({
     rangosPedidos.push({ desde, hasta });
     return { ...csvsDevueltos, rondas: { detalle: 1, resumen: 1 }, archivos: { detalle: "a", resumen: "b" } };
   }),
+  fetchAjustesInventario: vi.fn(async () => ajustesCsv),
   cerrarSesionWeb: vi.fn(async (s: { empresaKey: string }) => {
     sesionesCerradas.push(s.empresaKey);
   }),
@@ -183,7 +187,47 @@ beforeEach(() => {
   guardadasEnVentana = [];
   ultimaFecha = "2026-08-07";
   csvsDevueltos = { detalleCsv: DETALLE_OK, resumenCsv: RESUMEN_OK };
+  ajustesCsv = HDR_AJUSTES;
   loginFalla = false;
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe("🩸 salidas que anulan una entrada (1-dic-2026): la 818 de Fashion Wear", () => {
+  const fx = (n: string) => fs.readFileSync(path.join(__dirname, "../fixtures", n), "utf8");
+  // El resumen de Switch topa la 818 en 1.000.000.000: no cuadra con su detalle.
+  const resumen818 = (otros: string[]) =>
+    csvResumen(...otros, "2026-11-29;19-000000818;PRINCIPAL; FASHION  WEAR,  INC ;1000000000.00;2.00;2.00;2000000000.00");
+  const detalleCon818 = () =>
+    [fx("ingresos-fw-818.csv").trimEnd(), det("19-000000900", "NB2568001", 60, "2026-11-28")].join("\n");
+
+  it("con el ajuste, la 818 sale del cuadre, se guarda en 0 y el resto cuadra como siempre", async () => {
+    csvsDevueltos = { detalleCsv: detalleCon818(), resumenCsv: resumen818([res("19-000000900", 60, "2026-11-28")]) };
+    ajustesCsv = fx("ajustes-salidas-reales.csv");
+    const r = await syncEmpresaIngresos("fashion_wear", undefined, "2026-11-30");
+    expect(r.ok).toBe(true);
+    expect(r.anulaciones).toHaveLength(42);
+    const f = filasEscritas();
+    expect(f.filter((x) => x.n_interno === "19-000000818").every((x) => x.cantidad === 0)).toBe(true);
+    expect(f.find((x) => x.n_interno === "19-000000900")?.cantidad).toBe(60);
+    expect(r.unidades).toBe(60);
+  });
+
+  it("sin el ajuste no se escribe NADA (cuadre roto y cantidad imposible)", async () => {
+    csvsDevueltos = { detalleCsv: detalleCon818(), resumenCsv: resumen818([res("19-000000900", 60, "2026-11-28")]) };
+    const r = await syncEmpresaIngresos("fashion_wear", undefined, "2026-11-30");
+    expect(r.ok).toBe(false);
+    expect(filasEscritas()).toHaveLength(0);
+  });
+
+  it("un documento a medio anular sigue cuadrando contra su resumen: si no da, no se escribe", async () => {
+    // El ajuste anula SOLO un renglón de la 818: la 818 no sale del cuadre y el tope la frena.
+    ajustesCsv = [HDR_AJUSTES, ...fx("ajustes-salidas-reales.csv").split("\n").filter((l) => l.includes("XW064440GE") && l.includes("1-000001949"))].join("\n");
+    csvsDevueltos = { detalleCsv: detalleCon818(), resumenCsv: resumen818([res("19-000000900", 60, "2026-11-28")]) };
+    const r = await syncEmpresaIngresos("fashion_wear", undefined, "2026-11-30");
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/NO CUADRA/);
+    expect(filasEscritas()).toHaveLength(0);
+  });
 });
 
 const filasEscritas = () =>

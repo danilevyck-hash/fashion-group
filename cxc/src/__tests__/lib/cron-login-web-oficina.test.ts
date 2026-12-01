@@ -93,6 +93,7 @@ const PUERTAS_LOGIN_WEB = [
   "fetchCarteraAntiguedad",
   "fetchEgresosVarios",
   "fetchIngresosMercancia",
+  "fetchAjustesInventario",
   "fetchExistenciaInventario",
   "syncExistenciaFisica",
   "syncEmpresaUtilidad",
