@@ -375,6 +375,12 @@ export interface GastoDelProveedor {
    * `undefined` (interruptor apagado) = como hoy.
    */
   cobrado?: boolean;
+  /**
+   * 🔴 LO QUE DICE EL COBRO (1-dic-2026): lo que se le cobra a la marca de esta
+   * factura según `resumenesDeCobro` (el mismo número de Por cobrar, el Excel y
+   * el ZIP; PVH sin ITBMS). `undefined` = la cuenta de antes (`montoDeLaMarca`).
+   */
+  aCobrar?: number;
 }
 
 /**
@@ -391,11 +397,23 @@ export function destinoDelGasto(
     tiendaNombre?: string | null;
     monto?: number;
     pctALaMarca?: number | null;
+    aCobrar?: number;
   },
   formatear: (n: number) => string = (n) => `$${n.toFixed(2)}`,
 ): string {
   const marca = String(g.marcaNombre ?? "").trim();
   const pct = Number(g.pctALaMarca);
+  if (marca.length > 0 && g.aCobrar !== undefined) {
+    // El número del cobro: se desglosa solo si de verdad se parte.
+    const total = Number(g.monto ?? 0);
+    if (g.aCobrar > 0 && g.aCobrar < round2(total)) {
+      return (
+        `${marca} ${formatear(g.aCobrar)} · ` +
+        `${ROTULO_A_CARGO_EMPRESA} ${formatear(round2(total - g.aCobrar))}`
+      );
+    }
+    return marca;
+  }
   if (marca.length > 0) {
     // Solo se desglosa cuando de verdad se parte: con 100 % o sin dato, la
     // frase es el nombre de la marca y nada más (sin datos repetidos).
@@ -431,10 +449,12 @@ export function montoRecobrado(g: {
   monto?: number;
   pctALaMarca?: number | null;
   cobrado?: boolean;
+  aCobrar?: number;
 }): number {
   if (String(g.marcaNombre ?? "").trim().length === 0) return 0;
   if (g.seReporta === false) return 0;
   if (g.cobrado === false) return 0;
+  if (g.aCobrar !== undefined) return g.aCobrar;
   return montoDeLaMarca(Number(g.monto ?? 0), g.pctALaMarca);
 }
 
@@ -445,6 +465,7 @@ export function montoPorCobrar(g: {
   monto?: number;
   pctALaMarca?: number | null;
   cobrado?: boolean;
+  aCobrar?: number;
 }): number {
   if (g.cobrado !== false) return 0;
   return montoRecobrado({ ...g, cobrado: undefined });
