@@ -461,6 +461,7 @@ Las reglas VIGENTES, en una o dos líneas cada una. 🔴 **Este archivo tiene qu
 - 🔴 **Impulsadoras (30-nov-2026, `MKT_IMPULSADORAS_2026_11`)**: el pago no pide comprobante; el sistema genera el «Comprobante de pago» CP-0001… por EMPRESA (`mk_comprobantes_pago`, migración `20270209120000` aplicada), fecha = fin del período, en el ZIP y la tarjeta; Nueva · Editar · Desactivar. La tienda no ofrece «GENERAL» (131468, `CODIGOS_FUERA_DE_TIENDA_MARKETING`). 📄 Postmortem › «30-nov-2026».
 - 🔴 **Impulsadoras › «Empieza en» (30-nov-2026, `MKT_IMPULSADORAS_EMPIEZA_EN_2026_11`)**: la tarjeta va de `empieza_en` al mes en curso (NULL = 4 meses); tocar un mes pendiente lo registra. 📄 Postmortem › «Empieza en».
 - 🔴 **Impulsadoras › «Cobrado · 15 dic» (30-nov-2026, `MKT_IMPULSADORAS_COBRADO_FECHA_2026_11`)**: el mes cobrado dice el `cerradoEn` de su cierre, en hora de Panamá, sin lectura nueva. 📄 Postmortem.
+- 🔴 **PVH sin ITBMS (1-dic-2026, `cobro-sin-itbms.ts`)**: TH y CK al 50 %. 📄 Postmortem.
 - 🔴 **CONTABILIDAD ENTRA SOLO A MIRAR** (`lib/marketing/roles.ts`: `ROLES_MARKETING` lee, `ROLES_MARKETING_ESCRITURA` escribe; las rutas que escriben contestan 403).
 
 - 📄 **El período manda (23-sep), el celular, la foto de una tienda y escanear la factura (24-sep-2026)**: verbatim en el postmortem › «Lo que decía CLAUDE.md hasta el 8-oct-2026».

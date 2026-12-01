@@ -105,6 +105,14 @@ vi.mock("@/lib/supabase-server", () => ({
 }));
 
 // sharp comprime de verdad en producción; acá solo tiene que devolver bytes.
+// Este archivo cuida la ESTRUCTURA del ZIP con la regla de antes (total con
+// ITBMS). El cobro sin ITBMS de PVH (1-dic-2026) tiene su candado propio:
+// `marketing-cobro-sin-itbms.test.ts`.
+vi.mock("@/lib/marketing/cobro-sin-itbms", async (orig) => ({
+  ...(await orig<typeof import("@/lib/marketing/cobro-sin-itbms")>()),
+  pctSinItbms: () => null,
+}));
+
 vi.mock("sharp", () => ({
   default: () => ({
     rotate: function () {
@@ -281,7 +289,7 @@ async function rutas(buffer: Buffer): Promise<string[]> {
 }
 async function xlsxDelZip(buffer: Buffer): Promise<Buffer> {
   const z = await JSZip.loadAsync(buffer);
-  return z.file("resumen_gastos.xlsx")!.async("nodebuffer");
+  return z.file(/^00 · Resumen de gastos · .*\.xlsx$/)[0]!.async("nodebuffer");
 }
 function hojaResumenDeXlsx(xlsx: Buffer): string[][] {
   const wb = XLSX.read(xlsx, { type: "buffer" });
@@ -299,6 +307,18 @@ beforeEach(sembrar);
 
 // ────────────────────────────────────────────────────────────────────────────
 describe("ZIP por marca — el archivo", () => {
+  // 🔴 1-dic-2026, Daniel: «En los ZIP quiero que el Excel siempre esté de primero, arriba».
+  it("el Excel va PRIMERO: primera entrada del ZIP y primero por nombre (Finder)", async () => {
+    const r = await buildZipDeMarca({ marcaCodigo: "TH" });
+    const z = await JSZip.loadAsync(r.buffer);
+    const entradas = Object.keys(z.files);
+    expect(entradas[0]).toBe("00 · Resumen de gastos · Tommy Hilfiger.xlsx");
+    const porNombre = [...entradas, "0 Tienda/", "1 Tienda/", "3R Marketing/"].sort((a, b) =>
+      a.localeCompare(b, "es", { numeric: true }),
+    );
+    expect(porNombre[0]).toBe(entradas[0]);
+  });
+
   it("se llama <Marca> · <Período>.zip", async () => {
     const r = await buildZipDeMarca({ marcaCodigo: "TH", periodoId: P_CERRADO });
     expect(r.filename).toBe("Tommy Hilfiger · mid 2026.zip");
@@ -307,7 +327,7 @@ describe("ZIP por marca — el archivo", () => {
   it("trae la MISMA estructura que el ZIP global: resumen + <Cliente>/facturas + fotos", async () => {
     const r = await buildZipDeMarca({ marcaCodigo: "TH", periodoId: P_CERRADO });
     const paths = await rutas(r.buffer);
-    expect(paths).toContain("resumen_gastos.xlsx");
+    expect(paths).toContain("00 · Resumen de gastos · Tommy Hilfiger.xlsx");
     expect(paths.some((p) => p.startsWith("City Mall David/"))).toBe(true);
     expect(paths.some((p) => p.startsWith("City Mall David/"))).toBe(true);
     expect(r.carpetas).toEqual(["City Mall David"]);
@@ -814,7 +834,7 @@ describe("el ZIP de Multifashion", () => {
   it("trae SOLO lo de Multifashion, con la estructura de siempre", async () => {
     const r = await buildZipMultifashion();
     const paths = await rutas(r.buffer);
-    expect(paths).toContain("resumen_gastos.xlsx");
+    expect(paths.some((p) => /^00 · Resumen de gastos · .*\.xlsx$/.test(p))).toBe(true);
     expect(paths.some((p) => p.startsWith("Multifashion Holdings/"))).toBe(true);
     // Ni un gasto del grupo de marcas.
     expect(paths.some((p) => /letrero|vitrina|evento|impulsadora/.test(p))).toBe(false);
@@ -967,7 +987,7 @@ describe("ZIP por marca — plano (1-dic-2026)", () => {
     const paths = await rutas(r.buffer);
     if (process.env.MOSTRAR_ARBOL_ZIP) process.stderr.write(`${r.filename}\n  ${paths.join("\n  ")}\n`);
     for (const p of paths) expect(p.split("/").length).toBeLessThanOrEqual(2);
-    expect(paths).toContain("resumen_gastos.xlsx");
+    expect(paths).toContain("00 · Resumen de gastos · Tommy Hilfiger.xlsx");
     expect(paths).toContain("City Mall David/letrero-puesto.jpg");
     expect(paths.some((p) => p.startsWith("City Mall David/") && p.endsWith(".pdf"))).toBe(true);
   });

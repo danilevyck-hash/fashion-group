@@ -80,6 +80,27 @@ Comprobado contra el código de `main` (e696f4f3). Los PR entre paréntesis.
 
 ---
 
+## 1-dic-2026 — PVH cobra sin ITBMS, y el Excel va primero en el ZIP
+
+Daniel, 1-dic-2026 («sí»): *el cobro a Tommy y Calvin es el 50 % de TODO sin ITBMS, como pagaron el cierre mid 2026*. Y: *«En los ZIP quiero que el Excel siempre esté de primero, arriba»*.
+
+**Lo medido (solo lectura, producción, 1-dic-2026).** En «mid 2026» (el único cierre, `proveedor_key = 'pvh'`, `reporte` NULL) PVH pagó **Tommy $45.475,81** y **Calvin $22.629,48** = 50 % del subtotal de cada factura de proveedor (sin ITBMS; A.g. Display trae ITBMS 0 y total = subtotal × 1,15: se usa el subtotal) + 50 % de cada entrega de mobiliario, redondeando **una vez** sobre el total (redondeando línea por línea salen 3 y 5 centavos de más). Cobrando sobre el total faltaron $1.576,41 y $601,59. Ninguna factura de mid 2026 tenía % escrito (todas NULL = 100 % en el sistema).
+
+**La regla** (`src/lib/marketing/cobro-sin-itbms.ts`, `MKT_COBRO_SIN_ITBMS_2026_12 = true`, lista a mano `COBRA_SIN_ITBMS = { TH: 50, CK: 50 }`):
+- Factura de proveedor: % × subtotal × porción de la marca. Sin % escrito = 50; el **0 escrito** («No recuperable») sigue fuera; un % escrito manda (medido: en lo abierto de TH/CK no hay ningún 100 % escrito; hay 2 + 2 en 0 que siguen fuera, y 3 en 50).
+- Entrega de mobiliario: 50 % de su total (la empresa pone el otro 50 % en la columna de la empresa del Excel).
+- Pago de impulsadora: sin cambio (no lleva ITBMS, va al 100 %). Reebok, Joybees y Karl: sin cambio.
+- Redondeo como PVH: el total de la marca se redondea UNA vez y los centavos se reparten entre las líneas por el resto mayor (`repartirCentavos`): Σ líneas = total, y el SUM del Excel cuadra.
+- 🔴 **Cerrados antes del 1-dic-2026 no se mueven**: el cierre NO guarda el número (`cerrar-cobro.ts` recalcula al verlo), así que la regla mira `cerrado_en` (`COBRO_SIN_ITBMS_DESDE`, 00:00 de Panamá). Mid 2026 sigue en $94.104,43 / $46.462,14 en pantalla.
+
+**Dónde vale**: en `prepararDescargaDeMarca` (`zip-marca.ts`), que alimenta Por cobrar, Cobro · Marca, la lista de Gastos («A cobrar»), el cierre, el botón Excel y el ZIP. El Excel de esas marcas suma **Subtotal · ITBMS** antes de «Monto · <empresa> · <marca>» (`conItbms` en `zip-export.ts`). ⚠️ No lo leen la ficha de Proveedores («Recobrado»/«Por cobrar», `montoRecobrado`) ni la ficha de tienda: siguen con la cuenta de antes.
+
+**Por cobrar abierto, antes → después**: Tommy $23.705,55 → $18.186,06 · Calvin $15.086,19 → $12.354,29 (Reebok $8.645,19 y Joybees $1.540,00 iguales).
+
+**El Excel primero**: dentro del ZIP se llama `00 · Resumen de gastos · <Marca>.xlsx` (`nombreExcelDelZip`) y es la primera entrada; el «00» lo ordena antes que cualquier carpeta de tienda en el Finder, también las que empiezan con número. En el Explorador de Windows las carpetas van siempre arriba de los archivos: no hay forma razonable de cambiarlo desde el ZIP.
+
+Candados: `marketing-cobro-sin-itbms` (los documentos reales de mid 2026 dan $45.475,81 y $22.629,48 al centavo; las fechas de corte; las marcas que no cambian) · `marketing-excel-del-zip-candado` (fotos del Excel abierto de Tommy y Calvin sacadas de nuevo A PROPÓSITO: Subtotal · ITBMS y el 50 %; las del cerrado solo cambian el nombre del Excel) · `marketing-zip-marca` (el Excel es la primera entrada; la estructura con la regla de antes).
+
 ## 1. Lo que Daniel definió el 22-sep-2026 — ES LA ESPECIFICACIÓN
 
 **Tipos de gasto, tres:** factura del proveedor que hizo el trabajo (Impresora Comercial, Premium Paint, Boston cuando fabrica — NUNCA la marca) · mueble que sale de su bodega · pago mensual de impulsadora.
