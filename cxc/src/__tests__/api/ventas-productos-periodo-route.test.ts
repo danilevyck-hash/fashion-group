@@ -14,7 +14,7 @@
 //     esos números ya están publicados y no se pueden mover.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, onTestFinished } from "vitest";
 import { NextRequest } from "next/server";
 import { signSession } from "@/lib/session-cookie";
 
@@ -122,6 +122,10 @@ describe("previo=1 pide OTRA ventana: la del año anterior", () => {
 
 describe("cada período pide su propia ventana", () => {
   it("los cuatro dan cuatro rangos distintos", async () => {
+    // Fecha fija: en diciembre «en lo que va del año» y «últimos 12 meses» coinciden.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-03T18:18:00Z"));
+    onTestFinished(() => vi.useRealTimers());
     const rangos = new Set<string>();
     for (const p of ["ytd", "6m", "12m", "anio_pasado"]) {
       llamadas.length = 0;

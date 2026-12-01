@@ -161,7 +161,9 @@ async function leerIngresos(f: Filtro): Promise<{ filas: FilaIngreso[]; disponib
           supabaseServer
             .from("switch_ingresos_mercancia")
             .select(cols, pedirCount ? { count: "exact" } : {})
-            .in("empresa_key", [...REFERENCIA_EMPRESA_KEYS]),
+            .in("empresa_key", [...REFERENCIA_EMPRESA_KEYS])
+            // Cantidad 0 = renglón ANULADO por una salida (`ingresos-anulaciones.ts`): no es una llegada.
+            .neq("cantidad", 0),
           f,
           "codigo_articulo",
         )

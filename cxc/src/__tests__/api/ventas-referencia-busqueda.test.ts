@@ -153,6 +153,10 @@ vi.mock("@/lib/supabase-server", () => {
         filtros.push((r) => vals.includes(String(r[col])));
         return self;
       },
+      neq(col: string, v: unknown) {
+        filtros.push((r) => Number(r[col]) !== Number(v));
+        return self;
+      },
       like(col: string, pat: string) {
         const re = likeARegex(pat);
         filtros.push((r) => re.test(String(r[col])));

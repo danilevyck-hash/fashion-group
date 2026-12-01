@@ -819,14 +819,50 @@ function pareceCsvDeIngresos(csv: string): boolean {
   return primera.includes(";") && /FECHA/i.test(primera) && /N\.?INTERNO/i.test(primera);
 }
 
-/** Corre UNO de los dos acumuladores y devuelve su CSV. */
+/** Vacíos = "Todas"/"Todos", tal como vienen los <select> de la página de ingresos. */
+const INGRESOS_CAMPOS: Record<string, string> = {
+  sucursalId: "",
+  proveedorId: "",
+  search: "",
+  articulos: "[]",
+  marcas: "[]",
+  rubros: "[]",
+  subrubros: "[]",
+};
+
+/** Stock › Reportes › Ajuste de inventario (1-dic-2026): de aquí salen las SALIDAS
+ *  que anulan una entrada (`ingresos-anulaciones.ts`). Mismo acumulador y CSV con `;`. */
+const AJUSTES_PAGINA = "/reportes/ajusteinventario";
+const AJUSTES_EXPORT_DETALLE = "/reportes/stockajusteinventariodetalle";
+
+/** Baja el «Descargar Detalle» del reporte de ajuste de inventario (todas las
+ *  sucursales y tipos). NO parsea. */
+export async function fetchAjustesInventario(session: WebSession, desde: string, hasta: string): Promise<string> {
+  const { empresaKey, baseUrl, cookies } = session;
+  const { res, text } = await webFetch(`${baseUrl}${AJUSTES_PAGINA}`, cookies, { headers: { Accept: "text/html" } });
+  if (res.status !== 200) {
+    throw new SwitchWebError(empresaKey, "ajustes-pagina", `${AJUSTES_PAGINA} devolvió ${res.status}`);
+  }
+  const token = extractToken(text);
+  if (!token) throw new SwitchWebError(empresaKey, "ajustes-token", "no se encontró el _token del reporte de ajustes");
+  const r = await acumularIngresos(
+    session, AJUSTES_EXPORT_DETALLE, token, desde, hasta, "ajustes",
+    { sucursalId: "", tipoajuste: "" }, AJUSTES_PAGINA,
+  );
+  return r.csv;
+}
+
+/** Corre UNO de los acumuladores y devuelve su CSV. */
 async function acumularIngresos(
   session: WebSession,
   ruta: string,
   token: string,
   desde: string,
   hasta: string,
-  que: "detalle" | "resumen",
+  que: "detalle" | "resumen" | "ajustes",
+  /** Campos propios del reporte (los `<select>` de SU página) y la página que los da. */
+  campos: Record<string, string> = INGRESOS_CAMPOS,
+  pagina: string = INGRESOS_PAGINA,
 ): Promise<{ csv: string; rondas: number; archivo: string }> {
   const { empresaKey, baseUrl, cookies } = session;
   let key = 0;
@@ -839,14 +875,7 @@ async function acumularIngresos(
       chunk: String(INGRESOS_CHUNK),
       key: String(key),
       file,
-      // Vacíos = "Todas"/"Todos", tal como vienen los <select> de la página.
-      sucursalId: "",
-      proveedorId: "",
-      search: "",
-      articulos: "[]",
-      marcas: "[]",
-      rubros: "[]",
-      subrubros: "[]",
+      ...campos,
       desde,
       hasta,
       _token: token,
@@ -860,7 +889,7 @@ async function acumularIngresos(
         "X-Requested-With": "XMLHttpRequest",
         Accept: "application/json",
         Origin: baseUrl,
-        Referer: `${baseUrl}${INGRESOS_PAGINA}`,
+        Referer: `${baseUrl}${pagina}`,
       },
     });
 
