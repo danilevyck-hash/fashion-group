@@ -3692,3 +3692,16 @@ Daniel aprobó el mockup HOY vs RECOMENDACIÓN de Marcación (versión 2, la tab
 ## 🔴 Marcaciones, un día a la vez y solo admin (27-nov-2026)
 
 Daniel: ver por día y «del módulo marcaciones solamente para mí». La pestaña pide un solo día (`?dia=`, replace, por defecto `hoyPanama()`, ‹ › de a un día, nunca después de hoy; `MARCACIONES_UN_DIA` en `lib/ui/marcaciones-dia-2026-11.ts`, `SelectorDia`). Ya era solo `admin` desde el 25-sep-2026 (`MARCACIONES_ROLES`, pantalla y ruta); visitas de Asistencia en los 30 días previos: contabilidad 114, daniel 23, bodega 4, Alberto 0 (`visitas_modulo` anota el MÓDULO, no la pestaña). ⚠️ Hay dos admin: dejarla solo al usuario de Daniel queda por confirmar. Candado `marcaciones-un-dia.test.ts`.
+
+## 🔴 Planilla en un pantallazo (1-dic-2026)
+
+Daniel, con dos fotos de Fashion Wear 16–30 nov (corte 25-nov): *«ese renglón amarillo ensucia»* y *«no se aprecia bien la info, que se vea todo en un solo pantallazo»*. Aprobación, 1-dic-2026: *«Sí al mockup planilla. Sí con esconder 0.»* — **reemplaza la regla del 24-sep-2026 «Ninguna columna se pliega: la contadora las ve todas»**.
+
+- 🩸 Medido a 1440 px: la tabla medía 2.245 px en una caja de ~1.100; el nombre ocupaba dos tercios por «ver su asistencia ›» y el sello «Sus horas extra pagaron $24.16 de los $24.16 que debía; queda al día» en las 8 filas, y Préstamo, Terceros y el Neto quedaban fuera.
+- `PLANILLA_UN_PANTALLAZO_2026_12` (`lib/ui/planilla-un-pantallazo-2026-12.ts`), SOLO la pantalla de la computadora:
+  - las columnas en cero para TODOS en la quincena se esconden (`columnasDeLaPantalla`); nunca Salario, Bruto ni Neto; una casilla escrita (o un 0 en préstamo/terceros/mercancía, que es «no descontar») deja su columna a la vista; una línea dice cuántas y cuáles, con «Ver todas»;
+  - el sello del día libre sale solo si queda debiendo: «Día libre: debe $X» (`selloDiaLibreCorto`); el detalle sigue en «ver quiénes» y en el `title`;
+  - el nombre sin «ver su asistencia ›» (el nombre es el enlace), cortado con «…» y el código en el `title`; los sellos bajo el nombre;
+  - encabezados en una línea, abreviados (`ROTULO_CORTO`), nombre completo en el `title`; el pie dice «TOTAL · N».
+- Medido con el CSS real (barra lateral abierta): Fashion Wear cabe a 1280, 1440 y 1920; Vistana (con seguros) cabe a 1440 y a 1280 con la barra plegada.
+- 🔴 Ningún número ni cálculo cambia; Excel, PDF, comprobante y cierre siguen con `COLUMNAS_DINERO_PLANILLA` entera. Candados `planilla-un-pantallazo.test.ts` · `planilla-un-pantallazo-pantalla.test.tsx`.
