@@ -1,0 +1,14 @@
+/**
+ * Reclamos (1-dic-2026, Daniel). `false` = lo de antes.
+ *
+ *  · `RECLAMOS_ZIP_2026_12` — «Descargar ZIP», como en Marketing: primero el
+ *    Excel del reclamo («00 · Reclamo N.º … · <Proveedor>.xlsx») y sueltos al
+ *    lado la factura y las fotos, sin subcarpetas. Varios reclamos = una
+ *    carpeta por reclamo. Ruta `proveedor/[empresa]/descargar-zip`.
+ *
+ *  · `RECLAMOS_CC_FIJO_2026_12` — todo correo al proveedor sale con copia a
+ *    daniel@ e info@fashiongr.com, sin repetir si ya van en «Para» o «CC»
+ *    (`ccConCopiaFija` en `lib/reclamos/correo-proveedor.ts`).
+ */
+export const RECLAMOS_ZIP_2026_12 = true;
+export const RECLAMOS_CC_FIJO_2026_12 = true;

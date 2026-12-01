@@ -107,7 +107,7 @@ export async function candidatosDeReclamos(
       pedidos.push({
         bucket: FACTURA_BUCKET,
         path: r.factura_pdf_path,
-        nombre: nombreFactura(nro),
+        nombre: nombreFactura(nro, /\.[A-Za-z0-9]{1,5}$/.test(r.factura_pdf_path) ? extensionDe(r.factura_pdf_path) : "pdf"),
         clase: "factura",
         nroReclamo: nro,
       });

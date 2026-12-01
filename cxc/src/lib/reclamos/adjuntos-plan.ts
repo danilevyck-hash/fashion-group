@@ -65,9 +65,9 @@ export function nombreSeguro(nro: string | null | undefined): string {
   return limpio || "Reclamo";
 }
 
-/** `REC-2026-0026-factura.pdf` */
-export function nombreFactura(nroReclamo: string | null | undefined): string {
-  return `${nombreSeguro(nroReclamo)}-factura.pdf`;
+/** `REC-2026-0026-factura.pdf` — o `.jpg` si la factura es una FOTO (24-sep-2026). */
+export function nombreFactura(nroReclamo: string | null | undefined, ext = "pdf"): string {
+  return `${nombreSeguro(nroReclamo)}-factura.${String(ext || "pdf").replace(/^\./, "").toLowerCase() || "pdf"}`;
 }
 
 /** `REC-2026-0026-foto-1.jpg` — el índice es 1-based, en el orden de la ficha. */

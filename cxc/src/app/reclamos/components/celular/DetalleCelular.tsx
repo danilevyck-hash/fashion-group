@@ -41,7 +41,9 @@ import { motivoEnPantalla } from "@/lib/reclamos/texto";
 import { montoCel } from "@/lib/reclamos/celular";
 import { MARCAR_COBRADO } from "@/lib/reclamos/rotulos";
 import { calcSub, esPendiente, esActiveShoes, impLabel, itbmsLabel, reclamoTaxes } from "../constants";
-import { bajar, mandarAlProveedor, pedirLote, textoDelEnvio, type Descarga } from "../descargas";
+import { bajar, mandarAlProveedor, pedirLote, textoDelEnvio, EXTENSION, ROTULO, type Descarga } from "../descargas";
+import { RECLAMOS_ZIP_2026_12 } from "@/lib/ui/reclamos-2026-12";
+import { tituloDelReclamo } from "@/lib/reclamos/zip-reclamo";
 import type { Contacto, Foto, Reclamo } from "../types";
 import { BotonMas, CtaFija, FilaCel } from "./piezas";
 import {
@@ -124,8 +126,8 @@ export default function DetalleCelular({
     setOcupado(true);
     try {
       const blob = await pedirLote(current.empresa, tipo, [current.id]);
-      bajar(blob, `Reclamo-${current.nro_reclamo}-${hoyPanama()}.${tipo === "excel" ? "xlsx" : "pdf"}`);
-      showToast(`${tipo === "excel" ? "Excel" : "PDF"} descargado`);
+      bajar(blob, tipo === "zip" ? `${tituloDelReclamo(current.nro_reclamo, current.proveedor)}.zip` : `Reclamo-${current.nro_reclamo}-${hoyPanama()}.${EXTENSION[tipo]}`);
+      showToast(`${ROTULO[tipo]} descargado`);
       onReload?.();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "No se pudo armar el archivo. Intenta de nuevo.");
@@ -142,6 +144,7 @@ export default function DetalleCelular({
     ...(pendiente ? [{ label: "Enviar al proveedor", onClick: () => setHoja("correo") }] : []),
     { label: "Descargar en PDF", onClick: () => { void descargar("pdf"); } },
     { label: "Descargar en Excel", onClick: () => { void descargar("excel"); } },
+    ...(RECLAMOS_ZIP_2026_12 ? [{ label: "Descargar ZIP", onClick: () => { void descargar("zip"); } }] : []),
     ...(current.factura_pdf_url ? [{ label: "Ver la factura del proveedor", onClick: () => { void verFactura(); } }] : []),
     { label: "Editar", onClick: onStartEdit },
     ...(!pendiente ? [{ label: "Marcar como pendiente", onClick: onVolverAPorCobrar }] : []),

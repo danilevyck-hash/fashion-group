@@ -142,7 +142,7 @@ describe("el saludo del cobro usa el contacto cuando lo hay", () => {
 
   it("el mensaje de WhatsApp / copiar también, y sin inventar un nombre", () => {
     const src = sinComentarios(leer("src/app/cxc/page.tsx"));
-    expect(src).toMatch(/contacto \? `Estimado\/a \$\{contacto\},` : `Estimado\/a cliente,`/);
+    expect(src).toMatch(/contacto \? `Estimado \$\{contacto\},` : `Estimado cliente,`/);
   });
 
   it("🔴 en un correo COMPARTIDO por varios clientes no se saluda a ninguno", () => {

@@ -20,7 +20,9 @@ import { resumenViejos } from "@/lib/reclamos/viejos";
 import FotoBadge from "./FotoBadge";
 import EnviarProveedorModal from "./EnviarProveedorModal";
 import { facturasEnPantalla } from "@/lib/reclamos/facturas";
-import { bajar as descargar, pedirLote, type Descarga } from "./descargas";
+import { bajar as descargar, pedirLote, EXTENSION, ROTULO, type Descarga } from "./descargas";
+import { RECLAMOS_ZIP_2026_12 } from "@/lib/ui/reclamos-2026-12";
+import { tituloDelReclamo } from "@/lib/reclamos/zip-reclamo";
 import { diasDesde } from "@/lib/reclamos/dias";
 import { fechaDeCobro } from "@/lib/reclamos/portada";
 import { textoReclamado, estaReclamado } from "@/lib/reclamos/reclamado";
@@ -189,8 +191,8 @@ export default function EmpresaList({
     setBusy(tipo);
     try {
       const blob = await pedirLote(activeEmpresa, tipo, idsObjetivo);
-      descargar(blob, `Reclamos-${sufijo}-${nombreCorto}-${hoy}.${tipo === "excel" ? "xlsx" : "pdf"}`);
-      showToast(`${tipo === "excel" ? "Excel" : "PDF"} descargado — ${idsObjetivo.length} reclamo${idsObjetivo.length === 1 ? "" : "s"}`);
+      descargar(blob, `Reclamos-${sufijo}-${nombreCorto}-${hoy}.${EXTENSION[tipo]}`);
+      showToast(`${ROTULO[tipo]} descargado — ${idsObjetivo.length} reclamo${idsObjetivo.length === 1 ? "" : "s"}`);
       onReload();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "No se pudo armar el archivo. Intenta de nuevo.");
@@ -209,11 +211,11 @@ export default function EmpresaList({
         if (!res.ok) { const err = await res.json().catch(() => null); throw new Error(err?.error || "No se pudo armar el archivo. Intenta de nuevo."); }
         blob = await res.blob();
       } else {
-        blob = await pedirLote(activeEmpresa, "pdf", [r.id]);
+        blob = await pedirLote(activeEmpresa, tipo, [r.id]);
       }
       const safe = (r.nro_reclamo || "reclamo").replace(/[^A-Za-z0-9_-]+/g, "_");
-      descargar(blob, `Reclamo-${safe}.${tipo === "excel" ? "xlsx" : "pdf"}`);
-      showToast(`${tipo === "excel" ? "Excel" : "PDF"} de ${r.nro_reclamo} descargado`);
+      descargar(blob, tipo === "zip" ? `${tituloDelReclamo(r.nro_reclamo, r.proveedor)}.zip` : `Reclamo-${safe}.${EXTENSION[tipo]}`);
+      showToast(`${ROTULO[tipo]} de ${r.nro_reclamo} descargado`);
       onReload();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "No se pudo armar el archivo. Intenta de nuevo.");
@@ -262,6 +264,7 @@ export default function EmpresaList({
           ...(esPendiente(r) ? [{ label: "Enviar al proveedor", onClick: () => setMailRec(r) }] : []),
           { label: "Descargar en Excel", onClick: () => { void descargarUno(r, "excel"); } },
           { label: "Descargar en PDF", onClick: () => { void descargarUno(r, "pdf"); } },
+          ...(RECLAMOS_ZIP_2026_12 ? [{ label: "Descargar ZIP", onClick: () => { void descargarUno(r, "zip"); } }] : []),
           { label: "Editar", onClick: () => onEditReclamo(r.id) },
           ...(isAdmin ? [{ label: "Eliminar", onClick: () => onDeleteReclamo(r.id), destructive: true }] : []),
         ]}
@@ -328,11 +331,14 @@ export default function EmpresaList({
           {apple && idsObjetivo.length > 0 && (
             <>
               <button ref={descargaRef} onClick={() => setDescargaOpen((v) => !v)} disabled={busy !== null} aria-haspopup="menu" aria-expanded={descargaOpen} className={`${accion} gap-1`}>
-                {busy === "excel" ? "Armando el Excel…" : busy === "pdf" ? "Armando el PDF…" : "Descargar"} <span aria-hidden className="text-gray-400">⌄</span>
+                {busy === "excel" ? "Armando el Excel…" : busy === "pdf" ? "Armando el PDF…" : busy === "zip" ? "Armando el ZIP…" : "Descargar"} <span aria-hidden className="text-gray-400">⌄</span>
               </button>
               <DesplegableFlotante abierto={descargaOpen} anclaRef={descargaRef} onCerrar={() => setDescargaOpen(false)} role="menu" marca="reclamos-empresa-descargar" className="rounded-md border border-gray-200 bg-white shadow-lg py-1 min-w-[180px]">
                 <button role="menuitem" onClick={() => { setDescargaOpen(false); void descargarLote("excel"); }} className="block w-full text-left text-sm px-4 min-h-[44px] hover:bg-gray-50">Descargar en Excel</button>
                 <button role="menuitem" onClick={() => { setDescargaOpen(false); void descargarLote("pdf"); }} className="block w-full text-left text-sm px-4 min-h-[44px] hover:bg-gray-50">Descargar en PDF</button>
+                {RECLAMOS_ZIP_2026_12 && (
+                  <button role="menuitem" onClick={() => { setDescargaOpen(false); void descargarLote("zip"); }} className="block w-full text-left text-sm px-4 min-h-[44px] hover:bg-gray-50">Descargar ZIP</button>
+                )}
               </DesplegableFlotante>
             </>
           )}
@@ -340,6 +346,9 @@ export default function EmpresaList({
             <>
               <button onClick={() => descargarLote("excel")} disabled={busy !== null} className={accion}>{busy === "excel" ? "Armando el Excel…" : "Descargar Excel"}</button>
               <button onClick={() => descargarLote("pdf")} disabled={busy !== null} className={accion}>{busy === "pdf" ? "Armando el PDF…" : "Descargar PDF"}</button>
+              {RECLAMOS_ZIP_2026_12 && (
+                <button onClick={() => descargarLote("zip")} disabled={busy !== null} className={accion}>{busy === "zip" ? "Armando el ZIP…" : "Descargar ZIP"}</button>
+              )}
             </>
           )}
           {hasSelection && isAdmin && (

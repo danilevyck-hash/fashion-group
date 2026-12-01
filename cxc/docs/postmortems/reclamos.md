@@ -419,3 +419,10 @@ comprobante obligatorio) y que manda **las mismas filas**; el correo con el
 ## Gestos del teléfono (27-nov-2026)
 
 Deslizar a la izquierda elimina con «Deshacer» 5 s (admin; el mismo soft delete). Deslizar a la derecha abre «Cobrar» con el total puesto; no se ofrece en los cobrados y no cobra. 📄 diseno-y-ux.md › «Gestos del iPhone».
+
+## 1-dic-2026 — «Descargar ZIP» y la copia fija al proveedor
+
+- 🔴 **«Descargar ZIP» (`RECLAMOS_ZIP_2026_12`, prendido)**: en el detalle (computadora y celular), en el «···» de la fila y en las descargas de la lista. Trae primero el Excel del reclamo (`00 · Reclamo N.º <n> · <Proveedor>.xlsx`, el mismo `buildBulkReclamosExcel` del botón Excel) y, sueltos al lado, la factura (PDF o foto, con su extensión real) y las fotos, las mismas del correo (`candidatosDeReclamos`, achicadas). Varios reclamos = una carpeta por reclamo, sin subcarpetas; nombre repetido → « (2)». Ruta `proveedor/[empresa]/descargar-zip`; nombres en `lib/reclamos/zip-reclamo.ts`. Descargarlo marca «reclamado», como el Excel.
+- 🔴 **Copia fija (`RECLAMOS_CC_FIJO_2026_12`, prendido)**: todo correo al proveedor (`send-zip`, la única ruta que le escribe) lleva en CC a daniel@ e info@fashiongr.com, sin repetir si ya van en «Para» o «CC» (`ccConCopiaFija`).
+- 🔴 **«Estimado», nunca «Estimado/a», «Estimado(a)» ni «Estimada»** en ningún texto del sistema (Daniel, 1-dic-2026). Candado `saludo-estimado.test.ts`.
+- Candados `reclamos-zip-y-copia.test.ts` · `saludo-estimado.test.ts`.

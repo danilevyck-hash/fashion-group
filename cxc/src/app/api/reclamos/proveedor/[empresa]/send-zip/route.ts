@@ -17,6 +17,8 @@ import {
   repartirAdjuntos,
 } from "@/lib/reclamos/adjuntos-plan";
 import { hoyPanama } from "@/lib/fecha-panama";
+import { ccConCopiaFija } from "@/lib/reclamos/correo-proveedor";
+import { RECLAMOS_CC_FIJO_2026_12 } from "@/lib/ui/reclamos-2026-12";
 
 export const dynamic = "force-dynamic";
 // Bajar y achicar las fotos de un lote de reclamos toma más que armar un Excel.
@@ -80,14 +82,16 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
       return NextResponse.json({ error: `Correo inválido: ${invalid}` }, { status: 400 });
     }
     // CC opcional (uno o varios, separados por coma).
-    const ccList = (body.cc || "")
+    const ccEscrito = (body.cc || "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    const invalidCc = ccList.find((r) => !EMAIL_RE.test(r));
+    const invalidCc = ccEscrito.find((r) => !EMAIL_RE.test(r));
     if (invalidCc) {
       return NextResponse.json({ error: `Correo en copia inválido: ${invalidCc}` }, { status: 400 });
     }
+    // 🔴 Copia fija a daniel@ e info@ (1-dic-2026), sin repetir (`RECLAMOS_CC_FIJO_2026_12`).
+    const ccList = RECLAMOS_CC_FIJO_2026_12 ? ccConCopiaFija(recipients, ccEscrito) : ccEscrito;
     if (!subject) {
       return NextResponse.json({ error: "Falta el asunto." }, { status: 400 });
     }
