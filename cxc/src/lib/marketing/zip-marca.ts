@@ -2045,6 +2045,8 @@ export interface GastoDeLaLista {
   impulsadoraId: string | null;
   impulsadoraMes: string | null;
   periodoId: string | null;
+  /** Cuántas fotos del gasto (`foto_instalacion`) tiene la factura (1-dic-2026). */
+  fotos?: number;
 }
 
 export interface MarketingDelCobro {
@@ -2101,7 +2103,13 @@ async function listaDeGastos(
   abiertos: ReadonlyArray<ResumenDelCobro>,
   cerrados: ReadonlyArray<ResumenDelCobro>,
 ): Promise<GastoDeLaLista[]> {
-  const [, , factRes, fmRes, proyRes, marcasRes, entRes] = ctx.tablas!;
+  const [, , factRes, fmRes, proyRes, marcasRes, entRes, adjRes] = ctx.tablas!;
+  const fotosPorFactura = new Map<string, number>();
+  for (const a of (adjRes.data ?? []) as AdjuntoFila[]) {
+    if (a.tipo === "foto_instalacion" && a.factura_id) {
+      fotosPorFactura.set(String(a.factura_id), (fotosPorFactura.get(String(a.factura_id)) ?? 0) + 1);
+    }
+  }
   const facturas = (factRes.data ?? []) as FacturaFila[];
   const fm = (fmRes.data ?? []) as Array<{ factura_id: string; marca_id: string }>;
   const proyectos = new Map(((proyRes.data ?? []) as ProyectoFila[]).map((p) => [String(p.id), p]));
@@ -2174,6 +2182,7 @@ async function listaDeGastos(
       impulsadoraId: f.impulsadora_id ? String(f.impulsadora_id) : null,
       impulsadoraMes: f.impulsadora_mes ? txt(f.impulsadora_mes).slice(0, 7) : null,
       periodoId: z?.periodoId ?? null,
+      fotos: f.impulsadora_id ? 0 : (fotosPorFactura.get(String(f.id)) ?? 0),
     });
   }
   for (const e of entregas) {

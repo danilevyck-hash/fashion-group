@@ -3,10 +3,12 @@
  * Daniel: «Cada factura o gasto debe de tener foto; impulsadora no».
  *
  *   · «＋ Gasto» (factura) y «Editar factura» llevan el campo «Fotos».
- *   · Las fotos van a la TIENDA del gasto (o «General») por la puerta de
- *     Mobiliario, con el id de su factura (el servidor las sella a su período).
+ *   · Las fotos quedan COLGADAS DE SU FACTURA (`foto_instalacion`): Editar las
+ *     vuelve a mostrar y el ZIP las lleva en la carpeta del gasto. 🩸 Angela,
+ *     factura 0000008065: quedaron como foto de «General» sin factura ni
+ *     período, Editar no las mostraba y no salían en el ZIP.
  *   · El pago de impulsadora NO lleva fotos.
- *   · Obligatorias solo con `MKT_FOTOS_OBLIGATORIAS_2026_12` (hoy apagado).
+ *   · Factura de proveedor NUEVA sin foto no se guarda (`MKT_FOTOS_OBLIGATORIAS_2026_12`).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
@@ -87,7 +89,6 @@ beforeEach(() => {
       const json = (b: unknown) => ({ ok: true, status: 200, json: async () => b });
       if (url.includes("check-duplicate")) return json({ existe: false, facturas: [] });
       if (url.includes("/upload-url")) return json({ uploadUrl: "https://storage.local/x", path: "tienda/D-170/1_x.jpg" });
-      if (url.includes("/fotos")) return json({ id: "adj-f" });
       if (url.includes("/api/marketing/adjuntos")) return json({ id: "adj-1" });
       if (url.includes("/api/marketing/ia/leer-factura")) return json(IA);
       if (url.includes("/api/marketing/facturas/proveedores")) return json({ proveedores: [] });
@@ -102,6 +103,9 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+const registrosDeFoto = () =>
+  llamadas.filter((l) => l.metodo === "POST" && l.url.endsWith("/api/marketing/adjuntos") && l.cuerpo?.tipo === "foto_instalacion");
 
 const foto = (n: string) => new File([new Uint8Array(9000)], n, { type: "image/jpeg" });
 
@@ -144,11 +148,10 @@ describe("las fotos del gasto · «＋ Gasto»", () => {
     expect(screen.getByText("a.jpg")).toBeTruthy();
     expect(screen.getByText("b.jpg")).toBeTruthy();
     fireEvent.click(screen.getByText("Guardar factura"));
-    await waitFor(() =>
-      expect(llamadas.filter((l) => l.metodo === "POST" && l.url.includes("/api/marketing/tienda/D-170/fotos"))).toHaveLength(2),
-    );
-    const registro = llamadas.find((l) => l.url.includes("/api/marketing/tienda/D-170/fotos"))!;
-    expect(registro.cuerpo).toMatchObject({ facturaId: "f-1" });
+    await waitFor(() => expect(registrosDeFoto()).toHaveLength(2));
+    expect(registrosDeFoto()[0].cuerpo).toMatchObject({ facturaId: "f-1", tipo: "foto_instalacion", url: "tienda/D-170/1_x.jpg" });
+    // Nada por la puerta de fotos de la TIENDA (sin factura): ahí se perdían.
+    expect(llamadas.some((l) => l.url.includes("/tienda/"))).toBe(false);
     // La factura viajó CON sus fotos (ya en el cajón), para que el servidor pueda exigirlas.
     const post = llamadas.find((l) => l.metodo === "POST" && l.url.endsWith("/api/marketing/facturas"))!;
     expect(post.cuerpo?.fotos).toEqual(["tienda/D-170/1_x.jpg", "tienda/D-170/1_x.jpg"]);
@@ -195,11 +198,8 @@ describe("las fotos del gasto · «Editar factura»", () => {
     await waitFor(() => expect(screen.getByTestId("fotos-del-gasto")).toBeTruthy());
     fireEvent.change(screen.getByTestId("fotos-del-gasto-input"), { target: { files: [foto("vitrina.jpg")] } });
     fireEvent.click(screen.getByText("Guardar factura"));
-    await waitFor(() =>
-      expect(llamadas.some((l) => l.metodo === "POST" && l.url.includes("/api/marketing/tienda/D-170/fotos"))).toBe(true),
-    );
-    const registro = llamadas.find((l) => l.url.includes("/api/marketing/tienda/D-170/fotos"))!;
-    expect(registro.cuerpo).toMatchObject({ facturaId: "f-9" });
+    await waitFor(() => expect(registrosDeFoto()).toHaveLength(1));
+    expect(registrosDeFoto()[0].cuerpo).toMatchObject({ facturaId: "f-9", tipo: "foto_instalacion" });
   });
 
   it("editar una factura vieja SIN fotos se guarda igual (la foto no es obligatoria al editar)", async () => {
@@ -207,7 +207,38 @@ describe("las fotos del gasto · «Editar factura»", () => {
     await waitFor(() => expect(screen.getByTestId("fotos-del-gasto")).toBeTruthy());
     fireEvent.click(screen.getByText("Guardar factura"));
     await waitFor(() => expect(llamadas.some((l) => l.metodo === "PATCH" && l.url.includes("/facturas/f-9"))).toBe(true));
-    expect(llamadas.some((l) => l.url.includes("/fotos"))).toBe(false);
+    expect(registrosDeFoto()).toHaveLength(0);
+  });
+
+  it("🩸 Editar MUESTRA las fotos que ya tiene la factura; tocar abre, «Quitar» espera 5 s con «Deshacer»", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    facturaEnEdicion = {
+      ...facturaEnEdicion,
+      adjuntos: [
+        { id: "a-pdf", tipo: "pdf_factura", url: "https://s/f.pdf", nombre_original: "f.pdf" },
+        { id: "a-1", tipo: "foto_instalacion", url: "https://s/habaldor.jpg", nombre_original: "habaldor.jpeg" },
+      ],
+    };
+    abrirEdicion();
+    const img = await screen.findByAltText("habaldor.jpeg");
+    expect(screen.getByTestId("fotos-guardadas").querySelectorAll("img")).toHaveLength(1); // el PDF no es foto
+    fireEvent.click(img.closest("button")!);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByRole("dialog"));
+    // Quitar y deshacer: no se borra nada.
+    fireEvent.click(screen.getByText("Quitar"));
+    expect(screen.queryByAltText("habaldor.jpeg")).toBeNull();
+    fireEvent.click(screen.getByText("Deshacer"));
+    expect(screen.getByAltText("habaldor.jpeg")).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(llamadas.some((l) => l.metodo === "DELETE")).toBe(false);
+    // Quitar sin deshacer: a los 5 s se borra ESA foto.
+    fireEvent.click(screen.getByText("Quitar"));
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(llamadas.some((l) => l.metodo === "DELETE")).toBe(false);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(llamadas.find((l) => l.metodo === "DELETE")?.url).toBe("/api/marketing/adjuntos/a-1");
+    vi.useRealTimers();
   });
 
   it("el pago de impulsadora NO lleva fotos", async () => {
