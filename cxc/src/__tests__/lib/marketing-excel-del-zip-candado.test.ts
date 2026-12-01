@@ -17,6 +17,12 @@
 // totales a cobrar NO se movieron. Muestras aprobadas:
 // `~/Downloads/Excel Marketing - opciones/C2 - Empresa y marca - *.xlsx`.
 //
+// 🔄 1-dic-2026 (`cobro-sin-itbms.ts`, Daniel: «sí»): las fotos del período
+// ABIERTO de Tommy y Calvin cambiaron A PROPÓSITO — PVH cobra el 50 % sin
+// ITBMS y el Excel suma «Subtotal · ITBMS» antes de «Monto». El Excel del ZIP
+// se llama «00 · Resumen de gastos · <Marca>.xlsx» (va primero). El cerrado
+// (antes del 1-dic) no movió un monto.
+//
 // Y el número: lo que dice la pantalla nueva (`resumenesDeCobro`) es el total
 // del Excel, al centavo.
 // ============================================================================
@@ -324,7 +330,7 @@ function volcarExcel(xlsx: Buffer): unknown {
 async function volcarZip(buffer: Buffer): Promise<{ archivos: string[]; excel: unknown }> {
   const z = await JSZip.loadAsync(buffer);
   const archivos = Object.keys(z.files).filter((n) => !z.files[n].dir).sort();
-  const xlsx = await z.file("resumen_gastos.xlsx")!.async("nodebuffer");
+  const xlsx = await z.file(/^00 · Resumen de gastos · .*\.xlsx$/)[0]!.async("nodebuffer");
   return { archivos, excel: volcarExcel(xlsx) };
 }
 

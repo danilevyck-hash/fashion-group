@@ -1,11 +1,13 @@
 {
- "total": 3410,
+ "total": 1705,
  "excel": [
   {
    "hoja": "Resumen",
    "celdas": [
     [
      "FASHION GROUP — Calvin Klein",
+     null,
+     null,
      null,
      null,
      null,
@@ -18,10 +20,14 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
      "",
+     null,
+     null,
      null,
      null,
      null,
@@ -32,6 +38,8 @@
      "Cliente",
      "# Gastos",
      "# Fotos",
+     "Subtotal",
+     "ITBMS",
      "Monto",
      "Vistana",
      "Calvin Klein"
@@ -42,7 +50,9 @@
      0,
      3410,
      0,
-     3410
+     3410,
+     1705,
+     1705
     ],
     [
      "TOTAL",
@@ -50,7 +60,9 @@
      0,
      3410,
      0,
-     3410
+     3410,
+     1705,
+     1705
     ]
    ],
    "vinculos": [],
@@ -58,6 +70,8 @@
     32,
     9,
     8,
+    14,
+    12,
     16,
     16,
     18
@@ -76,6 +90,8 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
@@ -84,6 +100,8 @@
      "Concepto",
      "Proveedor",
      "N° Factura",
+     "Subtotal",
+     "ITBMS",
      "Monto",
      "Vistana",
      "Calvin Klein",
@@ -98,6 +116,8 @@
      3410,
      0,
      3410,
+     1705,
+     1705,
      "—"
     ],
     [
@@ -109,10 +129,14 @@
      3410,
      0,
      3410,
+     1705,
+     1705,
      ""
     ],
     [
      "",
+     null,
+     null,
      null,
      null,
      null,
@@ -131,6 +155,8 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
@@ -142,11 +168,15 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
      "(sin fotos)",
      "",
+     null,
+     null,
      null,
      null,
      null,
@@ -171,6 +201,16 @@
      "H4",
      null,
      "SUM(H3:H3)"
+    ],
+    [
+     "I4",
+     null,
+     "SUM(I3:I3)"
+    ],
+    [
+     "J4",
+     null,
+     "SUM(J3:J3)"
     ]
    ],
    "columnas": [
@@ -179,6 +219,8 @@
     40,
     22,
     16,
+    14,
+    12,
     14,
     14,
     18,

@@ -1,11 +1,13 @@
 {
- "total": 3700,
+ "total": 2400,
  "excel": [
   {
    "hoja": "Resumen",
    "celdas": [
     [
      "FASHION GROUP — Tommy Hilfiger",
+     null,
+     null,
      null,
      null,
      null,
@@ -18,10 +20,14 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
      "",
+     null,
+     null,
      null,
      null,
      null,
@@ -32,6 +38,8 @@
      "Cliente",
      "# Gastos",
      "# Fotos",
+     "Subtotal",
+     "ITBMS",
      "Monto",
      "Fashion Wear",
      "Tommy Hilfiger"
@@ -41,16 +49,10 @@
      2,
      0,
      4680,
-     1070,
-     3610
-    ],
-    [
-     "City Mall David",
-     1,
-     1,
-     40,
      0,
-     40
+     4680,
+     2340,
+     2340
     ],
     [
      "Impulsadoras",
@@ -58,7 +60,19 @@
      0,
      30,
      0,
+     30,
+     0,
      30
+    ],
+    [
+     "City Mall David",
+     1,
+     1,
+     40,
+     0,
+     40,
+     20,
+     20
     ],
     [
      "General",
@@ -66,15 +80,19 @@
      1,
      20,
      0,
-     20
+     20,
+     10,
+     10
     ],
     [
      "TOTAL",
      5,
      2,
      4770,
-     1070,
-     3700
+     0,
+     4770,
+     2370,
+     2400
     ]
    ],
    "vinculos": [],
@@ -82,6 +100,8 @@
     32,
     9,
     8,
+    14,
+    12,
     16,
     16,
     18
@@ -100,10 +120,14 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
      "Ver todas las facturas (1)",
+     null,
+     null,
      null,
      null,
      null,
@@ -119,6 +143,8 @@
      "Concepto",
      "Proveedor",
      "N° Factura",
+     "Subtotal",
+     "ITBMS",
      "Monto",
      "Fashion Wear",
      "Tommy Hilfiger",
@@ -130,6 +156,8 @@
      "Instalación de paneles",
      "Krysthel Morales",
      "0000062711",
+     2140,
+     0,
      2140,
      1070,
      1070,
@@ -144,6 +172,8 @@
      2540,
      0,
      2540,
+     1270,
+     1270,
      "Ver comprobante"
     ],
     [
@@ -153,12 +183,16 @@
      "",
      "TOTALES",
      4680,
-     1070,
-     3610,
+     0,
+     4680,
+     2340,
+     2340,
      ""
     ],
     [
      "",
+     null,
+     null,
      null,
      null,
      null,
@@ -177,6 +211,8 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
@@ -188,11 +224,15 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
      "(sin fotos)",
      "",
+     null,
+     null,
      null,
      null,
      null,
@@ -224,12 +264,22 @@
      "SUM(H4:H5)"
     ],
     [
-     "I4",
+     "I6",
+     null,
+     "SUM(I4:I5)"
+    ],
+    [
+     "J6",
+     null,
+     "SUM(J4:J5)"
+    ],
+    [
+     "K4",
      "https://firmado/fact/f6.pdf",
      null
     ],
     [
-     "I5",
+     "K5",
      "https://www.fashiongr.com/api/marketing/entregas-pdf/e2?t=VZNHJKUsASvVcVErYkOAJIjsmxJI2VKtL1kbI5MadME",
      null
     ]
@@ -240,6 +290,163 @@
     40,
     22,
     16,
+    14,
+    12,
+    14,
+    14,
+    18,
+    16
+   ],
+   "combinadas": []
+  },
+  {
+   "hoja": "Impulsadoras",
+   "celdas": [
+    [
+     "GASTOS",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "Fecha",
+     "Período",
+     "Concepto",
+     "Proveedor",
+     "N° Factura",
+     "Subtotal",
+     "ITBMS",
+     "Monto",
+     "Fashion Wear",
+     "Tommy Hilfiger",
+     "Comprobante"
+    ],
+    [
+     "2026-06-01",
+     "jun 2026",
+     "pago impulsadora junio",
+     "Proveedor, S.A.",
+     "CP pendiente",
+     30,
+     0,
+     30,
+     0,
+     30,
+     "Ver comprobante"
+    ],
+    [
+     "",
+     "",
+     "",
+     "",
+     "TOTALES",
+     30,
+     0,
+     30,
+     0,
+     30,
+     ""
+    ],
+    [
+     "",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "FOTOS",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "Archivo",
+     "Foto",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "(sin fotos)",
+     "",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "vinculos": [
+    [
+     "F4",
+     null,
+     "SUM(F3:F3)"
+    ],
+    [
+     "G4",
+     null,
+     "SUM(G3:G3)"
+    ],
+    [
+     "H4",
+     null,
+     "SUM(H3:H3)"
+    ],
+    [
+     "I4",
+     null,
+     "SUM(I3:I3)"
+    ],
+    [
+     "J4",
+     null,
+     "SUM(J3:J3)"
+    ],
+    [
+     "K3",
+     "https://www.fashiongr.com/api/marketing/comprobante-pago/f3?t=xCn7bSxm_ho3AhyfeWTxxIHrjyXrNKQCj_3AK0BRpvo",
+     null
+    ]
+   ],
+   "columnas": [
+    12,
+    16,
+    40,
+    22,
+    16,
+    14,
+    12,
     14,
     14,
     18,
@@ -259,6 +466,8 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
@@ -267,6 +476,8 @@
      "Concepto",
      "Proveedor",
      "N° Factura",
+     "Subtotal",
+     "ITBMS",
      "Monto",
      "Fashion Wear",
      "Tommy Hilfiger",
@@ -281,6 +492,8 @@
      40,
      0,
      40,
+     20,
+     20,
      "Ver comprobante"
     ],
     [
@@ -292,10 +505,14 @@
      40,
      0,
      40,
+     20,
+     20,
      ""
     ],
     [
      "",
+     null,
+     null,
      null,
      null,
      null,
@@ -314,10 +531,14 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
      "Ver todas las fotos (1)",
+     null,
+     null,
      null,
      null,
      null,
@@ -350,7 +571,17 @@
      "SUM(H3:H3)"
     ],
     [
-     "I3",
+     "I4",
+     null,
+     "SUM(I3:I3)"
+    ],
+    [
+     "J4",
+     null,
+     "SUM(J3:J3)"
+    ],
+    [
+     "K3",
      "https://www.fashiongr.com/api/marketing/entregas-pdf/e1?t=YyVAL4PWRvDID58enkQw4PF29s2tWuQaglbJvBDjU9I",
      null
     ]
@@ -362,132 +593,7 @@
     22,
     16,
     14,
-    14,
-    18,
-    16
-   ],
-   "combinadas": []
-  },
-  {
-   "hoja": "Impulsadoras",
-   "celdas": [
-    [
-     "GASTOS",
-     null,
-     null,
-     null,
-     null,
-     null,
-     null,
-     null,
-     null
-    ],
-    [
-     "Fecha",
-     "Período",
-     "Concepto",
-     "Proveedor",
-     "N° Factura",
-     "Monto",
-     "Fashion Wear",
-     "Tommy Hilfiger",
-     "Comprobante"
-    ],
-    [
-     "2026-06-01",
-     "jun 2026",
-     "pago impulsadora junio",
-     "Proveedor, S.A.",
-     "CP pendiente",
-     30,
-     0,
-     30,
-     "Ver comprobante"
-    ],
-    [
-     "",
-     "",
-     "",
-     "",
-     "TOTALES",
-     30,
-     0,
-     30,
-     ""
-    ],
-    [
-     "",
-     null,
-     null,
-     null,
-     null,
-     null,
-     null,
-     null,
-     null
-    ],
-    [
-     "FOTOS",
-     null,
-     null,
-     null,
-     null,
-     null,
-     null,
-     null,
-     null
-    ],
-    [
-     "Archivo",
-     "Foto",
-     null,
-     null,
-     null,
-     null,
-     null,
-     null,
-     null
-    ],
-    [
-     "(sin fotos)",
-     "",
-     null,
-     null,
-     null,
-     null,
-     null,
-     null,
-     null
-    ]
-   ],
-   "vinculos": [
-    [
-     "F4",
-     null,
-     "SUM(F3:F3)"
-    ],
-    [
-     "G4",
-     null,
-     "SUM(G3:G3)"
-    ],
-    [
-     "H4",
-     null,
-     "SUM(H3:H3)"
-    ],
-    [
-     "I3",
-     "https://www.fashiongr.com/api/marketing/comprobante-pago/f3?t=xCn7bSxm_ho3AhyfeWTxxIHrjyXrNKQCj_3AK0BRpvo",
-     null
-    ]
-   ],
-   "columnas": [
     12,
-    16,
-    40,
-    22,
-    16,
     14,
     14,
     18,
@@ -507,6 +613,8 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
@@ -515,6 +623,8 @@
      "Concepto",
      "Proveedor",
      "N° Factura",
+     "Subtotal",
+     "ITBMS",
      "Monto",
      "Fashion Wear",
      "Tommy Hilfiger",
@@ -529,6 +639,8 @@
      20,
      0,
      20,
+     10,
+     10,
      "Ver factura"
     ],
     [
@@ -540,10 +652,14 @@
      20,
      0,
      20,
+     10,
+     10,
      ""
     ],
     [
      "",
+     null,
+     null,
      null,
      null,
      null,
@@ -562,6 +678,8 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
@@ -573,11 +691,15 @@
      null,
      null,
      null,
+     null,
+     null,
      null
     ],
     [
      "evento.jpg",
      "Ver foto",
+     null,
+     null,
      null,
      null,
      null,
@@ -609,7 +731,17 @@
      "SUM(H3:H3)"
     ],
     [
-     "I3",
+     "I4",
+     null,
+     "SUM(I3:I3)"
+    ],
+    [
+     "J4",
+     null,
+     "SUM(J3:J3)"
+    ],
+    [
+     "K3",
      "https://firmado/fact/f4.pdf",
      null
     ]
@@ -620,6 +752,8 @@
     40,
     22,
     16,
+    14,
+    12,
     14,
     14,
     18,

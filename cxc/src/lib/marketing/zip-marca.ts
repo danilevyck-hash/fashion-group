@@ -10,7 +10,7 @@
 // La ESTRUCTURA es la que Daniel ya recibe (ver `zip-export.ts`) y no se
 // reinventa:
 //
-//   resumen_gastos.xlsx          hoja "Resumen" + una hoja por cliente
+//   00 · Resumen de gastos · <Marca>.xlsx   hoja "Resumen" + una hoja por cliente (va PRIMERO)
 //   <Cliente>/facturas/          los comprobantes   (1-dic-2026, `MKT_ZIP_PLANO_2026_12`:
 //                                comprobantes Y fotos sueltos en <Cliente>/)
 //   <Cliente>/fotos/             las fotos de instalación
@@ -94,6 +94,7 @@ import {
   motivoNoRecuperable,
   type MotivoNoRecuperable,
 } from "./solo-cobrable-2026-10";
+import { baseSinItbms, cobroFacturaSinItbms, pctSinItbms, repartirCentavos } from "./cobro-sin-itbms";
 import {
   aCargoDeLaEmpresa,
   MKT_PROVEEDORES_2026_10,
@@ -203,6 +204,8 @@ interface FacturaFila {
   proveedor: string | null;
   concepto: string | null;
   subtotal: number | null;
+  /** ITBMS de la factura (1-dic-2026: el Excel de PVH lo muestra aparte). */
+  itbms?: number | null;
   total: number | null;
   impulsadora_id: string | null;
   impulsadora_mes?: string | null;
@@ -411,7 +414,7 @@ export function codigoDeNombreDeMarca(
 // `20261216120000`.
 
 const COLUMNAS_FACTURA =
-  "id, proyecto_id, numero_factura, fecha_factura, proveedor, concepto, subtotal, total, impulsadora_id, impulsadora_mes, periodo_desde, periodo_hasta, anulado_en";
+  "id, proyecto_id, numero_factura, fecha_factura, proveedor, concepto, subtotal, itbms, total, impulsadora_id, impulsadora_mes, periodo_desde, periodo_hasta, anulado_en";
 const COLUMNAS_ENTREGA =
   "id, proyecto_id, total, total_por_marca, total_por_empresa_interna, notas, created_at";
 
@@ -518,6 +521,9 @@ interface GastoDeMarca {
    * cobra a la marca; la empresa pone `montoFactura − monto`.
    */
   montoFactura: number;
+  /** Cobro sin ITBMS (1-dic-2026): subtotal e ITBMS de la factura, para el Excel. */
+  subtotalFactura?: number;
+  itbms?: number;
 }
 
 /**
@@ -697,6 +703,8 @@ interface PrepDescarga {
   lineasSinMarca: number;
   gastos: GastoDeMarca[];
   total: number;
+  /** El cobro va sin ITBMS (`cobro-sin-itbms.ts`): el Excel suma Subtotal e ITBMS. */
+  sinItbms?: boolean;
   comprobantesPorFactura: Map<string, AdjuntoFila[]>;
   fotosPorCarpeta: Map<string, AdjuntoFila[]>;
   urlFirmada: Map<string, string>;
@@ -894,7 +902,16 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
     ]));
   if (ctx.nombres === undefined && ctx.soloMontos) ctx.nombres = nombrePorCodigo;
 
+  // 🔴 PVH COBRA SIN ITBMS (1-dic-2026, `cobro-sin-itbms.ts`). `null` = la regla de antes.
+  const pctPvh = pctSinItbms(marca, periodo);
   const facturasDeMarca: Array<{ f: FacturaFila; monto: number; completo: number }> = [];
+  /** La parte de la factura de ESTA marca, sin redondear (una marca = 1). */
+  const fraccionDeLaMarca = (rows: ReadonlyArray<{ marcaId: string; pct: number }>): number => {
+    const mia = rows.find((r) => r.marcaId === marcaId);
+    if (!mia) return 0;
+    if (rows.length === 1) return 1;
+    return mia.pct / (rows.reduce((s, r) => s + r.pct, 0) || 1);
+  };
   if (marcaId) {
     for (const f of facturas) {
       if (f.anulado_en) continue;
@@ -911,11 +928,14 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
       // repartir, así que el papel y el Excel dicen lo que se le cobra.
       facturasDeMarca.push({
         f,
-        monto: porcionDeLaFactura(
-          MKT_PROVEEDORES_2026_10 ? montoDeLaMarca(num(f.total), f.pct_a_la_marca) : num(f.total),
-          rows,
-          marcaId,
-        ),
+        monto:
+          pctPvh !== null && !f.impulsadora_id
+            ? cobroFacturaSinItbms(f, pctPvh, fraccionDeLaMarca(rows))
+            : porcionDeLaFactura(
+                MKT_PROVEEDORES_2026_10 ? montoDeLaMarca(num(f.total), f.pct_a_la_marca) : num(f.total),
+                rows,
+                marcaId,
+              ),
         // Lo que dice la factura (columna «Monto» del Excel C2).
         completo: porcionDeLaFactura(num(f.total), rows, marcaId),
       });
@@ -925,7 +945,7 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
   const empresaPorMarca = new Map(
     marcas.map((m) => [String(m.id), m.empresa_codigo ?? null]),
   );
-  const entregasDeMarca: Array<{ e: EntregaFila; monto: number }> = [];
+  const entregasDeMarca: Array<{ e: EntregaFila; monto: number; completo: number }> = [];
   if (marcaId) {
     for (const e of entregas) {
       if (!vaEnElPapel(e)) continue;
@@ -938,7 +958,11 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
       if (!entraEnElPeriodo("entrega", String(e.id))) continue;
       const monto = porcionEntregaParaMarca(e, marcaId, empresaPorMarca.get(marcaId));
       if (monto <= 0) continue;
-      entregasDeMarca.push({ e, monto: round2(monto) });
+      entregasDeMarca.push({
+        e,
+        monto: pctPvh !== null ? (monto * pctPvh) / 100 : round2(monto),
+        completo: round2(monto),
+      });
     }
   }
 
@@ -981,9 +1005,12 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
           clienteCodigo: cod,
           monto,
           montoFactura: completo,
+          ...(pctPvh !== null
+            ? { subtotalFactura: baseSinItbms(f), itbms: num(f.itbms) }
+            : {}),
         };
       }),
-      ...entregasDeMarca.map(({ e, monto }) => {
+      ...entregasDeMarca.map(({ e, monto, completo }) => {
         const p = e.proyecto_id ? proyectoById.get(String(e.proyecto_id)) : undefined;
         const cod = codigoDeTiendaDelGasto(e, p);
         return {
@@ -999,14 +1026,22 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
           }),
           clienteCodigo: cod,
           monto,
-          // El mobiliario lo paga entero la marca: la empresa no pone nada.
-          montoFactura: monto,
+          // El mobiliario lo paga entero la marca: la empresa no pone nada
+          // (con PVH sin ITBMS, la marca paga su % y la empresa el resto).
+          montoFactura: completo,
+          ...(pctPvh !== null ? { subtotalFactura: completo, itbms: 0 } : {}),
         };
       }),
     ];
   }
   gastos.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
   gastos = limpiarParaLaMarca(gastos);
+  // Redondeo como PVH: UNA vez sobre el total; los centavos se reparten.
+  const sinItbms = pctPvh !== null && !usarCongelado;
+  if (sinItbms) {
+    const centavos = repartirCentavos(gastos.map((g) => g.monto));
+    gastos = gastos.map((g, i) => ({ ...g, monto: centavos[i] }));
+  }
 
   const total = round2(gastos.reduce((s, g) => s + g.monto, 0));
 
@@ -1043,6 +1078,7 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
       lineasSinMarca: usarCongelado ? lineasSinMarca : 0,
       gastos,
       total,
+      sinItbms,
       comprobantesPorFactura,
       fotosPorCarpeta,
       urlFirmada: new Map(),
@@ -1074,6 +1110,7 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
     lineasSinMarca: usarCongelado ? lineasSinMarca : 0,
     gastos,
     total,
+    sinItbms,
     comprobantesPorFactura,
     fotosPorCarpeta,
     urlFirmada,
@@ -1478,12 +1515,23 @@ function armarWorkbookDescarga(prep: PrepDescarga): Buffer {
     // 🔴 Formato C2 (Daniel, 8-oct-2026): Monto · <empresa> · <marca>.
     etiquetaMonto: prep.empresaNombre ? prep.marcaNombre : COL_TOTAL_MARCA,
     columnaEmpresa: prep.empresaNombre,
+    conItbms: prep.sinItbms === true,
     sinColumnasDeMarca: true,
     titulo: `FASHION GROUP — ${prep.marcaNombre}`,
     subtitulo: subtituloDescarga(prep),
   });
   // 🔴 Por el camino común (`workbookBuffer`), como todo export.
   return workbookBuffer(wb);
+}
+
+/**
+ * 🔴 EL EXCEL VA PRIMERO (1-dic-2026, Daniel: «En los ZIP quiero que el Excel
+ * siempre esté de primero, arriba»). El «00» lo ordena antes que cualquier
+ * carpeta de tienda en el Finder (orden por nombre, también las que empiezan
+ * con número), y se escribe primero dentro del ZIP.
+ */
+export function nombreExcelDelZip(marcaNombre: string): string {
+  return `00 · Resumen de gastos · ${sanitizeName(marcaNombre, "Marketing")}.xlsx`;
 }
 
 async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
@@ -1496,8 +1544,10 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
     fotosPorCarpeta,
   } = prep;
 
-  // 8. Armado del ZIP.
+  // 8. Armado del ZIP. El Excel, lo PRIMERO (el MISMO workbook del botón "Excel").
   const zip = new JSZip();
+  const nombreExcel = nombreExcelDelZip(marcaNombre);
+  zip.file(nombreExcel, armarWorkbookDescarga(prep));
   let fotosIncluidas = 0;
   let fotosOmitidas = 0;
   let pdfsIncluidos = 0;
@@ -1612,9 +1662,6 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
     });
   }
 
-  // 9. El Excel — el MISMO workbook que baja el botón "Excel". No hay dos.
-  zip.file("resumen_gastos.xlsx", armarWorkbookDescarga(prep));
-
   const buffer = await zip.generateAsync({
     type: "nodebuffer",
     compression: "DEFLATE",
@@ -1625,7 +1672,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
     new Set(
       Object.keys(zip.files)
         .map((n) => n.split("/")[0])
-        .filter((n) => n && n !== "resumen_gastos.xlsx"),
+        .filter((n) => n && n !== nombreExcel),
     ),
   ).sort((a, b) => a.localeCompare(b, "es"));
 
@@ -1864,6 +1911,9 @@ function armarClientes(
       subtotal: g.monto,
       total: g.monto,
       monto: g.montoFactura,
+      ...(g.subtotalFactura !== undefined
+        ? { subtotalFactura: g.subtotalFactura, itbms: g.itbms ?? 0 }
+        : {}),
       partes: [{ codigo: ctx.marcaCodigo, monto: g.monto }],
       signed: ctx.linkPorGasto.get(claveGasto(g)),
       etiquetaLink:

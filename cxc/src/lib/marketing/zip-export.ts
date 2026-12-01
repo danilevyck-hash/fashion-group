@@ -185,6 +185,9 @@ export interface GastoXlsx {
    * empresa es `monto − subtotal`. Sin dato = `subtotal` (la empresa en $0).
    */
   monto?: number;
+  /** Cobro sin ITBMS (1-dic-2026): subtotal e ITBMS del documento, solo con `conItbms`. */
+  subtotalFactura?: number;
+  itbms?: number;
   signed?: string;
   /** Texto del link ("Ver factura" por default, "Ver comprobante" en muebles). */
   etiquetaLink?: string;
@@ -268,7 +271,15 @@ export interface OpcionesResumenGastos {
    * `sinColumnasDeMarca`. Es el nombre de la empresa para el encabezado.
    */
   columnaEmpresa?: string;
+  /**
+   * 🔴 COBRO SIN ITBMS (1-dic-2026, PVH): antes de «Monto» van «Subtotal» e
+   * «ITBMS» del documento, para que se vea sobre qué se cobra. Solo con C2.
+   */
+  conItbms?: boolean;
 }
+
+export const COL_SUBTOTAL_FACTURA = "Subtotal";
+export const COL_ITBMS = "ITBMS";
 
 /** Encabezado de la columna «lo que dice la factura» del formato C2. */
 export const COL_MONTO_FACTURA = "Monto";
@@ -287,13 +298,22 @@ export function buildResumenGastosWorkbook(
   const conMarcas = !opciones.sinColumnasDeMarca;
   /** Formato C2: Monto · empresa · marca (ver la opción). */
   const conEmpresa = !conMarcas && !!opciones.columnaEmpresa;
-  const colsDinero = conEmpresa ? [COL_MONTO_FACTURA, opciones.columnaEmpresa!, etiquetaMonto] : [etiquetaMonto];
+  const conItbms = conEmpresa && opciones.conItbms === true;
+  const colsDinero = conEmpresa
+    ? [...(conItbms ? [COL_SUBTOTAL_FACTURA, COL_ITBMS] : []), COL_MONTO_FACTURA, opciones.columnaEmpresa!, etiquetaMonto]
+    : [etiquetaMonto];
   /** Las columnas de dinero de un grupo de gastos: [marca] o [monto, empresa, marca]. */
   const dinero = (gastos: ReadonlyArray<GastoXlsx>): number[] => {
     const marca = sumSubtotales(gastos);
     if (!conEmpresa) return [marca];
     const monto = sumMontos(gastos);
-    return [monto, r2(monto - marca), marca];
+    const itbms = conItbms
+      ? [
+          r2(gastos.reduce((s, g) => s + (Number(g.subtotalFactura ?? g.monto ?? g.subtotal) || 0), 0)),
+          r2(gastos.reduce((s, g) => s + (Number(g.itbms) || 0), 0)),
+        ]
+      : [];
+    return [...itbms, monto, r2(monto - marca), marca];
   };
   const wb = XLSX.utils.book_new();
 
@@ -469,7 +489,7 @@ export function buildResumenGastosWorkbook(
         { wch: 18 },
       ]
     : conEmpresa
-      ? [{ wch: 32 }, { wch: 9 }, { wch: 8 }, { wch: 16 }, { wch: 16 }, { wch: 18 }]
+      ? [{ wch: 32 }, { wch: 9 }, { wch: 8 }, ...(conItbms ? [{ wch: 14 }, { wch: 12 }] : []), { wch: 16 }, { wch: 16 }, { wch: 18 }]
       : [{ wch: 32 }, { wch: 9 }, { wch: 8 }, { wch: 18 }];
   wsR["!freeze"] = { xSplit: 0, ySplit: OFS + 1 } as unknown as Record<string, unknown>;
   if (OFS > 0) {
@@ -666,6 +686,7 @@ export function buildResumenGastosWorkbook(
             { wch: 40 },
             { wch: 22 },
             { wch: 16 },
+            ...(conItbms ? [{ wch: 14 }, { wch: 12 }] : []),
             { wch: 14 },
             { wch: 14 },
             { wch: 18 },

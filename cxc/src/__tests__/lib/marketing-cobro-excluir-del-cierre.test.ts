@@ -114,6 +114,12 @@ class Consulta implements PromiseLike<{ data: unknown; error: unknown }> {
   }
 }
 
+// Montos con la regla de antes: el cobro sin ITBMS de PVH (1-dic-2026) tiene
+// su candado propio (`marketing-cobro-sin-itbms.test.ts`).
+vi.mock("@/lib/marketing/cobro-sin-itbms", async (orig) => ({
+  ...(await orig<typeof import("@/lib/marketing/cobro-sin-itbms")>()),
+  pctSinItbms: () => null,
+}));
 vi.mock("@/lib/supabase-server", () => ({
   supabaseServer: {
     from: (t: string) => new Consulta(t),
