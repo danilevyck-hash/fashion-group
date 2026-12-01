@@ -3663,3 +3663,18 @@ Daniel, sobre el mockup «solo el administrador»: solo ÉL debe saber qué lleg
 ## Comprobantes: eliminar al deslizar (27-nov-2026)
 
 En el teléfono, quien administra elimina un comprobante deslizando, con «Deshacer» 5 s y el mismo soft delete. 📄 diseno-y-ux.md › «Gestos del iPhone».
+
+## Lo que decía CLAUDE.md hasta el 1-dic-2026 (movido aquí, verbatim)
+
+- 🔴 **EL COMPROBANTE TAMBIÉN SALE EN EXCEL, IGUAL QUE EL PDF (17-nov-2026, `COMPROBANTE_EXCEL_2026_11`, prendido)**: «Descargar Excel» bajo «Descargar PDF» en el pedido y en el «···» de la fila de Comprobantes; las dos salidas leen las MISMAS opciones y las cuentas salen de `resolverLineas` (`lib/catalogo/order-excel.ts`); sin logo ni fotos. 📄 Postmortem › «El comprobante en Excel».
+
+## Reintento por sesión de Switch (1-dic-2026)
+
+🩸 **CKP-046 (Calvin, Vistana)**: a las 21:02:35 UTC el envío murió en la revisión de artículos con «/apiarticulos/lista → HTTP 401: TOKEN INVALIDO». Dos «Actualizar» del catálogo de Calvin (20:58 y 21:00 UTC, `triggered_by = manual`) entraron con el MISMO usuario de Switch (sesión única por usuario); la corrida de las 21:00 también murió. Medido en 60 días: 2 envíos con TOKEN INVALIDO en 106 (Calvin 1, Tommy 1).
+
+Daniel (1-dic-2026) eligió la opción 1: reintento automático.
+
+- Ante un choque de SESIÓN (`esErrorDeSesion`: 401 o códigos 0005/0006/0008/0011) en la revisión de artículos —antes de anotar `pendiente` y antes de mandar nada— el motor NO deja `error`: encola en `switch_pausa_pedidos` (`encolarPorSesion`, intento en `resultado` = «sesion:N») y contesta `en_espera`. La confirmación dice «En espera · sale en unos minutos».
+- Lo manda el siguiente cron de Switch (`respuestaSiSwitchEnPausa` → `enviarPedidosEnEspera`), no antes de 2 min (`ESPERA_MIN_REINTENTO_MS`), por el MISMO motor y el MISMO at-most-once.
+- Tope `MAX_REINTENTOS_POR_SESION` = 3; después, `error` + 🔧 SISTEMA como siempre. Un `dry` no encola. Interruptor `REINTENTO_POR_SESION_2026_12` (prendido). Candado `catalogo-reintento-por-sesion`.
+

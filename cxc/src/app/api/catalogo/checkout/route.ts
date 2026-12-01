@@ -258,6 +258,7 @@ async function handleCheckout(req: NextRequest, estado: { segundoPlano: boolean 
     case "switch_caido":
       return NextResponse.json({ ...base, switch: { ok: false, error: result.error } });
     case "en_pausa":
+    case "en_espera":
       return NextResponse.json({ ...base, switch: { ok: null, enEspera: true, mensaje: result.mensaje } });
     case "preorders":
       return NextResponse.json({ ...base, switch: { ok: false, error: "Productos en preventa" } });

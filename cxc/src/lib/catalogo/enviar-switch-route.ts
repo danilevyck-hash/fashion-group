@@ -22,6 +22,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { MARCAS_CONFIG } from "@/lib/catalogo/marcas";
 import { enviarPedidoSwitch, type EnvioItem, type EnvioParams, type EnvioResult } from "@/lib/catalogo/switch-envio";
 import { pedidoEnEspera } from "@/lib/catalogo/pedidos-en-espera";
+import { TEXTO_EN_ESPERA } from "@/lib/catalogo/reintento-por-sesion";
 import { leerPausaSwitch } from "@/lib/switch-api/pausa-io";
 import { textoPausa } from "@/lib/switch-api/pausa";
 import type { DocumentoSwitch } from "@/lib/catalogo/documento-switch";
@@ -111,11 +112,13 @@ export async function handleGetEnvio(req: NextRequest, marca: string, orderId: s
   // «Pausar Switch»: sin envío y anotado en espera → la confirmación lo dice
   // («se envía solo al terminar la pausa») en vez de ofrecer «Enviar».
   let enEspera: string | null = null;
-  if (!data && (await pedidoEnEspera(cfg.enviosTable, orderId).catch(() => false))) {
+  // Reintento por sesión: puede haber una fila «error» de antes y el pedido
+  // igual esperando; la espera manda.
+  if ((!data || data.estado === "error") && (await pedidoEnEspera(cfg.enviosTable, orderId).catch(() => false))) {
     const pausa = await leerPausaSwitch();
     enEspera = pausa
       ? `${textoPausa(pausa)}. El pedido está en espera y se envía solo al terminar la pausa.`
-      : "En espera: se está enviando a Switch.";
+      : TEXTO_EN_ESPERA;
   }
   return NextResponse.json({ envio: data ?? null, ...(enEspera ? { enEspera } : {}) });
 }
@@ -286,6 +289,7 @@ export function envioResultToResponse(r: EnvioResult): NextResponse {
     case "switch_caido":
       return NextResponse.json({ error: r.error }, { status: 502 });
     case "en_pausa":
+    case "en_espera":
       // 202: no falló; quedó en espera y sale solo al terminar la pausa.
       return NextResponse.json({ enEspera: true, mensaje: r.mensaje }, { status: 202 });
     case "prevalidacion":

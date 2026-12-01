@@ -48,7 +48,9 @@ export function motivoSinEnvio(r: EnvioResult): string | null {
     case "switch_caido":
       return r.error;
     case "en_pausa":
-      // «Pausar Switch»: quedó en espera, no es un fallo. Sin fila ni aviso.
+    case "en_espera":
+      // «Pausar Switch» o choque de sesión: quedó en espera, no es un fallo.
+      // Sin fila ni aviso.
       return null;
     case "preorders":
       return `El pedido tiene ${r.count} producto(s) en preventa — no se pueden enviar a Switch`;
