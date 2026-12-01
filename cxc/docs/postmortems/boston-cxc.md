@@ -1730,6 +1730,15 @@ Daniel aprobó el mockup «HOY vs RECOMENDACIÓN»: los clientes con saldo y SIN
 - **Quién**: admin y secretaria (`ROLES_WHATSAPP`), en la pantalla y en la ruta; ni vendedor ni la gerencia de Boston, y en la cartera de Boston no se dibuja.
 - **Migración** `20270129120000_cxc_estado_cuenta_whatsapp.sql` (aditiva: tres columnas + el bucket), aplicada el 27-nov-2026. Candado `cxc-estado-cuenta-whatsapp.test.ts`.
 
+## 30-nov-2026 — WhatsApp desde el cliente y el resumen a info@
+
+Daniel: «El cobro a WhatsApp debería yo buscar el cliente normal y poner enviar por WhatsApp y ya» y «Si sale desde info@ yo debería de verlo en mi buzón, ¿no?». Medido el 30-nov: 72 enviados por correo (165 PDF, $3.910.627,81) y 22 sin correo (43 PDF, $914.734,70); solo se guardaban los PDF de los sin correo, y el WhatsApp de la hoja mandaba solo texto a un celular cargado (17 de 94 lo tenían). info@ es Microsoft 365 y Resend no deja nada en su «Enviados».
+
+- **`ESTADO_CUENTA_EN_EL_CLIENTE_2026_11`** (`lib/ui/estado-cuenta-en-el-cliente-2026-11.ts`, prendido): `estado-cuenta-semanal` guarda también los PDF de los que salieron por correo (nunca frena el correo). La hoja «Estado de cuenta» pide `GET /api/cxc/whatsapp?codigo=` (solo la semana VIGENTE), baja los PDF al abrir y «Enviar por WhatsApp» comparte texto + PDF (celular) o descarga + WhatsApp Web (computadora); marca `whatsapp_por/_en`. La fila «Semana del … · N clientes sin correo» ya no se dibuja.
+- **Borrado a los 7 días**: la misma corrida, DESPUÉS de guardar y solo si la carpeta de la semana vigente ya tiene archivos, borra del bucket `estados-cuenta` las carpetas de semanas anteriores con más de 7 días (`semanasABorrar`) y, dentro, solo archivos creados hace más de 7 días (`archivoVencido`). La fila de la base se queda. Un PDF ya borrado contesta 410 y la hoja lo dice.
+- **`ESTADO_CUENTA_RESUMEN_INFO_2026_11`** (`lib/cxc/estado-cuenta-resumen-info.ts`, prendido): UN correo a info@ con la lista final leída de la tabla (enviados con su correo · sin correo · no salieron), SIN PDF. Sale en el reintento de las 11:20 UTC o antes si no queda nada; Idempotency-Key `estado-cuenta-semanal/resumen/<semana>`. No toca la fila (cliente, semana) ni la bitácora.
+- Candado `cxc-estado-cuenta-en-el-cliente.test.ts`.
+
 ## Siete mockups aprobados: mantener presionado, tramos, número del ícono (27-nov-2026)
 
 Interruptor único `MANTENER_PRESIONADO_2026_11` (`lib/ui/mantener-presionado-2026-11.ts`, prendido). Solo el teléfono; la computadora no cambia.

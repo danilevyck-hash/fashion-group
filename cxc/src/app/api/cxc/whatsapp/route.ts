@@ -21,6 +21,7 @@ import {
   textoWhatsApp,
   type PdfGuardado,
 } from "@/lib/cxc/estado-cuenta-whatsapp";
+import { ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 } from "@/lib/ui/estado-cuenta-en-el-cliente-2026-11";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -44,7 +45,8 @@ async function filaDe(semana: string, codigo: string): Promise<Fila | null> {
     .select("cliente_codigo, cliente_nombre, semana, saldo, pdfs, whatsapp_por, whatsapp_en")
     .eq("semana", semana)
     .eq("cliente_codigo", codigo)
-    .eq("estado", "sin_correo")
+    // Prendido, cualquier cliente con PDF guardado (no solo los sin correo) se manda desde su hoja.
+    .in("estado", ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 ? ["sin_correo", "enviado"] : ["sin_correo"])
     .not("pdfs", "is", null)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -64,9 +66,45 @@ export async function GET(req: NextRequest) {
       const pdf = fila?.pdfs?.find((p) => p.empresa === empresa);
       if (!pdf) return NextResponse.json({ error: "No existe ese PDF" }, { status: 404 });
       const { data, error } = await supabaseServer.storage.from(BUCKET_ESTADOS_CUENTA).download(pdf.path);
-      if (error || !data) return NextResponse.json({ error: "No se pudo leer el PDF" }, { status: 500 });
+      // Los PDF se guardan 7 días: ya borrado se DICE, no se cae.
+      if (error || !data) {
+        return NextResponse.json(
+          { error: "El PDF de Switch de esa semana ya no está guardado (se guardan 7 días)." },
+          { status: ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 ? 410 : 500 },
+        );
+      }
       return new NextResponse(await data.arrayBuffer(), {
         headers: { "Content-Type": "application/pdf", "Cache-Control": "private, no-store" },
+      });
+    }
+
+    // Prendido: la hoja de UN cliente pide lo suyo de la última semana (correo o sin correo).
+    const codigo = sp.get("codigo")?.trim();
+    if (ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 && codigo) {
+      // Solo la semana VIGENTE (la última del envío): una semana vieja ya no tiene sus PDF.
+      const ult = await supabaseServer.from(TABLA).select("semana").order("semana", { ascending: false }).limit(1);
+      if (ult.error) throw new Error(ult.error.message);
+      const vigente = ult.data?.[0]?.semana as string | undefined;
+      if (!vigente) return NextResponse.json({ semana: null, cliente: null });
+      const { data, error } = await supabaseServer
+        .from(TABLA)
+        .select("cliente_codigo, cliente_nombre, semana, saldo, pdfs, whatsapp_por, whatsapp_en")
+        .eq("cliente_codigo", codigo)
+        .eq("semana", vigente)
+        .in("estado", ["sin_correo", "enviado"])
+        .not("pdfs", "is", null)
+        .limit(1);
+      if (error) throw new Error(error.message);
+      const f = (data?.[0] as Fila | undefined) ?? null;
+      if (!f?.pdfs?.length) return NextResponse.json({ semana: null, cliente: null });
+      return NextResponse.json({
+        semana: f.semana,
+        cliente: {
+          codigo: f.cliente_codigo,
+          pdfs: f.pdfs.map((p) => ({ empresa: p.empresa, nombreEmpresa: p.nombreEmpresa, total: p.total, archivo: p.archivo })),
+          texto: textoWhatsApp(f.pdfs, fmtDate(f.semana)),
+          enviado: f.whatsapp_en ? { por: f.whatsapp_por ?? "", en: f.whatsapp_en } : null,
+        },
       });
     }
 

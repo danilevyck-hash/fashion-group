@@ -44,12 +44,14 @@ import type { EstadoCuenta } from "./EstadoCuentaDrawer";
 import { cuadrarConSwitch } from "@/lib/cxc/estado-cuenta-switch";
 import { Aviso } from "@/components/ui/Aviso";
 import { aparatoDeQuienMira } from "@/lib/aparato";
-import { compartirArchivo, descargarArchivo } from "@/lib/compartir-archivo";
+import { abrirPestana, compartirArchivo, compartirArchivos, descargarArchivo } from "@/lib/compartir-archivo";
 import { ESTADO_CUENTA_UN_BOTON_2026_10 } from "@/lib/cxc/estado-cuenta-un-boton-2026-10";
 import { montoExacto, type RenglonEmpresaCliente } from "@/lib/cxc/lista-celular";
 import { CXC_UN_NOMBRE_ESTADO_DE_CUENTA } from "@/lib/ui/revision-110-cxc";
 import { montoDeTabla, nombreCortoEmpresa, totalDelDesglose, type TotalDesglose } from "@/lib/cxc/desglose-celular-2026-11";
 import { daysSince, daysAgingColor } from "@/lib/cxc-aging";
+import { ESTADO_CUENTA_EN_EL_CLIENTE_2026_11, diaCorto } from "@/lib/ui/estado-cuenta-en-el-cliente-2026-11";
+import { enlaceWhatsAppWeb } from "@/lib/cxc/estado-cuenta-whatsapp";
 
 /** El código Switch (D-XXX) es el mismo en todas las empresas del cliente. */
 function codigoDe(client: ConsolidatedClient): string | null {
@@ -172,7 +174,60 @@ export default function HojaCobrar({
     return () => { cancelado = true; };
   }, [abierto, codigo, nombre, nombreNormalizado]);
 
+  // 🔴 EL PDF DE SWITCH DE LA SEMANA, PARA CUALQUIER CLIENTE (`ESTADO_CUENTA_EN_EL_CLIENTE_2026_11`).
+  // Se baja AL ABRIR: iOS no abre la hoja de compartir con un `await` de red en medio.
+  // Sin PDF guardado (o sin permiso: vendedor) queda `null` y WhatsApp sigue como antes.
+  const [semanal, setSemanal] = useState<{ semana: string; texto: string; enviadoEn: string | null; archivos: File[] } | null>(null);
+  const [semanalNoEsta, setSemanalNoEsta] = useState<string | null>(null);
+  useEffect(() => {
+    setSemanal(null);
+    setSemanalNoEsta(null);
+    if (!ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 || !abierto || !codigo) return;
+    let cancelado = false;
+    (async () => {
+      const r = await fetch(`/api/cxc/whatsapp?codigo=${encodeURIComponent(codigo)}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const d = (await r.json()) as { semana: string | null; cliente: { pdfs: { empresa: string; archivo: string }[]; texto: string; enviado: { en: string } | null } | null };
+      if (!d.semana || !d.cliente) return;
+      const archivos = await Promise.all(
+        d.cliente.pdfs.map(async (p) => {
+          const q = new URLSearchParams({ semana: d.semana!, codigo, empresa: p.empresa });
+          const pr = await fetch(`/api/cxc/whatsapp?${q}`, { cache: "no-store" });
+          if (pr.status === 410) {
+            const e = (await pr.json().catch(() => ({}))) as { error?: string };
+            throw new Error(e.error ?? "El PDF de Switch de esa semana ya no está guardado.");
+          }
+          if (!pr.ok) throw new Error(String(pr.status));
+          return new File([await pr.blob()], p.archivo, { type: "application/pdf" });
+        }),
+      );
+      if (!cancelado) setSemanal({ semana: d.semana, texto: d.cliente.texto, enviadoEn: d.cliente.enviado?.en ?? null, archivos });
+    })().catch((e: Error) => { if (!cancelado && /ya no está/.test(e.message)) setSemanalNoEsta(e.message); });
+    return () => { cancelado = true; };
+  }, [abierto, codigo]);
+
   if (!abierto || !client) return null;
+
+  // Sin `await` antes de compartir: los archivos ya están en mano.
+  function whatsappConPdf() {
+    if (!semanal || !codigo) return;
+    const anotar = () =>
+      fetch("/api/cxc/whatsapp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ semana: semanal.semana, codigo }),
+      }).catch(() => {});
+    if (aparatoDeQuienMira() === "celular") {
+      // WhatsApp a veces suelta el texto cuando van archivos: queda copiado para pegarlo.
+      navigator.clipboard?.writeText(semanal.texto).catch(() => {});
+      void compartirArchivos(semanal.archivos, { text: semanal.texto }).then((r) => { if (r === "compartido") void anotar(); });
+    } else {
+      abrirPestana(enlaceWhatsAppWeb(semanal.texto));
+      semanal.archivos.forEach(descargarArchivo);
+      void anotar();
+    }
+    onClose();
+  }
 
   const datos = preview?.estadoCuenta ?? null;
   const empresas = datos?.empresas.length ?? 0;
@@ -294,6 +349,19 @@ export default function HojaCobrar({
           apagada={!tieneCorreo || cargando}
           onClick={mandarCorreo}
         />
+        {semanal ? (
+          <FilaAccion
+            titulo="Enviar por WhatsApp"
+            detalle={
+              semanal.enviadoEn
+                ? `Enviado ${diaCorto(semanal.enviadoEn)} · PDF de Switch del ${diaCorto(semanal.semana)}`
+                : `PDF de Switch del ${diaCorto(semanal.semana)} · tú eliges el chat`
+            }
+            onClick={whatsappConPdf}
+          />
+        ) : semanalNoEsta ? (
+          <FilaAccion titulo="Enviar por WhatsApp" detalle={semanalNoEsta} apagada onClick={() => {}} />
+        ) : (
         <FilaAccion
           titulo="WhatsApp"
           detalle={
@@ -302,6 +370,7 @@ export default function HojaCobrar({
           apagada={!telWa}
           onClick={() => { onWhatsApp(client); onClose(); }}
         />
+        )}
         <FilaAccion
           titulo="Copiar mensaje"
           onClick={() => { onCopiar(client); onClose(); }}
