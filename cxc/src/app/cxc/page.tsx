@@ -1,4 +1,5 @@
 "use client";
+import { ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 } from "@/lib/ui/estado-cuenta-en-el-cliente-2026-11";
 import { telefonoParaWhatsApp } from "@/lib/ui/uso-2026-11";
 
 import { ROTULO_TODAS } from "@/lib/ventas/rotulo-empresas";
@@ -826,7 +827,7 @@ function AdminDashboardInner() {
       <div className="hidden lg:block max-w-6xl mx-auto px-6 py-8">
 
       {/* Estados de cuenta por WhatsApp de la semana (27-nov-2026): admin y secretaria. */}
-      {conWhatsApp && <EstadosPorWhatsApp celular={false} />}
+      {conWhatsApp && !ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 && <EstadosPorWhatsApp celular={false} />}
 
       {/* Apple (4-oct-2026, apagado): el total y lo de +90 días primero, con
           la frescura a la derecha. Reemplaza la frescura y «Actualizar ahora»

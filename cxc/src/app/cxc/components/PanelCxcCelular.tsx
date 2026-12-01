@@ -22,6 +22,7 @@
 // con `CXC_CELULAR` en `false`, y conserva todos sus candados.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 } from "@/lib/ui/estado-cuenta-en-el-cliente-2026-11";
 import { ACCESIBILIDAD_2026_11 } from "@/lib/ui/accesibilidad-2026-11";
 import { ROTULO_TODAS } from "@/lib/ventas/rotulo-empresas";
 import { useEffect, useMemo, useState } from "react";
@@ -475,7 +476,7 @@ export default function PanelCxcCelular({
         </div>
       ) : secciones && secciones.atencion.length > 0 ? (
         <>
-          {whatsapp && !enBoston && <EstadosPorWhatsApp celular />}
+          {whatsapp && !enBoston && !ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 && <EstadosPorWhatsApp celular />}
           <SeccionClientes titulo="Clientes +90 días" clientes={secciones.atencion} diasSinPagarDe={diasSinPagarDe} onCobrar={onCobrar} onEnviarEstado={onEnviarEstado} cartera={cartera} />
           {secciones.resto.length > 0 && (
             <SeccionClientes titulo="Otros clientes" clientes={secciones.resto} diasSinPagarDe={diasSinPagarDe} onCobrar={onCobrar} onEnviarEstado={onEnviarEstado} cartera={cartera} />
