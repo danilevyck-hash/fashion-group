@@ -25,10 +25,20 @@ export function asuntoPorDefecto(
 }
 
 /** El cuerpo de siempre. Sin contacto se saluda al «equipo», como antes. */
-export function mensajePorDefecto(count: number, empresa: string, contactoNombre?: string): string {
+/**
+ * «Estimados» cuando el contacto es más de una persona: el «Para» trae más de
+ * una dirección o el nombre lleva « y » («Isaac Amar y Alexis Contreras»).
+ * Si no, «Estimado». Daniel, 1-dic-2026.
+ */
+export function saludo(contactoNombre?: string | null, para?: string | null): string {
+  const varios = / y /i.test(contactoNombre || "") || String(para || "").split(/[,;]/).filter((c) => c.trim()).length > 1;
+  return varios ? "Estimados" : "Estimado";
+}
+
+export function mensajePorDefecto(count: number, empresa: string, contactoNombre?: string, para?: string): string {
   const nombre = (contactoNombre || "").trim() || "equipo";
   const plural = count === 1 ? "" : "s";
-  return `Estimado ${nombre},\n\nAdjuntamos ${count} reclamo${plural} pendiente${plural} de ${empresa} con su evidencia fotográfica y el detalle en Excel. Quedamos en espera de la nota de crédito correspondiente.`;
+  return `${saludo(contactoNombre, para)} ${nombre},\n\nAdjuntamos ${count} reclamo${plural} pendiente${plural} de ${empresa} con su evidencia fotográfica y el detalle en Excel. Quedamos en espera de la nota de crédito correspondiente.`;
 }
 
 /**

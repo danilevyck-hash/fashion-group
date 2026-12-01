@@ -3,7 +3,24 @@ import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import { nombreExcelDelZip, rutasDelZip, sinRepetir } from "@/lib/reclamos/zip-reclamo";
-import { ccConCopiaFija } from "@/lib/reclamos/correo-proveedor";
+import { ccConCopiaFija, mensajePorDefecto, saludo } from "@/lib/reclamos/correo-proveedor";
+
+describe("Saludo «Estimado» / «Estimados» (1-dic-2026)", () => {
+  it("una persona: «Estimado»", () => {
+    expect(saludo("Estela Rivera", "erivera@aswgr.com")).toBe("Estimado");
+    expect(mensajePorDefecto(1, "Fashion Shoes", "Estela Rivera", "erivera@aswgr.com")).toMatch(/^Estimado Estela Rivera,/);
+    expect(mensajePorDefecto(1, "X")).toMatch(/^Estimado equipo,/);
+  });
+  it("más de una persona: «Estimados»", () => {
+    expect(mensajePorDefecto(2, "Fashion Wear", "Isaac Amar y Alexis Contreras", "iamar@aswgr.com, acontreras@aswgr.com")).toMatch(
+      /^Estimados Isaac Amar y Alexis Contreras,/,
+    );
+    expect(saludo("Isaac Amar", "a@x.com, b@x.com")).toBe("Estimados");
+    expect(saludo("Isaac Amar y Alexis Contreras", "a@x.com")).toBe("Estimados");
+    // «y» dentro de una palabra no cuenta.
+    expect(saludo("Yolanda Reyes", "a@x.com")).toBe("Estimado");
+  });
+});
 import { nombreFactura } from "@/lib/reclamos/adjuntos-plan";
 import { RECLAMOS_CC_FIJO_2026_12, RECLAMOS_ZIP_2026_12 } from "@/lib/ui/reclamos-2026-12";
 import { rutaDelArchivo } from "@/app/reclamos/components/descargas";
