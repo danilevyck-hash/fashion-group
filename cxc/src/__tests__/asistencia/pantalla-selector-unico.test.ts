@@ -326,7 +326,13 @@ describe("🔴 4b — la tabla de la Planilla se desliza dentro de SU caja", () 
   it("🔴 NINGUNA columna se pliega: la contadora las ve todas", () => {
     const pl = leer("src/app/asistencia/PlanillaTab.tsx");
     expect(pl).toContain("ROTULOS_DINERO_PLANILLA.map");
-    expect(pl).not.toMatch(/columnasEnCero|plegarColumnas/);
+    expect(pl).not.toMatch(/plegarColumnas/);
+    // 1-dic-2026: esconder las columnas en cero SOLO pasa con
+    // `PLANILLA_UN_PANTALLAZO_2026_12` (apagado), lo dice una línea con cuántas
+    // y «Ver todas» las devuelve (candado `planilla-un-pantallazo*`).
+    expect(pl).toMatch(/const pantallazo = PLANILLA_UN_PANTALLAZO_2026_12;/);
+    expect(pl).toMatch(/pantallazo && !verTodas\s*\?\s*columnasEnCero/);
+    expect(pl).toContain('"Ver todas"');
   });
 });
 
