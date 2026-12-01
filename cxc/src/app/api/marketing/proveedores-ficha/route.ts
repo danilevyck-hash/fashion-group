@@ -19,6 +19,7 @@ import { facturasEnPeriodoCerrado } from "@/lib/marketing/solo-cobrable-2026-10"
 import { requireRole } from "@/lib/requireRole";
 import { supabaseServer } from "@/lib/supabase-server";
 import { ROLES_MARKETING } from "@/lib/marketing/roles";
+import { resumenesDeCobro } from "@/lib/marketing/zip-marca";
 import { TIENDA_GENERAL } from "@/lib/marketing/gasto";
 import {
   MKT_PROVEEDORES_2026_10,
@@ -96,6 +97,15 @@ export async function GET(req: NextRequest) {
       (selRes.data ?? []) as Array<{ periodo_id: string; tipo: string | null; documento_id: string }>,
     );
 
+    // 🔴 UN NÚMERO (1-dic-2026): «Recobrado» y «Por cobrar» salen del MISMO
+    // cálculo del cobro (Por cobrar, Excel y ZIP; PVH sin ITBMS, cierres
+    // antes del 1-dic-2026 con la regla de antes).
+    const delCobro = new Map(
+      (await resumenesDeCobro()).gastos
+        .filter((g) => g.tipo !== "mobiliario")
+        .map((g) => [g.id, g] as const),
+    );
+
     const nombreMarca = new Map<string, string>();
     for (const m of (marcasRes.data ?? []) as Array<{ id: string; nombre: string }>) {
       nombreMarca.set(String(m.id), String(m.nombre ?? ""));
@@ -120,6 +130,13 @@ export async function GET(req: NextRequest) {
       marcasDe.set(fid, arr);
     }
 
+    // En el cobro: su número y su estado. Fuera de todo cobro (no recuperable): 0.
+    const aCobrarDe = (id: string): { cobrado: boolean; aCobrar: number } => {
+      const z = delCobro.get(id);
+      return z
+        ? { cobrado: z.estado === "cobrado", aCobrar: z.aCobrar }
+        : { cobrado: cobradas.has(id), aCobrar: 0 };
+    };
     const gastos: GastoDelProveedor[] = filas.map((f) => {
       const marcas = (marcasDe.get(String(f.id)) ?? []).filter((m) => m.nombre.length > 0);
       const codigo = String(f.tienda_codigo ?? "").trim();
@@ -136,7 +153,7 @@ export async function GET(req: NextRequest) {
         tiendaNombre: codigo.length > 0 ? (nombreTienda.get(codigo) ?? codigo) : null,
         pctALaMarca: pctALaMarcaDe(f.pct_a_la_marca),
         seReporta: f.se_reporta !== false,
-        cobrado: cobradas.has(String(f.id)),
+        ...aCobrarDe(String(f.id)),
       };
     });
 

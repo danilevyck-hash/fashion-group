@@ -15,6 +15,15 @@ import {
   pctSinItbms,
   repartirCentavos,
 } from "@/lib/marketing/cobro-sin-itbms";
+import {
+  claveDeProveedor,
+  destinoDelGasto,
+  fichaDeProveedor,
+  montoPorCobrar,
+  montoRecobrado,
+} from "@/lib/marketing/proveedores-2026-10";
+import fs from "node:fs";
+import path from "node:path";
 
 type Doc = [subtotal: number, itbms: number, total: number];
 const MID_2026: Record<"TH" | "CK", { facturas: Doc[]; muebles: number[]; pagado: number; falto: number }> = {
@@ -83,5 +92,35 @@ describe("la regla, por marca y por período", () => {
   it("los centavos se reparten: la suma de las líneas es el total redondeado una vez", () => {
     expect(repartirCentavos([0.005, 0.005, 0.005])).toEqual([0.01, 0.01, 0]);
     expect(repartirCentavos([10, 20.5])).toEqual([10, 20.5]);
+  });
+});
+
+// 🔴 UN NÚMERO EN TODAS LAS PANTALLAS (1-dic-2026): la ficha de Proveedores
+// («Recobrado» · «Por cobrar» y el destino de cada factura) toma lo que dice el
+// cobro (`aCobrar`, de `resumenesDeCobro`) y no vuelve a calcular.
+describe("Proveedores usa el número del cobro", () => {
+  const g = {
+    id: "f1", proveedor: "A.g. Display", fecha: "2026-11-20", numeroFactura: "1", concepto: "",
+    monto: 4127.92, marcaNombre: "Tommy Hilfiger", tiendaNombre: null, pctALaMarca: null, seReporta: true,
+  };
+  it("con `aCobrar` manda el cobro (sin él, la cuenta de antes)", () => {
+    expect(montoPorCobrar({ ...g, cobrado: false, aCobrar: 1794.75 })).toBe(1794.75);
+    expect(montoRecobrado({ ...g, cobrado: true, aCobrar: 1794.75 })).toBe(1794.75);
+    expect(montoRecobrado({ ...g, cobrado: true })).toBe(4127.92);
+    expect(montoRecobrado({ ...g, cobrado: true, aCobrar: 0 })).toBe(0);
+  });
+  it("la ficha suma lo del cobro y el destino lo desglosa", () => {
+    const f = fichaDeProveedor(claveDeProveedor(g.proveedor), [{ ...g, cobrado: false, aCobrar: 1794.75 }]);
+    expect(f.porCobrar).toBe(1794.75);
+    expect(f.recobrado).toBe(0);
+    expect(destinoDelGasto({ ...g, aCobrar: 1794.75 })).toMatch(/^Tommy Hilfiger \$1794\.75 · .+ \$2333\.17$/);
+  });
+  it("la ruta de Proveedores lee `resumenesDeCobro` y pasa `aCobrar`", () => {
+    const ruta = fs.readFileSync(
+      path.join(process.cwd(), "src/app/api/marketing/proveedores-ficha/route.ts"),
+      "utf8",
+    );
+    expect(ruta).toMatch(/resumenesDeCobro\(\)/);
+    expect(ruta).toMatch(/aCobrar: z\.aCobrar/);
   });
 });
