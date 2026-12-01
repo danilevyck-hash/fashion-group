@@ -34,7 +34,7 @@ import { MARKETING_PUERTA_GASTO } from "@/lib/marketing/puerta-gasto";
 import { DIAS_PARA_BORRAR_ANULADOS } from "@/lib/marketing/periodo-manda";
 import { useSoloCobrable } from "@/lib/marketing/solo-cobrable-contexto";
 import { adjuntarPdfDeFactura } from "../../components/uploadHelpers";
-import { FotosDelGasto, avisoFotosQueNoSubieron, subirFotosDelGasto } from "../../components/FotosDelGasto";
+import { FotosDelGasto, avisoFotosQueNoSubieron, fotosGuardadasDe, subirFotosDelGasto } from "../../components/FotosDelGasto";
 import { MKT_FOTOS_DEL_GASTO_2026_12 } from "@/lib/ui/marketing-2026-12";
 import ConfirmarEliminar from "./ConfirmarEliminar";
 import { CUERPO_CON_SCROLL, MODAL_CABE_2026_11, PANEL_CABE_COLUMNA } from "@/lib/ui/modal-cabe-2026-11";
@@ -241,7 +241,12 @@ function EditarFactura({
             {...(conFotos
               ? {
                   fotos: (
-                    <FotosDelGasto fotos={fotosDelGasto} onChange={setFotosDelGasto} onError={(m) => toast(m, "error")} />
+                    <FotosDelGasto
+                      fotos={fotosDelGasto}
+                      onChange={setFotosDelGasto}
+                      onError={(m) => toast(m, "error")}
+                      guardadas={fotosGuardadasDe(factura?.adjuntos)}
+                    />
                   ),
                 }
               : {})}

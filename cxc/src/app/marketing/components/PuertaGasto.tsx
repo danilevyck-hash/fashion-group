@@ -527,7 +527,7 @@ export default function PuertaGasto({
     if (fotosSubidas.length > 0 || fotosFallidas > 0) {
       const fallidas =
         fotosFallidas +
-        (await registrarFotosDelGasto({ subidas: fotosSubidas, facturaId: factura.id, tiendaCodigo: tiendaDeLasFotos }));
+        (await registrarFotosDelGasto({ subidas: fotosSubidas, facturaId: factura.id }));
       if (fallidas > 0) toast(avisoFotosQueNoSubieron(fallidas), "warning");
     }
     toast("Gasto registrado", "success");

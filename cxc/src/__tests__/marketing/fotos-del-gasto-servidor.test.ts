@@ -91,3 +91,21 @@ describe("POST /api/marketing/facturas — sin foto no se crea", () => {
     expect(fotosValidasDelCuerpo("tienda/D-1/a.jpg")).toEqual([]);
   });
 });
+
+describe("el ZIP lleva las fotos del gasto en la carpeta de SU gasto", () => {
+  it("🩸 0000008065 (sin tienda): la foto colgada de la factura sale en «General», con o sin período", async () => {
+    const { armarFotosPorCarpeta } = await import("@/lib/marketing/zip-marca");
+    const gastos = [
+      { tipo: "factura" as const, documentoId: "f-8065", fecha: "2026-10-29", numero: "0000008065", concepto: "", proveedor: "", periodoTrabajado: "", carpeta: "General", clienteCodigo: null, monto: 30 },
+    ];
+    const adjuntos = [
+      { id: "foto", tipo: "foto_instalacion", factura_id: "f-8065", proyecto_id: null, url: "tienda/GENERAL/1_habaldor.jpg", nombre_original: "habaldor.jpeg", tienda_codigo: null, periodo_id: null },
+      { id: "otra", tipo: "foto_instalacion", factura_id: "f-otra", proyecto_id: null, url: "x.jpg", nombre_original: "x.jpg", tienda_codigo: null, periodo_id: null },
+    ];
+    const ctx = { proyectoDeFactura: () => null, proyectoDeEntrega: () => null };
+    for (const periodoId of ["per-rbk", null]) {
+      const out = armarFotosPorCarpeta(gastos as never, adjuntos as never, { ...ctx, periodoId });
+      expect((out.get("General") ?? []).map((a) => a.id)).toEqual(["foto"]);
+    }
+  });
+});

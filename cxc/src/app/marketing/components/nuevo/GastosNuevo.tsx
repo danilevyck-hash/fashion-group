@@ -29,6 +29,11 @@ import { SwipeableRow } from "@/components/ui";
 import OverflowMenu from "@/components/ui/OverflowMenu";
 import { ACCION_ANULAR, MKT_ANULAR_EN_LA_LISTA_2026_11, MKT_GENERAL_2026_11, MKT_GENERAL_SIN_IMPULSADORAS_2026_11, MOTIVO_ANULADO_DESDE_GASTOS } from "@/lib/ui/marketing-gastos-2026-11";
 import { TIENDA_GENERAL } from "@/lib/marketing/gasto";
+
+/** «· 2 fotos» en la fila: las fotos del gasto se ven al abrirlo. */
+function rotuloFotos(n: number | undefined): string {
+  return n ? ` · ${n} ${n === 1 ? "foto" : "fotos"}` : "";
+}
 import { CODIGO_GENERAL } from "@/lib/marketing/vista-tienda";
 
 /**
@@ -334,6 +339,7 @@ export default function GastosNuevo({
                   <td className="px-4 py-2 whitespace-nowrap text-gray-500">{formatearFecha(g.fecha)}</td>
                   <td className="px-2 py-2 text-gray-900 max-w-[18rem] truncate">
                     {g.proveedor} · {g.concepto}
+                    {rotuloFotos(g.fotos)}
                   </td>
                   <td className="px-2 py-2 text-gray-600">{ROTULO_TIPO[g.tipo]}</td>
                   <td className="px-2 py-2 text-gray-600 whitespace-nowrap">{g.marcaNombre ?? "—"}</td>
@@ -395,6 +401,7 @@ export default function GastosNuevo({
                   <span className="block text-sm text-gray-900 truncate">{g.proveedor}</span>
                   <span className="block text-xs text-gray-500 truncate">
                     {formatearFecha(g.fecha)} · {g.marcaNombre ?? "—"} · {g.concepto}
+                    {rotuloFotos(g.fotos)}
                   </span>
                   {g.estado === "no_recuperable" && g.nota && (
                     <span className="block text-xs text-gray-400 truncate">{g.nota}</span>

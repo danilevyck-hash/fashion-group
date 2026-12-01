@@ -129,8 +129,6 @@ export async function subirAdjunto({
           nombreOriginal: file.name,
           sizeBytes: file.size,
           periodoId: periodoId ?? undefined,
-          // La foto del gasto (1-dic-2026): el servidor la sella al período de su factura.
-          facturaId: facturaId ?? undefined,
         }),
       })
     : await fetch("/api/marketing/adjuntos", {
