@@ -1575,3 +1575,11 @@ El vigía del reloj (`asistencia-vigia`) no toca Switch y no cambia. `cobros-del
 **Lo que cambia para el negocio**: de día, las ventas y los cobros de Boston en `/boston` y la Vista general son los de la noche anterior (o de las 6 p. m.); la cartera ya era de una vez al día (03:10).
 
 Candado: `src/__tests__/lib/boston-solo-de-noche.test.ts` (de día ni el login de Boston sale a la red; las puertas llaman al freno antes del `fetch`; los crons filtran; «Actualizar» no la ofrece ni la acepta; la regla 2 cuenta solo las de noche). `false` = lo de antes.
+
+### Lo que decía CLAUDE.md hasta el 1-dic-2026 (Pausar Switch y Boston solo de noche)
+
+Se recortaron para que CLAUDE.md volviera a caber bajo los 130.000 caracteres; ninguna regla cambió.
+
+- 🔴 **«Pausar Switch» (26-nov-2026, Usuarios, solo admin)**: Daniel escribe las horas (máximo 24) y mientras dure NADA entra a Switch: el freno vive en las dos puertas de red (`rawCall` · `webFetch`) y en `createSwitchSyncLog`; los crons de `CRONS_DE_SWITCH` terminan «en pausa» (sin fila, sin heartbeat, sin 🔧 SISTEMA), «Actualizar» dice «Switch en pausa hasta las …», los pedidos del catálogo quedan EN ESPERA (`switch_pausa_pedidos`) y salen solos al reanudar o en el primer cron después; dato viejo, A/B y los vigías callan 26 h tras la pausa. Candado `switch-pausa`. 📄 [docs/postmortems/crons-alertas.md](docs/postmortems/crons-alertas.md) › «Pausar Switch».
+
+- 🔴 **Boston SOLO de 6 p. m. a 8 a. m. de Panamá (1-dic-2026, Daniel; `BOSTON_SOLO_DE_NOCHE_2026_12` en `switch-api/boston-horario.ts`, prendido)**: su gente usa Switch de día; el freno vive en `rawCall` · `webFetch` · `createSwitchSyncLog` y los crons de día la SALTAN sin fila, heartbeat ni 🔧 SISTEMA (sus ventas entran a las 18:00 y 01:30, sus cobros a las 02:50 y 18:15); «Actualizar» NUNCA la toca y la línea de frescura que la mira dice «Boston se actualiza de 6 p. m. a 8 a. m.». Candado `boston-solo-de-noche`. 📄 [docs/postmortems/crons-alertas.md](docs/postmortems/crons-alertas.md) › «Boston solo de noche».
