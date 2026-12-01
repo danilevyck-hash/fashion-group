@@ -11,6 +11,8 @@ import {
 import { logActivity } from "@/lib/log-activity";
 import { logAudit } from "@/lib/marketing/audit";
 import type { CreateFacturaInput } from "@/lib/marketing/types";
+import { supabaseServer } from "@/lib/supabase-server";
+import { FALTA_LA_FOTO, fotoObligatoria, fotosValidasDelCuerpo } from "@/lib/marketing/fotos-del-gasto";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,24 @@ interface CreateFacturaBody extends Partial<CreateFacturaInput> {
    * elegir cuál.
    */
   pctALaMarca?: number | null;
+  /**
+   * 🔴 LAS FOTOS DEL GASTO (1-dic-2026): rutas del cajón de la tienda ya
+   * subidas por «＋ Gasto». Con `MKT_FOTOS_OBLIGATORIAS_2026_12` sin al menos
+   * una que exista, la factura nueva NO se crea (400).
+   */
+  fotos?: unknown;
+}
+
+/** ¿Alguna de esas rutas existe de verdad en el cajón? Ante un error, no. */
+async function hayAlgunaFotoEnElCajon(paths: string[]): Promise<boolean> {
+  if (paths.length === 0) return false;
+  try {
+    const { data, error } = await supabaseServer.storage.from("marketing").createSignedUrls(paths, 60);
+    if (error || !data) return false;
+    return data.some((d) => !d.error && !!d.signedUrl);
+  } catch {
+    return false;
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -75,6 +95,10 @@ export async function POST(req: NextRequest) {
         { error: "Faltan campos obligatorios" },
         { status: 400 },
       );
+    }
+    // 🔴 La factura de proveedor NUEVA no se guarda sin foto (Daniel, 1-dic-2026).
+    if (fotoObligatoria() && !(await hayAlgunaFotoEnElCajon(fotosValidasDelCuerpo(body?.fotos)))) {
+      return NextResponse.json({ error: FALTA_LA_FOTO }, { status: 400 });
     }
     const factura = await createFactura({
       proyectoId: body.proyectoId,

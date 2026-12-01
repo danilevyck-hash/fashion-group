@@ -1145,3 +1145,13 @@ Al registrar o editar un gasto, el buscador de TIENDA (`BloqueDatosDelGasto.tsx`
 - **Elegir el mes**: tocar un mes pendiente abre «Registrar pago» de ESE mes (solo quien escribe). El botón principal sigue siendo el más viejo pendiente.
 - **Sueldo**: Editar sigue cambiando `monto_mensual`, con la línea «Aplica a los pagos que registres desde ahora»; lo pagado no se toca (ya era así en `actualizarImpulsadora`).
 - **Candado**: `src/__tests__/marketing/impulsadoras-empieza-en.test.tsx` (Yeisbeth mayo–noviembre, NULL da 4, el plegado, tocar agosto abre agosto y el botón queda en mayo, POST/PUT rechazan un «Empieza en» inválido).
+
+## 1-dic-2026 — Las fotos del gasto
+
+Daniel: *«¿Por qué ya no puedo subir una foto en Editar o Agregar un gasto?»* → *«Cada factura o gasto debe de tener foto; impulsadora no.»* → *«La factura de proveedor que no se pueda sin foto desde ahora en adelante.»*
+
+- **Lo medido**: no se rompió esa semana. Desde el rediseño del 7/8-oct «＋ Gasto» tenía UN solo espacio (comprobante: PDF o foto) y «Editar factura» solo aceptaba PDF. La última foto de Marketing en `mk_adjuntos` era del 29-sep-2026; después, solo PDF.
+- **Lo nuevo** (`MKT_FOTOS_DEL_GASTO_2026_12`): campo «Fotos» (varias; sin `capture`, el iPhone ofrece cámara o fototeca) en «＋ Gasto» y en «Editar factura», aparte del comprobante. Se guardan como fotos de la TIENDA del gasto (o `GENERAL`) por la misma puerta de Mobiliario (`/api/marketing/tienda/<código>/fotos`), que ahora recibe `facturaId` y sella la foto al período abierto de ESA factura: el ZIP del cobro la lleva en la carpeta de la tienda, junto al comprobante (#953).
+- **Obligatoria** (`MKT_FOTOS_OBLIGATORIAS_2026_12`): las fotos suben al cajón ANTES de crear la factura y viajan en el POST (`fotos`); sin al menos una ruta `tienda/…` que exista (`createSignedUrls`), `POST /api/marketing/facturas` contesta 400 «Falta la foto…». La pantalla dice «Falta: la foto». Editar (PATCH) no la exige: las facturas viejas se siguen editando sin foto.
+- **Fuera**: el pago de impulsadora (tampoco en «Editar factura») y el mueble (Mobiliario sigue con su foto opcional, sin cambios).
+- **Candados**: `src/__tests__/marketing/fotos-del-gasto.test.tsx` (pantalla) y `fotos-del-gasto-servidor.test.ts` (400 sin foto, ruta inexistente, ruta válida).

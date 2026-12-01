@@ -235,7 +235,14 @@ interface FacturaFormProps {
     faltaDestino: readonly string[];
     /** Ya hay un PDF o una foto de la factura. */
     hayComprobante: boolean;
+    /** `MKT_FOTOS_OBLIGATORIAS_2026_12`: faltan las fotos del gasto. */
+    faltanFotos?: boolean;
   };
+  /**
+   * 🔴 LAS FOTOS DEL GASTO (1-dic-2026, `MKT_FOTOS_DEL_GASTO_2026_12`): el
+   * campo «Fotos», debajo del comprobante en la ficha de edición.
+   */
+  fotos?: ReactNode;
 }
 
 type ItbmsOption = "0" | "7";
@@ -295,6 +302,7 @@ export function FacturaForm({
   pieFijo = false,
   adjuntoPdfExistente = null,
   cargo,
+  fotos,
 }: FacturaFormProps) {
   const MKT_SOLO_COBRABLE_2026_10 = useSoloCobrable();
   // PANTALLA BAJA (modal-cabe-2026-11.ts): solo la factura de «＋ Gasto»
@@ -508,6 +516,7 @@ export function FacturaForm({
   const faltaDelCargo: string[] = cargo
     ? [
         ...(cargo.hayComprobante ? [] : ["el comprobante"]),
+        ...(cargo.faltanFotos ? ["la foto"] : []),
         ...(numeroFactura.trim() ? [] : ["el N.º de factura"]),
         ...(proveedor.trim() ? [] : ["el proveedor"]),
         ...(concepto.trim() ? [] : ["el concepto"]),
@@ -833,6 +842,7 @@ export function FacturaForm({
               Leyendo factura con IA...
             </div>
           )}
+          {fotos}
         </div>
       ) : (
       <PasoInstruccion

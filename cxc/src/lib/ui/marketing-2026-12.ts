@@ -17,6 +17,27 @@
  */
 export const MKT_ZIP_PLANO_2026_12 = true;
 
+/**
+ * 🔴 LAS FOTOS DEL GASTO (1-dic-2026, Daniel: «Cada factura o gasto debe de
+ * tener foto; impulsadora no»). «＋ Gasto» y «Editar factura» llevan, además
+ * del comprobante, el campo «Fotos» (varias; en el iPhone, cámara o fototeca).
+ * Se guardan como fotos de la TIENDA del gasto (o «General»), por la MISMA
+ * puerta de Mobiliario, selladas al período de su factura: así salen en el ZIP
+ * dentro de la carpeta de la tienda, junto al comprobante. Impulsadoras, no.
+ * `false` = lo de antes (sin el campo).
+ */
+export const MKT_FOTOS_DEL_GASTO_2026_12 = true;
+
+/**
+ * 🔴 LA FOTO ES OBLIGATORIA en la factura de proveedor NUEVA (Daniel,
+ * 1-dic-2026: «La factura de proveedor que no se pueda sin foto desde ahora en
+ * adelante»). «Guardar factura» dice «Falta: la foto» y el SERVIDOR rechaza
+ * el POST sin al menos una foto subida (`lib/marketing/fotos-del-gasto.ts`).
+ * Editar una factura vieja no la exige; impulsadora y mueble, tampoco.
+ * `false` = la foto es opcional.
+ */
+export const MKT_FOTOS_OBLIGATORIAS_2026_12 = true;
+
 export const MKT_IMPULSADORA_POR_MARCA_2026_12 = true;
 
 export const PCT_IMPULSADORA_POR_MARCA: Readonly<Record<string, number>> = {

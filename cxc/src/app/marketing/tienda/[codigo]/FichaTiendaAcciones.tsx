@@ -34,6 +34,8 @@ import { MARKETING_PUERTA_GASTO } from "@/lib/marketing/puerta-gasto";
 import { DIAS_PARA_BORRAR_ANULADOS } from "@/lib/marketing/periodo-manda";
 import { useSoloCobrable } from "@/lib/marketing/solo-cobrable-contexto";
 import { adjuntarPdfDeFactura } from "../../components/uploadHelpers";
+import { FotosDelGasto, avisoFotosQueNoSubieron, subirFotosDelGasto } from "../../components/FotosDelGasto";
+import { MKT_FOTOS_DEL_GASTO_2026_12 } from "@/lib/ui/marketing-2026-12";
 import ConfirmarEliminar from "./ConfirmarEliminar";
 import { CUERPO_CON_SCROLL, MODAL_CABE_2026_11, PANEL_CABE_COLUMNA } from "@/lib/ui/modal-cabe-2026-11";
 import type {
@@ -97,6 +99,9 @@ function EditarFactura({
   const [factura, setFactura] = useState<FacturaConAdjuntos | null>(null);
   const [marcasIniciales, setMarcasIniciales] = useState<MarcaPorcentajeInput[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fotosDelGasto, setFotosDelGasto] = useState<File[]>([]);
+  // Impulsadora no lleva fotos (Daniel, 1-dic-2026).
+  const conFotos = MKT_FOTOS_DEL_GASTO_2026_12 && !!factura && !factura.impulsadora_id;
 
   useEffect(() => {
     let cancelado = false;
@@ -174,11 +179,18 @@ function EditarFactura({
           toast("Factura actualizada, pero el PDF nuevo no subió. Vuelve a intentarlo.", "warning");
         }
       }
+      // 🔴 LAS FOTOS DEL GASTO (1-dic-2026): a la tienda con la que QUEDÓ el gasto.
+      if (conFotos && fotosDelGasto.length > 0) {
+        const tiendaFinal =
+          gasto && "tiendaCodigo" in gasto ? gasto.tiendaCodigo : (factura?.tienda_codigo ?? null);
+        const fallidas = await subirFotosDelGasto({ fotos: fotosDelGasto, facturaId: fila.id, tiendaCodigo: tiendaFinal });
+        if (fallidas > 0) toast(avisoFotosQueNoSubieron(fallidas), "warning");
+      }
       toast("Factura actualizada", "success");
       onCambio();
       onCerrar();
     },
-    [fila.id, factura, onCambio, onCerrar, toast],
+    [fila.id, factura, onCambio, onCerrar, toast, conFotos, fotosDelGasto],
   );
 
   return (
@@ -226,6 +238,13 @@ function EditarFactura({
             initialMarcas={marcasIniciales}
             editarDatosDelGasto={MARKETING_PUERTA_GASTO}
             adjuntoPdfExistente={adjuntoPdfExistente}
+            {...(conFotos
+              ? {
+                  fotos: (
+                    <FotosDelGasto fotos={fotosDelGasto} onChange={setFotosDelGasto} onError={(m) => toast(m, "error")} />
+                  ),
+                }
+              : {})}
             onSubmit={guardar}
             onCancel={onCerrar}
           />

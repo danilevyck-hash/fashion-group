@@ -19,6 +19,9 @@
  * Mutaciones a mano (22-sep-2026): ver `docs/postmortems/marketing-rediseno.md` § A.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+// Fuera del tema de este archivo: la foto obligatoria (1-dic-2026) se prueba en marketing/fotos-del-gasto.
+vi.mock("@/lib/ui/marketing-2026-12", async (o) => ({ ...(await o<typeof import("@/lib/ui/marketing-2026-12")>()), MKT_FOTOS_OBLIGATORIAS_2026_12: false }));
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import fs from "node:fs";
 import path from "node:path";

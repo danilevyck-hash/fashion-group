@@ -16,6 +16,9 @@
  *     tiendas sin foto y Recobrado.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+// Fuera del tema de este archivo: la foto obligatoria (1-dic-2026) se prueba en marketing/fotos-del-gasto.
+vi.mock("@/lib/ui/marketing-2026-12", async (o) => ({ ...(await o<typeof import("@/lib/ui/marketing-2026-12")>()), MKT_FOTOS_OBLIGATORIAS_2026_12: false }));
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { ToastProvider } from "@/components/ToastSystem";
 import type { MkMarca } from "@/lib/marketing/types";

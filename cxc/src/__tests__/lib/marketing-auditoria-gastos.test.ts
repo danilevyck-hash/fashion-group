@@ -10,6 +10,9 @@
 // devuelve del más nuevo al más viejo, con el guard de roles del módulo.
 // ============================================================================
 import { describe, it, expect, vi, beforeEach } from "vitest";
+
+// Fuera del tema de este archivo: la foto obligatoria (1-dic-2026) se prueba en marketing/fotos-del-gasto.
+vi.mock("@/lib/ui/marketing-2026-12", async (o) => ({ ...(await o<typeof import("@/lib/ui/marketing-2026-12")>()), MKT_FOTOS_OBLIGATORIAS_2026_12: false }));
 import { NextRequest } from "next/server";
 
 vi.hoisted(() => {
