@@ -38,7 +38,7 @@ import { Aviso } from "@/components/ui/Aviso";
 // el POST recibe empresa y fechas, y la ruta vuelve a calcular y congela ESO
 // (ver `planilla-guardada.ts`). Acá solo se muestra el estado y se pide.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { esGrupo, esTodas } from "@/lib/asistencia/empresa-para-todo";
 import { createPortal } from "react-dom";
 import { CalendarDays } from "lucide-react";
@@ -99,7 +99,8 @@ import {
   TITULO_DIA_LIBRE,
   type DiaLibreEnLinea,
 } from "@/lib/asistencia/dia-libre-empresa";
-import { ROTULOS_DINERO_PLANILLA, montosDePlanilla } from "@/lib/asistencia/columnas-dinero-planilla";
+import { COLUMNAS_DINERO_PLANILLA, ROTULOS_DINERO_PLANILLA, montosDePlanilla, type CampoDineroPlanilla, type ColumnaDineroPlanilla } from "@/lib/asistencia/columnas-dinero-planilla";
+import { PLANILLA_UN_PANTALLAZO_2026_12, ROTULO_CORTO, columnasDeLaPantalla, selloDiaLibreCorto, textoColumnasOcultas } from "@/lib/ui/planilla-un-pantallazo-2026-12";
 import { ROTULO_DOMINGOS_DETALLE } from "@/lib/asistencia/sabado-trabajado";
 import { antesDeCerrarDelCuadro } from "@/lib/asistencia/antes-de-cerrar-del-cuadro";
 // 🔴 CON «TODAS», EL TABLERO DE CIERRE (19-sep-2026): una línea por empresa,
@@ -465,6 +466,8 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<string | null>(null);
+  /** «Ver todas» las columnas en cero (`PLANILLA_UN_PANTALLAZO_2026_12`). */
+  const [verTodas, setVerTodas] = useState(false);
 
   // ── EL FLUJO: elegir → Generar → revisar → Cerrar ───────────────────────────
   /** Lo que se pidió y está en pantalla. `null` = todavía no se generó nada. */
@@ -1168,6 +1171,14 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
   const decidir = data?.lineas.filter((l) => grupoDeLinea(l) === "decidir") ?? [];
   const pendientes = data?.lineas.filter((l) => grupoDeLinea(l) === "falta") ?? [];
 
+  // 🔴 UN PANTALLAZO (1-dic-2026): solo en la pantalla se esconden las columnas
+  // en cero para todos; Excel, PDF y cierre siguen con todas.
+  const pantallazo = PLANILLA_UN_PANTALLAZO_2026_12;
+  const columnasEnCero = columnasDeLaPantalla(COLUMNAS_DINERO_PLANILLA, buenas);
+  const columnas = pantallazo && !verTodas
+    ? columnasEnCero
+    : { visibles: [...COLUMNAS_DINERO_PLANILLA], ocultas: [] };
+
   // Sin «Generar» (con «Todas») el ⓘ no tiene a quién acompañar: queda abajo, como antes.
   const ayudaArriba = AYUDA_JUNTO_A_GENERAR && !(sinEmpresa && TODAS_SIN_FRASE_NI_GENERAR);
   const ayudaNeto = (
@@ -1764,10 +1775,14 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
               <table className="w-max min-w-full text-sm">
                 <thead className={ASISTENCIA_PANTALLA_2026_09 ? "sticky top-0 z-20 bg-white" : undefined}>
                   <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wide text-gray-400">
-                    <th className={`sticky left-0 bg-white px-3 py-2.5 text-left font-medium ${ASISTENCIA_PANTALLA_2026_09 ? "z-30" : "z-10"}`}>Colaborador</th>
+                    <th className={`sticky left-0 bg-white ${pantallazo ? "px-2" : "px-3"} py-2.5 text-left font-medium ${ASISTENCIA_PANTALLA_2026_09 ? "z-30" : "z-10"}`}>Colaborador</th>
                     {/* 🔴 UNA sola lista para el grupo y para Boston
                         (`columnas-dinero-planilla.ts`, 11-sep-2026). */}
-                    {ROTULOS_DINERO_PLANILLA.map((h) => (
+                    {pantallazo ? columnas.visibles.map((c) => (
+                      <th key={c.campo} title={ROTULO_CORTO[c.campo][1]} className="whitespace-nowrap px-1 py-2.5 text-right font-medium tracking-normal">
+                        {ROTULO_CORTO[c.campo][0]}
+                      </th>
+                    )) : ROTULOS_DINERO_PLANILLA.map((h) => (
                       <th key={h} className="whitespace-pre px-2 py-2.5 text-right font-medium">{h}</th>
                     ))}
                   </tr>
@@ -1776,6 +1791,7 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
                   {buenas.map((l) => (
                     <Fila
                       key={l.codigo} l={l} onGuardar={guardar}
+                      columnas={columnas.visibles} compacta={pantallazo}
                       verAsistencia={ASISTENCIA_PANTALLA_2026_09
                         ? rutaAsistenciaDePersona({ codigo: l.codigo, empresa, desde, hasta })
                         : null}
@@ -1793,7 +1809,7 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
                         {capitalizarNombre(l.etiqueta)}
                         <span className="ml-1.5 text-xs text-gray-400">{l.codigo}</span>
                       </td>
-                      <td colSpan={ROTULOS_DINERO_PLANILLA.length} className="px-2 py-2.5 text-[13px] text-gray-500">
+                      <td colSpan={columnas.visibles.length} className="px-2 py-2.5 text-[13px] text-gray-500">
                         {MOTIVO_FUERA_DE_PLANILLA} · se le mide la asistencia, no se le calcula pago
                       </td>
                     </tr>
@@ -1808,7 +1824,7 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
                         {capitalizarNombre(l.etiqueta)}
                         <span className="ml-1.5 text-xs text-gray-400">{l.codigo}</span>
                       </td>
-                      <td colSpan={ROTULOS_DINERO_PLANILLA.length} className="px-2 py-2.5 text-[13px] text-gray-600">
+                      <td colSpan={columnas.visibles.length} className="px-2 py-2.5 text-[13px] text-gray-600">
                         {l.decidirAMano}
                         {l.quincenalReferencia !== null && (
                           <> — la quincena completa le daría <b>${$(l.quincenalReferencia)}</b></>
@@ -1822,7 +1838,7 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
                         {capitalizarNombre(l.etiqueta)}
                         <span className="ml-1.5 text-xs text-gray-400">{l.codigo}</span>
                       </td>
-                      <td colSpan={ROTULOS_DINERO_PLANILLA.length} className="px-2 py-2.5 text-[13px] font-medium text-amber-800">
+                      <td colSpan={columnas.visibles.length} className="px-2 py-2.5 text-[13px] font-medium text-amber-800">
                         falta configurar — {l.faltaConfigurar.join(" · ")}
                       </td>
                     </tr>
@@ -1830,19 +1846,32 @@ export default function PlanillaTab({ empresa: empresaElegidaArriba }: {
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-gray-300 bg-gray-50 font-semibold">
-                    <td className="sticky left-0 z-10 bg-gray-50 px-3 py-2.5">
-                      TOTAL · {data.totales.personas}{" "}
-                      {data.totales.personas === 1 ? "colaborador" : "colaboradores"}
+                    <td className={`sticky left-0 z-10 bg-gray-50 ${pantallazo ? "whitespace-nowrap px-2" : "px-3"} py-2.5`}>
+                      TOTAL · {data.totales.personas}
+                      {!pantallazo && (data.totales.personas === 1 ? " colaborador" : " colaboradores")}
                     </td>
                     {montosDePlanilla(data.totales).map((v, i) => (
-                      <td key={i} className="px-2 py-2.5 text-right tabular-nums">
-                        {v === 0 ? <span className="text-gray-400">—</span> : $$(v)}
-                      </td>
+                      columnas.visibles.includes(COLUMNAS_DINERO_PLANILLA[i]) && (
+                        <td key={i} className={`${pantallazo ? "px-1" : "px-2"} py-2.5 text-right tabular-nums`}>
+                          {v === 0 ? <span className="text-gray-400">—</span> : pantallazo ? $(v) : $$(v)}
+                        </td>
+                      )
                     ))}
                   </tr>
                 </tfoot>
               </table>
             </div>
+            {/* 🔴 LO ESCONDIDO SE DICE, con cuántas y cuáles (regla: lo que sale
+                de la pantalla nunca se recorta sin decirlo). */}
+            {PLANILLA_UN_PANTALLAZO_2026_12 && textoColumnasOcultas(columnasEnCero.ocultas) && (
+              <p className="mt-2 px-1 text-[12px] text-gray-500" data-testid="columnas-ocultas">
+                {verTodas ? "Se ven todas las columnas" : textoColumnasOcultas(columnasEnCero.ocultas)}
+                {" · "}
+                <button type="button" onClick={() => setVerTodas(!verTodas)} className="text-gray-700 underline decoration-dotted underline-offset-2">
+                  {verTodas ? "Ocultar las que están en cero" : "Ver todas"}
+                </button>
+              </p>
+            )}
             {/* 🔴 EL PIE QUE EXPLICA EL ASTERISCO. Solo aparece cuando hay algo
                 que explicar: un cartel permanente se deja de leer, y éste tiene
                 que leerse el día que aparece un número raro en «Ausencias». */}
@@ -2309,134 +2338,126 @@ function CeldaManual({
 }
 
 function Fila({
-  l, onGuardar, bloqueo, verAsistencia,
+  l, onGuardar, bloqueo, verAsistencia, columnas = COLUMNAS_DINERO_PLANILLA, compacta = false,
 }: {
   l: LineaPlanilla & { diaLibre?: DiaLibreEnLinea };
   onGuardar: OnGuardar;
   bloqueo?: Bloqueo;
   /** 🔴 7a — la dirección de «ver su asistencia», con la MISMA quincena. */
   verAsistencia?: string | null;
+  /** Las columnas que se dibujan, en orden (`PLANILLA_UN_PANTALLAZO_2026_12`). */
+  columnas?: readonly ColumnaDineroPlanilla[];
+  /** Un pantallazo: menos aire, sellos bajo el nombre, sin «ver su asistencia». */
+  compacta?: boolean;
 }) {
   const d = l.dinero!;
   /** El monto sobre el que se calcularon los seguros, si no fue el bruto. */
   const sobreQueBase = baseSeguros(d.baseSeguros);
+  const pad = compacta ? "px-1" : "px-2";
   const num = (v: number, extra = "", title?: string | null) => (
-    <td className={`px-2 py-1.5 text-right tabular-nums ${extra}`} title={title ?? undefined}>
+    <td className={`${pad} py-1.5 text-right tabular-nums ${extra}`} title={title ?? undefined}>
       {v === 0 ? <span className="text-gray-300">—</span> : $(v)}
     </td>
   );
   // 🔴 La celda que trae ajuste de la quincena anterior lo dice en su `title`
   // (11-sep-2026): «Incluye $5.00 de los días 14–15 sep…». Sin ajuste, nada.
   const conAjuste = (campo: Parameters<typeof notaCeldaAjuste>[0]) => notaCeldaAjuste(campo, l.ajusteDetalle);
-  return (
-    <tr className="border-b border-gray-100 last:border-0 hover:bg-gray-50" data-fila-planilla={l.codigo}>
-      <td className="group sticky left-0 z-10 bg-white px-3 py-1.5 text-gray-900 hover:bg-gray-50">
-        {/* ══════════════════════════════════════════════════════════════════
-            🔴 7a — EL NOMBRE LLEVA A SU ASISTENCIA (24-sep-2026)
-            Daniel: *«al estar en Planilla… me gustaría que al hacer clic al
-            colaborador me lleve de una a su Asistencia con la misma quincena
-            seleccionada»*. 🩸 Hoy son cuatro toques y buscar entre 43 filas.
-            🔑 El camino de vuelta ya existe: las pestañas visitadas quedan
-            armadas, así que el Atrás devuelve la Planilla tal cual.
-            ══════════════════════════════════════════════════════════════════ */}
-        {verAsistencia ? (
-          <Link href={verAsistencia} className="underline decoration-dotted underline-offset-2 hover:decoration-solid">
-            {capitalizarNombre(l.etiqueta)}
-          </Link>
-        ) : capitalizarNombre(l.etiqueta)}
-        <span className="ml-1.5 text-xs text-gray-400">{l.codigo}</span>
-        {verAsistencia && (
-          // 🔴 Siempre visible (7-oct-2026; antes solo con el mouse encima,
-          // invisible en el celular — igual que la tarjeta de abajo).
-          <span aria-hidden className="ml-1.5 text-[11px] text-gray-400">
-            {VER_SU_ASISTENCIA}
-          </span>
-        )}
-        {/* 🔑 Sin esto, los ceros de ausencias, tardanzas y extras se leen como
-            un error de cálculo. El chip dice que están en cero A PROPÓSITO. */}
-        {l.noMarcaReloj && (
-          <span className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500">
-            {CHIP_NO_MARCA_RELOJ}
-          </span>
-        )}
-        {/* 🔴 Trabaja afuera (14-sep-2026): un 0,00 de ausencias en alguien
-            que casi no marca está en cero A PROPÓSITO. Sale de la ficha. */}
-        {l.trabajaAfuera && (
-          <span className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500">
-            {CHIP_TRABAJA_AFUERA}
-          </span>
-        )}
-        {/* 🔴 SU SUELDO SE PAGA ENTRE DOS EMPRESAS, Y ESTA LÍNEA ES SOLO UNA
-            PARTE. Sin el chip, un quincenal de $400 donde la ficha dice $1.000
-            se lee como un error de carga. Dice cuánto paga ESTA empresa y si
-            acá caen las horas extra, que es lo que explica el resto. */}
-        {l.parte && (
-          <span
-            className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500"
-            title={`${l.empresaEtiqueta ?? l.parte.empresa} le paga ${$$(l.parte.salarioMensual)} al mes de un sueldo de ${$$(l.salarioMensual ?? 0)}.`
-              + (l.parte.llevaHorasExtra ? " Las horas extra se pagan aquí." : " Las horas extra se pagan en la otra empresa.")}
-          >
-            {CHIP_REPARTIDO}
-          </span>
-        )}
-        {/* 🔴 POR QUÉ SU SEGURO ES DISTINTO. Sin esto, quien mira la línea de
-            RODRIGO y ve $17,06 donde esperaba $39,38 no tiene forma de saber de
-            dónde sale sin preguntarle a alguien. El sello dice el monto sobre
-            el que se calculó, que es todo lo que hace falta para reconstruirlo.
-            Sale de `dinero.baseSeguros` —el que DE VERDAD se multiplicó, ya
-            repartido si el rango no es una quincena entera—, no de la ficha. */}
-        {sobreQueBase !== null && (
-          <span
-            className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500"
-            title={`Los seguros no salen de su total bruto: se calculan sobre ${$$(sobreQueBase)}.`}
-          >
-            {chipBaseSeguros(sobreQueBase)}
-          </span>
-        )}
-        {/* 🔴 LOS MINUTOS DE EXTRA QUE NADIE APROBÓ PORQUE SON EL HORARIO. Sin
-            el sello, ver horas extra pagadas sin aprobación se lee como un
-            error del sistema — que es el susto que la regla existe para evitar. */}
-        {!!l.horas.extraAutoMin && (
-          <span
-            className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500"
-            title="La tienda cierra a las 7 p.m.: estos minutos se pagan sin aprobación. Lo que pasa de ahí sí se aprueba."
-          >
-            {textoExtraAutomatico(l.horas.extraAutoMin, l.empresaEtiqueta)}
-          </span>
-        )}
-        {/* 🔴 EL PRORRATEO SE DICE AL LADO DEL NOMBRE (10-sep-2026): «entró el 27 de
-            julio de 2026: 5 de 12 días hábiles». Sin esto, un quincenal más chico
-            que el sueldo ÷ 2 se lee como un error. */}
-        {l.prorrateo && (
-          <span
-            className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 text-[11px] text-blue-800"
-            title="Cobra los días trabajados: cada día hábil vale el sueldo mensual ÷ 26."
-          >
-            {l.prorrateo}
-          </span>
-        )}
-        {/* 🔴 EL DÍA LIBRE DE LA EMPRESA (17-sep-2026). Sin esto, una columna de
-            horas extra en cero —o más chica de lo que la contadora esperaba— se
-            lee como un error del cuadro. El sello dice qué pasó: sus horas
-            extra pagaron la deuda del día libre, y cuánto le queda. */}
-        {l.diaLibre && (
-          <span
-            className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800"
-            title={TITULO_DIA_LIBRE}
-            data-testid="dia-libre-celda"
-          >
-            {textoDiaLibreCelda(l.diaLibre)}
-          </span>
-        )}
-      </td>
-      {num(d.salarioQuincenal)}
-      {num(d.extraDiurno, "", conAjuste("extraDiurno"))}
+  /** El sello del día libre: con el pantallazo, solo si le queda deuda. */
+  const selloDiaLibre = compacta ? selloDiaLibreCorto(l.diaLibre) : textoDiaLibreCelda(l.diaLibre);
+  const hayChips = !!(l.noMarcaReloj || l.trabajaAfuera || l.parte || sobreQueBase !== null
+    || l.horas.extraAutoMin || l.prorrateo || selloDiaLibre);
+  /** Los sellos junto al nombre (bajo el nombre con el pantallazo). */
+  const sellos = (
+    <>
+      {/* 🔑 Sin esto, los ceros de ausencias, tardanzas y extras se leen como
+          un error de cálculo. El chip dice que están en cero A PROPÓSITO. */}
+      {l.noMarcaReloj && (
+        <span className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500">
+          {CHIP_NO_MARCA_RELOJ}
+        </span>
+      )}
+      {/* 🔴 Trabaja afuera (14-sep-2026): un 0,00 de ausencias en alguien
+          que casi no marca está en cero A PROPÓSITO. Sale de la ficha. */}
+      {l.trabajaAfuera && (
+        <span className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500">
+          {CHIP_TRABAJA_AFUERA}
+        </span>
+      )}
+      {/* 🔴 SU SUELDO SE PAGA ENTRE DOS EMPRESAS, Y ESTA LÍNEA ES SOLO UNA
+          PARTE. Sin el chip, un quincenal de $400 donde la ficha dice $1.000
+          se lee como un error de carga. Dice cuánto paga ESTA empresa y si
+          acá caen las horas extra, que es lo que explica el resto. */}
+      {l.parte && (
+        <span
+          className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500"
+          title={`${l.empresaEtiqueta ?? l.parte.empresa} le paga ${$$(l.parte.salarioMensual)} al mes de un sueldo de ${$$(l.salarioMensual ?? 0)}.`
+            + (l.parte.llevaHorasExtra ? " Las horas extra se pagan aquí." : " Las horas extra se pagan en la otra empresa.")}
+        >
+          {CHIP_REPARTIDO}
+        </span>
+      )}
+      {/* 🔴 POR QUÉ SU SEGURO ES DISTINTO. Sin esto, quien mira la línea de
+          RODRIGO y ve $17,06 donde esperaba $39,38 no tiene forma de saber de
+          dónde sale sin preguntarle a alguien. El sello dice el monto sobre
+          el que se calculó, que es todo lo que hace falta para reconstruirlo.
+          Sale de `dinero.baseSeguros` —el que DE VERDAD se multiplicó, ya
+          repartido si el rango no es una quincena entera—, no de la ficha. */}
+      {sobreQueBase !== null && (
+        <span
+          className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500"
+          title={`Los seguros no salen de su total bruto: se calculan sobre ${$$(sobreQueBase)}.`}
+        >
+          {chipBaseSeguros(sobreQueBase)}
+        </span>
+      )}
+      {/* 🔴 LOS MINUTOS DE EXTRA QUE NADIE APROBÓ PORQUE SON EL HORARIO. Sin
+          el sello, ver horas extra pagadas sin aprobación se lee como un
+          error del sistema — que es el susto que la regla existe para evitar. */}
+      {!!l.horas.extraAutoMin && (
+        <span
+          className="ml-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-500"
+          title="La tienda cierra a las 7 p.m.: estos minutos se pagan sin aprobación. Lo que pasa de ahí sí se aprueba."
+        >
+          {textoExtraAutomatico(l.horas.extraAutoMin, l.empresaEtiqueta)}
+        </span>
+      )}
+      {/* 🔴 EL PRORRATEO SE DICE AL LADO DEL NOMBRE (10-sep-2026): «entró el 27 de
+          julio de 2026: 5 de 12 días hábiles». Sin esto, un quincenal más chico
+          que el sueldo ÷ 2 se lee como un error. */}
+      {l.prorrateo && (
+        <span
+          className="ml-1.5 rounded bg-blue-50 px-1.5 py-0.5 text-[11px] text-blue-800"
+          title="Cobra los días trabajados: cada día hábil vale el sueldo mensual ÷ 26."
+        >
+          {l.prorrateo}
+        </span>
+      )}
+      {/* 🔴 EL DÍA LIBRE DE LA EMPRESA (17-sep-2026). Sin esto, una columna de
+          horas extra en cero —o más chica de lo que la contadora esperaba— se
+          lee como un error del cuadro. El sello dice qué pasó: sus horas
+          extra pagaron la deuda del día libre, y cuánto le queda. */}
+      {selloDiaLibre && (
+        <span
+          className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800"
+          title={compacta ? `${textoDiaLibreCelda(l.diaLibre)} ${TITULO_DIA_LIBRE}` : TITULO_DIA_LIBRE}
+          data-testid="dia-libre-celda"
+        >
+          {selloDiaLibre}
+        </span>
+      )}
+    </>
+  );
+  const celda = (c: CampoDineroPlanilla) => {
+    switch (c) {
+    case "salarioQuincenal": return num(d.salarioQuincenal);
+    case "extraDiurno": return num(d.extraDiurno, "", conAjuste("extraDiurno"));
+    case "ausencias": return (<>
       {/* 🔴 EL ASTERISCO NO ES ADORNO. En el escritorio esta celda es todo lo
           que la contadora ve de la ausencia, y desde el 25-ago-2026 puede traer
           minutos de alguien que VINO TODOS LOS DÍAS. Sin la marca, ella lee una
           ausencia donde sabe que la persona trabajó. El `title` da el detalle
           y el pie de la tabla explica qué significa el asterisco. */}
-      <td className={`px-2 py-1.5 text-right tabular-nums text-red-700 ${d.ausencias === 0 ? "" : ""}`}>
+      <td className={`${pad} py-1.5 text-right tabular-nums text-red-700 ${d.ausencias === 0 ? "" : ""}`}>
         {d.ausencias === 0 ? <span className="text-gray-300">—</span> : (
           <span
             title={[
@@ -2451,34 +2472,80 @@ function Fila({
           </span>
         )}
       </td>
-      {num(d.tardanzas, "text-red-700", conAjuste("tardanzas"))}
-      {num(d.salidaTemprana ?? 0, "text-red-700", conAjuste("salidaTemprana"))}
-      {num(d.tiempoNoLaborado ?? 0, "text-red-700", conAjuste("tiempoNoLaborado"))}
-      {num(d.extraNocturno, "", conAjuste("extraNocturno"))}
-      {num(d.excedente, "", conAjuste("excedente"))}
-      {num(d.domingos, "", conAjuste("domingos"))}
-      {num(d.feriados, "", conAjuste("feriados"))}
-      {num(d.totalBruto, "font-semibold text-gray-900")}
-      {num(d.seguroSocial)}
-      {num(d.seguroEducativo)}
-      {MANUALES.slice(0, 4).map(([campo]) => (
-        <td key={campo} className="px-1 py-1.5 text-right">
+    </>);
+    case "tardanzas": return num(d.tardanzas, "text-red-700", conAjuste("tardanzas"));
+    case "salidaTemprana": return num(d.salidaTemprana ?? 0, "text-red-700", conAjuste("salidaTemprana"));
+    case "tiempoNoLaborado": return num(d.tiempoNoLaborado ?? 0, "text-red-700", conAjuste("tiempoNoLaborado"));
+    case "extraNocturno": return num(d.extraNocturno, "", conAjuste("extraNocturno"));
+    case "excedente": return num(d.excedente, "", conAjuste("excedente"));
+    case "domingos": return num(d.domingos, "", conAjuste("domingos"));
+    case "feriados": return num(d.feriados, "", conAjuste("feriados"));
+    case "totalBruto": return num(d.totalBruto, "font-semibold text-gray-900");
+    case "seguroSocial": return num(d.seguroSocial);
+    case "seguroEducativo": return num(d.seguroEducativo);
+    case "isr": case "prestamo": case "terceros": case "mercancia": {
+      const campo = c as (typeof MANUALES)[number][0];
+      return (
+        <td className={`${compacta ? "px-0.5" : "px-1"} py-1.5 text-right`}>
           <CeldaManual codigo={l.codigo} campo={campo} valor={valorCasilla(l, campo)}
             onGuardar={onGuardar} bloqueo={bloqueo} automatico={esAutomatica(l, campo)}
             sinDescontar={esSinDescontar(l, campo)} recorte={recorteDe(l, campo)}
-            deuda={deudaDe(l, campo)}
+            deuda={deudaDe(l, campo)} ancho={compacta ? "w-14" : undefined}
             avisoNeto={(t) => avisoCeldaNeto(l, campo, t)} />
         </td>
-      ))}
-      {num(d.totalDeducciones)}
-      <td className="px-1 py-1.5 text-right">
+      );
+    }
+    case "totalDeducciones": return num(d.totalDeducciones);
+    case "otrosServicios": return (
+      <td className={`${compacta ? "px-0.5" : "px-1"} py-1.5 text-right`}>
         <CeldaManual codigo={l.codigo} campo="otrosServicios" valor={l.manuales.otrosServicios}
-          onGuardar={onGuardar} bloqueo={bloqueo} avisoNeto={(t) => avisoCeldaNeto(l, "otrosServicios", t)} />
+          onGuardar={onGuardar} bloqueo={bloqueo} ancho={compacta ? "w-14" : undefined}
+          avisoNeto={(t) => avisoCeldaNeto(l, "otrosServicios", t)} />
       </td>
+    );
+    case "netoPagar": return (<>
       {/* 🔴 EL NETO ES `netoPagar` TAL CUAL: el ajuste de la quincena anterior
           ya viene adentro de `dinero` (11-sep-2026), la MISMA cuenta que el
           papel y el cierre. */}
       {num(d.netoPagar, "font-semibold text-gray-900")}
+    </>);
+    }
+  };
+  return (
+    <tr className="border-b border-gray-100 last:border-0 hover:bg-gray-50" data-fila-planilla={l.codigo}>
+      <td className={`group sticky left-0 z-10 bg-white ${compacta ? "whitespace-nowrap pl-2 pr-1" : "px-3"} py-1.5 text-gray-900 hover:bg-gray-50`}>
+        {/* ══════════════════════════════════════════════════════════════════
+            🔴 7a — EL NOMBRE LLEVA A SU ASISTENCIA (24-sep-2026)
+            Daniel: *«al estar en Planilla… me gustaría que al hacer clic al
+            colaborador me lleve de una a su Asistencia con la misma quincena
+            seleccionada»*. 🩸 Hoy son cuatro toques y buscar entre 43 filas.
+            🔑 El camino de vuelta ya existe: las pestañas visitadas quedan
+            armadas, así que el Atrás devuelve la Planilla tal cual.
+            ══════════════════════════════════════════════════════════════════ */}
+        {/* Con el pantallazo el nombre no ensancha la columna: se corta con
+            «…» y el nombre completo queda en el `title`. */}
+        <div className={compacta ? "max-w-[8rem] truncate" : "contents"} title={compacta ? `${capitalizarNombre(l.etiqueta)} · ${l.codigo}` : undefined}>
+          {verAsistencia ? (
+            <Link href={verAsistencia} className="underline decoration-dotted underline-offset-2 hover:decoration-solid">
+              {capitalizarNombre(l.etiqueta)}
+            </Link>
+          ) : capitalizarNombre(l.etiqueta)}
+          {!compacta && <span className="ml-1.5 text-xs text-gray-400">{l.codigo}</span>}
+        </div>
+        {!compacta && verAsistencia && (
+          // 🔴 Siempre visible (7-oct-2026; antes solo con el mouse encima,
+          // invisible en el celular — igual que la tarjeta de abajo).
+          <span aria-hidden className="ml-1.5 text-[11px] text-gray-400">
+            {VER_SU_ASISTENCIA}
+          </span>
+        )}
+        {compacta ? (
+          hayChips && (
+            <div className="mt-0.5 flex max-w-[8rem] flex-wrap gap-x-1 gap-y-0.5 whitespace-normal [&>span]:ml-0">{sellos}</div>
+          )
+        ) : sellos}
+      </td>
+      {columnas.map((c) => <Fragment key={c.campo}>{celda(c.campo)}</Fragment>)}
     </tr>
   );
 }

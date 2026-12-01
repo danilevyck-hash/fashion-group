@@ -24,6 +24,7 @@ export type SwitchSyncTriggeredBy = "cron" | "manual" | "backfill";
 export { SYNC_LOG_TYPES, type SyncLogType } from "./sync-log-tipos";
 import type { SyncLogType } from "./sync-log-tipos";
 import { frenoDePausaSwitch } from "./pausa-io";
+import { frenoHorarioBoston } from "./boston-horario";
 
 // ─── Lock de corrida en curso (índice único parcial) ─────────────────────────
 // DDL 20260723150000_switch_sync_running_lock.sql (manual): índice único
@@ -266,6 +267,8 @@ export async function createSwitchSyncLog(opts: {
   // 'error'). La corrida no cuenta para la regla de 2 fallos ni para la
   // frescura: simplemente no ocurrió. Lanza SwitchEnPausaError.
   await frenoDePausaSwitch();
+  // 🔴 Boston fuera de 6 p. m.–8 a. m.: tampoco nace fila (1-dic-2026).
+  frenoHorarioBoston(opts.empresaKey);
   try {
     // Auto-sana huérfanos antes del insert: con el índice único de 'running'
     // una fila atascada bloquearía este insert para siempre.

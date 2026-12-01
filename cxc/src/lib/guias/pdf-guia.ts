@@ -34,6 +34,7 @@
 import { nombreSinGritar } from "@/lib/cxc/nombre-cliente";
 import { jsPDF } from "jspdf";
 import autoTable from "@/lib/pdf-tabla";
+import type { UserOptions } from "jspdf-autotable";
 import { FG_LOGO_BASE64 } from "@/lib/pdf-logo";
 import { fmtDate, fmtGuia } from "@/lib/format";
 import { nombreDespachadoPor } from "@/lib/guias/despachado-por";
@@ -72,6 +73,10 @@ import {
   tituloDelPapel,
 } from "@/lib/guias/papel-2026-09";
 import { hoyPanama } from "@/lib/fecha-panama";
+// 🔴 LA GUÍA EN UNA HOJA (30-nov-2026): orden destino → cliente → empresa →
+// factura, firmas en la hoja de la tabla y la tabla que se aprieta para caber.
+import { ALTO_FIRMAS_MM, ALTO_HOJA_MM } from "@/lib/guias/papel-2026-09";
+import { GUIA_UNA_HOJA_2026_11, MEDIDAS_DE_TABLA, ordenDelPapel, type MedidaDeTabla } from "@/lib/ui/guia-una-hoja-2026-11";
 
 const PAGE_W = 216; // Letter
 const MARGIN = ESTILO_UNICO ? MARGEN_PAPEL : 15;
@@ -256,10 +261,20 @@ function dibujarGuiaEnPdf(doc: jsPDF, g: Guia): void {
   // marca de "primero de su cliente" las decide `renglonesDelPapel`; acá solo
   // se dibujan. La numeración `#` es 1..N sobre el orden NUEVO, y el total de
   // bultos no se toca: se suma sobre los mismos renglones.
-  const renglones = renglonesDelPapel(items);
-  autoTable(doc, {
+  const unaHoja = GUIA_UNA_HOJA_2026_11;
+  const renglones = unaHoja ? ordenDelPapel(items) : renglonesDelPapel(items);
+  // Las observaciones se miden ANTES de la tabla: su alto es parte de lo que la
+  // tabla le tiene que dejar libre a la hoja.
+  const textoObs = observacionesVisibles(g.observaciones);
+  const obs = doc.splitTextToSize(textoObs, ANCHO - 4);
+  const altoObs = Math.max(12, obs.length * 4 + 4);
+  // 🔴 Lo que va debajo de la tabla (observaciones + aire + firmas) se reserva
+  // como margen de abajo EN CADA HOJA: la tabla nunca invade ese sitio, así que
+  // donde termine la tabla caben las firmas, y nunca quedan solas en una hoja.
+  const reservaAbajo = ALTO_HOJA_MM - (PIE_LEGAL_Y - 4) + 8 + altoObs + AIRE_ANTES_DE_FIRMAS_MM + ALTO_FIRMAS_MM;
+  const opciones = (m: MedidaDeTabla): UserOptions => ({
     startY: y + 2,
-    margin: { left: MARGIN, right: MARGIN },
+    margin: unaHoja ? { left: MARGIN, right: MARGIN, bottom: reservaAbajo } : { left: MARGIN, right: MARGIN },
     head: [
       esDirecta
         ? ["#", "CLIENTE", rotuloDestino(), "EMPRESA", "FACTURA(S)", "BULTOS"]
@@ -286,13 +301,13 @@ function dibujarGuiaEnPdf(doc: jsPDF, g: Guia): void {
         ...(esDirecta ? [] : [""]),
       ],
     ],
-    styles: { fontSize: 7, cellPadding: 1.5, lineColor: [180, 180, 180], lineWidth: 0.1 },
-    headStyles: { fillColor: [240, 240, 240], textColor: 0, fontStyle: "bold", fontSize: 7 },
+    styles: { fontSize: m.fontSize, cellPadding: m.cellPadding, lineColor: [180, 180, 180] as [number, number, number], lineWidth: 0.1 },
+    headStyles: { fillColor: [240, 240, 240] as [number, number, number], textColor: 0, fontStyle: "bold" as const, fontSize: m.fontSize },
     columnStyles: esDirecta
-      ? { 0: { cellWidth: 7, halign: "center" }, 5: { cellWidth: 13, halign: "center" } }
+      ? { 0: { cellWidth: 7, halign: "center" as const }, 5: { cellWidth: 13, halign: "center" as const } }
       : {
-          0: { cellWidth: 7, halign: "center" },
-          5: { cellWidth: 13, halign: "center" },
+          0: { cellWidth: 7, halign: "center" as const },
+          5: { cellWidth: 13, halign: "center" as const },
           6: { cellWidth: 24 },
         },
     // 🔴 UNA RAYA GRIS FINA ENTRE CLIENTES. No es una fila vacía inventada —eso
@@ -304,12 +319,31 @@ function dibujarGuiaEnPdf(doc: jsPDF, g: Guia): void {
       if (data.section !== "body" || data.column.index !== 0) return;
       if (data.row.index === 0) return;
       if (!renglones[data.row.index]?.primeroDeSuGrupo) return;
-      raya(doc, 140);
-      doc.setLineWidth(0.4);
-      doc.line(MARGIN, data.cell.y, PAGE_W - MARGIN, data.cell.y);
-      doc.setLineWidth(0.1);
+      // `data.doc` y no `doc`: la tabla también se ensaya en un papel aparte.
+      const d = data.doc as jsPDF;
+      raya(d, 140);
+      d.setLineWidth(0.4);
+      d.line(MARGIN, data.cell.y, PAGE_W - MARGIN, data.cell.y);
+      d.setLineWidth(0.1);
     },
   });
+
+  // 🔴 LA MEDIDA MÁS GRANDE CON LA QUE CABE EN UNA HOJA: se ensaya en un papel
+  // aparte, de la de siempre a la mínima legible (6 pt). Si ni la mínima cabe,
+  // sigue en una segunda hoja con la mínima y las firmas al final de la tabla.
+  let medida = MEDIDAS_DE_TABLA[0];
+  if (unaHoja) {
+    medida = MEDIDAS_DE_TABLA[MEDIDAS_DE_TABLA.length - 1];
+    for (const m of MEDIDAS_DE_TABLA) {
+      const ensayo = nuevoDocumento();
+      autoTable(ensayo, opciones(m));
+      if (ensayo.getNumberOfPages() === 1) {
+        medida = m;
+        break;
+      }
+    }
+  }
+  autoTable(doc, opciones(medida));
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   y = (doc as any).lastAutoTable.finalY + 8;
@@ -322,9 +356,6 @@ function dibujarGuiaEnPdf(doc: jsPDF, g: Guia): void {
   doc.setFont("helvetica", "normal");
   // Sin la línea del cierre en bloque del 3-ago-2026 (54 guías): el papel dice
   // lo que la persona escribió, no el rastro de una operación técnica.
-  const textoObs = observacionesVisibles(g.observaciones);
-  const obs = doc.splitTextToSize(textoObs, ANCHO - 4);
-  const altoObs = Math.max(12, obs.length * 4 + 4);
   raya(doc, 180);
   doc.rect(MARGIN, y + 2, ANCHO, altoObs);
   if (textoObs) doc.text(obs, MARGIN + 2, y + 7);

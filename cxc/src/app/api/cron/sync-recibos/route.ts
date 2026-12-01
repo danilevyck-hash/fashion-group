@@ -10,6 +10,7 @@
  * dentro de la ventana.
  */
 import { NextRequest, NextResponse } from "next/server";
+import { empresasQueEntranAhora, TEXTO_HORARIO_BOSTON } from "@/lib/switch-api/boston-horario";
 import { respuestaSiSwitchEnPausa } from "@/lib/switch-api/pausa-cron";
 import { logoutAllSwitchSessions } from "@/lib/switch-api/client";
 import {
@@ -50,6 +51,9 @@ async function handleCron(req: NextRequest): Promise<NextResponse> {
     if (invalid.length) return NextResponse.json({ ok: false, error: `empresa(s) inválida(s): ${invalid.join(", ")}` }, { status: 400 });
     empresas = [...new Set(raw)] as EmpresaKey[];
   }
+  // 🔴 Boston solo de 6 p. m. a 8 a. m. de Panamá (1-dic-2026): de día se salta, sin fila ni alerta.
+  empresas = empresasQueEntranAhora(empresas);
+  if (empresas.length === 0) return NextResponse.json({ ok: true, fueraDeHorario: true, mensaje: TEXTO_HORARIO_BOSTON });
 
   const cur = mesActual();
   const year = sp.get("year") ? parseInt(sp.get("year")!, 10) : cur.year;

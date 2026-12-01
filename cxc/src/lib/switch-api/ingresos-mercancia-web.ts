@@ -81,7 +81,16 @@
  */
 
 import { supabaseServer } from "@/lib/supabase-server";
-import { loginSwitchWeb, fetchIngresosMercancia, cerrarSesionWeb } from "./web-client";
+import { loginSwitchWeb, fetchIngresosMercancia, fetchAjustesInventario, cerrarSesionWeb } from "./web-client";
+import {
+  ANULAR_SALIDAS_QUE_ANULAN_2026_12,
+  parseSalidasCsv,
+  anulaciones,
+  documentosAnulados,
+  aplicarAnulaciones,
+  cantidadesImposibles,
+  type Anulacion,
+} from "./ingresos-anulaciones";
 import { createSwitchSyncLog, finishSwitchSyncLog } from "./sync-log";
 import {
   parseDetalleCsv,
@@ -264,6 +273,8 @@ export interface ResultadoIngresosEmpresa {
   cuadre: Cuadre | null;
   /** Líneas del CSV que no se pudieron leer. Nunca se descartan en silencio. */
   lineasSalteadas: number;
+  /** Renglones que una salida anuló (guardados con cantidad 0). */
+  anulaciones: Anulacion[];
   /** `false` = `switch_sync_log` no aceptó el `sync_type` (DDL pendiente).
    *  La corrida escribe igual; lo que falta es su fila en el log. */
   logRegistrado: boolean;
@@ -303,6 +314,7 @@ export async function syncEmpresaIngresos(
     filasPodadas: 0,
     cuadre: null as Cuadre | null,
     lineasSalteadas: 0,
+    anulaciones: [] as Anulacion[],
   };
 
   const logId = await createSwitchSyncLog({
@@ -325,8 +337,24 @@ export async function syncEmpresaIngresos(
     const detalle = parseDetalleCsv(empresaKey, detalleCsv);
     const resumen = parseResumenCsv(resumenCsv);
 
+    // ── Salidas que ANULAN una entrada (1-dic-2026, `ingresos-anulaciones.ts`) ──
+    // Misma sesión y misma ventana. Si el reporte de ajustes falla, la corrida
+    // falla entera: una salida que no se leyó podría ser justo la que anula.
+    let anul: Anulacion[] = [];
+    let docsAnulados = new Set<string>();
+    if (ANULAR_SALIDAS_QUE_ANULAN_2026_12) {
+      const salidas = parseSalidasCsv(await fetchAjustesInventario(session, ventana.desde, ventana.hasta));
+      anul = anulaciones(detalle.filas, salidas);
+      docsAnulados = documentosAnulados(detalle.filas, anul);
+    }
+
     // ── 🔴 EL CUADRE. Fail-closed: si no da, no se escribe NADA. ──
-    const c = cuadrar(detalle.filas, resumen.documentos);
+    // Solo sale del cuadre el documento con TODOS sus renglones anulados (neto 0):
+    // su resumen puede venir topado en 1.000.000.000 (la 818) y ya no cuenta.
+    const c = cuadrar(
+      detalle.filas.filter((f) => !docsAnulados.has(f.n_interno)),
+      resumen.documentos.filter((d) => !docsAnulados.has(d.n_interno)),
+    );
     if (!c.ok) {
       throw new Error(
         `NO CUADRA el detalle contra el resumen — no se escribió nada. ` +
@@ -341,6 +369,18 @@ export async function syncEmpresaIngresos(
               .join(", ") || "—"
           }`,
       );
+    }
+
+    // El renglón anulado se guarda con cantidad 0; el rastro va al log.
+    const filas = aplicarAnulaciones(detalle.filas, anul);
+    if (ANULAR_SALIDAS_QUE_ANULAN_2026_12) {
+      const imposibles = cantidadesImposibles(filas);
+      if (imposibles.length) {
+        throw new Error(
+          `${imposibles.length} renglón(es) con una cantidad imposible que ninguna salida anula — no se escribió nada: ` +
+            imposibles.slice(0, 5).map((f) => `${f.n_interno} ${f.codigo_articulo} ${f.cantidad}`).join(", "),
+        );
+      }
     }
 
     if (detalle.filas.length > MAX_LINEAS) {
@@ -379,8 +419,8 @@ export async function syncEmpresaIngresos(
     const maxLineaVieja = porDocumento(guardadas);
     const ahora = new Date().toISOString();
 
-    for (let i = 0; i < detalle.filas.length; i += LOTE) {
-      const lote = detalle.filas.slice(i, i + LOTE).map((f: LineaIngreso) => ({
+    for (let i = 0; i < filas.length; i += LOTE) {
+      const lote = filas.slice(i, i + LOTE).map((f: LineaIngreso) => ({
         ...f,
         // La tabla tiene DEFAULT pero no trigger: en un UPSERT hay que ponerlo.
         synced_at: ahora,
@@ -415,7 +455,7 @@ export async function syncEmpresaIngresos(
       .sort();
 
     const fechas = detalle.filas.map((f) => f.fecha).sort();
-    const h = hallazgos(detalle.filas);
+    const h = hallazgos(filas);
 
     await finishSwitchSyncLog(logId, "success", {
       inserted: detalle.filas.length,
@@ -434,6 +474,9 @@ export async function syncEmpresaIngresos(
           negativas: h.negativas.length,
           sinDesglosar: h.sinDesglosar,
           skips: detalle.skips.slice(0, 5),
+          // Rastro: qué ajuste anuló qué renglón y la cantidad que traía de Switch.
+          anulaciones: anul,
+          documentosAnulados: [...docsAnulados].sort(),
         },
       ],
     });
@@ -443,7 +486,8 @@ export async function syncEmpresaIngresos(
       ok: true,
       lineas: detalle.filas.length,
       documentos: detalle.documentos,
-      unidades: detalle.unidades,
+      unidades: Math.round(filas.reduce((t, f) => t + f.cantidad, 0) * 100) / 100,
+      anulaciones: anul,
       fechas: { desde: fechas[0] ?? null, hasta: fechas[fechas.length - 1] ?? null },
       documentosNuevos,
       documentosSoloEnLaBase,

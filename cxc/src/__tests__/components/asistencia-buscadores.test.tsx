@@ -371,7 +371,8 @@ describe("🔴 Planilla: NO lleva buscador, y la plata sale completa", () => {
 
   it("el TOTAL es el de la quincena entera", async () => {
     await abrirPlanilla();
-    expect(screen.getAllByText(/TOTAL · 3 colaboradores/).length).toBeGreaterThan(0);
+    // 1-dic-2026: con la planilla en un pantallazo el pie dice «TOTAL · 3».
+    expect(screen.getAllByText(/TOTAL · 3/).length).toBeGreaterThan(0);
     expect(document.body.textContent).toContain("1,200.00");
   });
 

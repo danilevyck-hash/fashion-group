@@ -22,6 +22,16 @@
 //                                   interruptor apagado también). No escribe nada.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { ESTADO_CUENTA_EN_EL_CLIENTE_2026_11, archivoVencido, semanasABorrar } from "@/lib/ui/estado-cuenta-en-el-cliente-2026-11";
+import {
+  DESTINO_RESUMEN,
+  ESTADO_CUENTA_RESUMEN_INFO_2026_11,
+  asuntoResumen,
+  contar,
+  esCorridaFinal,
+  htmlResumen,
+  type FilaResumen,
+} from "@/lib/cxc/estado-cuenta-resumen-info";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { recordCronHeartbeat, logCronError } from "@/lib/cron-telemetry";
@@ -35,6 +45,7 @@ import {
   latidoDeLaCorrida,
   lunesDeLaSemana,
   mensajeDelLunes,
+  REMITENTE_AUTOMATICO,
   type ResumenCorrida,
 } from "@/lib/cxc/estado-cuenta-automatico";
 import {
@@ -46,7 +57,7 @@ import {
   type Papel,
   type Par,
 } from "@/lib/cxc/estado-cuenta-pdf-switch-io";
-import { fechaDelArchivo, mandarCorreoDelCliente, pdfsDelCliente } from "@/lib/cxc/estado-cuenta-correo-switch";
+import { fechaDelArchivo, mandarCorreoDelCliente, mandarPorResend, pdfsDelCliente } from "@/lib/cxc/estado-cuenta-correo-switch";
 import { nombreDelPdf } from "@/lib/cxc/estado-cuenta-pdf-switch";
 import {
   BUCKET_ESTADOS_CUENTA,
@@ -128,6 +139,69 @@ async function guardarParaWhatsApp(
     out.push({ empresa: p.empresa, nombreEmpresa: p.nombreEmpresa, total: p.total, path, archivo: nombreDelPdf(p.nombreEmpresa, c.nombre, fechaArchivo) });
   }
   return out;
+}
+
+/** El resumen de la semana a info@: la lista leída de la tabla + los PDF guardados si caben. Nunca frena la corrida. */
+async function mandarResumenAInfo(resendKey: string, semana: string): Promise<void> {
+  const { data, error } = await supabaseServer
+    .from(TABLA)
+    .select("cliente_codigo, cliente_nombre, empresas, destinatario, estado, saldo, whatsapp_en, detalle")
+    .eq("semana", semana);
+  if (error) throw new Error(error.message);
+  const crudas = (data ?? []) as Array<Record<string, unknown>>;
+  const filas: FilaResumen[] = crudas.map((f) => ({
+    codigo: String(f.cliente_codigo),
+    nombre: String(f.cliente_nombre ?? f.cliente_codigo),
+    empresas: (f.empresas as string[] | null) ?? [],
+    destinatario: (f.destinatario as string | null) ?? null,
+    estado: String(f.estado),
+    saldo: Number(f.saldo) || 0,
+    whatsappEn: (f.whatsapp_en as string | null) ?? null,
+    detalle: (f.detalle as string | null) ?? null,
+  }));
+  if (!filas.length) return;
+  const envio = await mandarPorResend(
+    resendKey,
+    { from: REMITENTE_AUTOMATICO, to: [DESTINO_RESUMEN], subject: asuntoResumen(semana, filas), html: htmlResumen(semana, filas) },
+    `${CRON_NAME}/resumen/${semana}`,
+  );
+  if (!envio.ok) throw new Error(envio.motivo);
+  console.log(`[${CRON_NAME}] resumen a info@ ${JSON.stringify(contar(filas))}`);
+}
+
+/**
+ * Borra del bucket los PDF con MÁS de 7 días, para hacer espacio a los de la semana.
+ * 🔴 Solo corre si la semana vigente YA tiene sus PDF guardados; nunca toca su
+ * carpeta; solo dentro de `estados-cuenta`; cada archivo pasa además por su fecha
+ * de creación. La fila de la base se queda: solo se van los archivos.
+ */
+async function borrarPdfsViejos(semanaVigente: string): Promise<number> {
+  const bucket = supabaseServer.storage.from(BUCKET_ESTADOS_CUENTA);
+  const raiz = await bucket.list("", { limit: 1000 });
+  if (raiz.error) throw new Error(raiz.error.message);
+  const carpetas = (raiz.data ?? []).map((o) => o.name);
+  if (!carpetas.includes(semanaVigente)) return 0;
+  const vigente = await bucket.list(semanaVigente, { limit: 1 });
+  if (vigente.error || !(vigente.data ?? []).length) return 0;
+
+  const ahora = new Date();
+  let borrados = 0;
+  for (const semana of semanasABorrar(carpetas, semanaVigente, ahora)) {
+    const clientes = await bucket.list(semana, { limit: 1000 });
+    if (clientes.error) throw new Error(clientes.error.message);
+    for (const cli of clientes.data ?? []) {
+      const archivos = await bucket.list(`${semana}/${cli.name}`, { limit: 1000 });
+      if (archivos.error) throw new Error(archivos.error.message);
+      const rutas = (archivos.data ?? [])
+        .filter((a) => a.id && archivoVencido(a.created_at, ahora))
+        .map((a) => `${semana}/${cli.name}/${a.name}`);
+      if (!rutas.length) continue;
+      const { error } = await bucket.remove(rutas);
+      if (error) throw new Error(error.message);
+      borrados += rutas.length;
+    }
+  }
+  return borrados;
 }
 
 async function anotar(codigo: string, semana: string, campos: Record<string, unknown>): Promise<void> {
@@ -268,6 +342,13 @@ export async function GET(req: NextRequest) {
             resend_id: e.resendId,
             detalle: null,
           });
+          // Prendido, el PDF del que salió por correo también se guarda: así se puede
+          // mandar por WhatsApp desde la hoja del cliente. Nunca frena el correo.
+          if (ESTADO_CUENTA_EN_EL_CLIENTE_2026_11) {
+            await guardarParaWhatsApp(c, papeles, semana, fechaDelArchivo(hoy))
+              .then((pdfs) => anotar(c.codigo, semana, { pdfs }))
+              .catch((err) => console.error(`[${CRON_NAME}] PDF guardado ${c.codigo}: ${(err as Error).message}`));
+          }
           // La misma bitácora del envío manual: pinta «Le enviaste el estado de cuenta hace N días».
           const { error } = await supabaseServer.from("cxc_emails_enviados").insert({
             cliente_codigo: c.codigo,
@@ -291,6 +372,18 @@ export async function GET(req: NextRequest) {
       }
 
       await enviarNegocioPrivado(mensajeDelLunes(r));
+      // Los PDF con más de 7 días se van, DESPUÉS de guardar los de esta semana.
+      if (ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 && !soloCodigos?.length && esCorridaFinal(new Date().getUTCHours(), r.pendientes, r.fallaron.length)) {
+        await borrarPdfsViejos(semana)
+          .then((n) => n && console.log(`[${CRON_NAME}] ${n} PDF de más de 7 días borrados`))
+          .catch((err) => console.error(`[${CRON_NAME}] borrar PDF viejos: ${(err as Error).message}`));
+      }
+      // UN resumen a info@ con la lista FINAL de la semana (una vez: Idempotency-Key por semana).
+      if (ESTADO_CUENTA_RESUMEN_INFO_2026_11 && !soloCodigos?.length && esCorridaFinal(new Date().getUTCHours(), r.pendientes, r.fallaron.length)) {
+        await mandarResumenAInfo(RESEND_KEY!, semana).catch((err) =>
+          console.error(`[${CRON_NAME}] resumen a info@: ${(err as Error).message}`),
+        );
+      }
       // 🔴 Sin un solo cliente afuera y con fallas, NO hay latido: que suene el vigía.
       if (latidoDeLaCorrida(r)) await recordCronHeartbeat(CRON_NAME);
       else await logCronError("estado_cuenta_semanal_nada_salio", `0 enviados y ${r.fallaron.length} con error`, null, { telegram: false });

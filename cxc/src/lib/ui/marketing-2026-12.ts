@@ -1,0 +1,69 @@
+/**
+ * Marketing (1-dic-2026, Daniel). `false` = lo de antes.
+ *
+ *  · `MKT_ZIP_PLANO_2026_12` — «¿Por qué en el ZIP me haces entrar a dos
+ *    carpetas para llegar a lo que quiero?» y «no dividas fotos y facturas,
+ *    que vaya dentro de la misma». Comprobantes Y fotos van SUELTOS en la
+ *    carpeta de su tienda (`<Tienda>/<archivo>`), sin subcarpetas; un nombre
+ *    repetido en la misma carpeta lleva « (2)». El Excel sigue
+ *    en la raíz y sus links no cambian (son URL firmadas, no rutas del ZIP).
+ *
+ *  · `MKT_IMPULSADORA_POR_MARCA_2026_12` — «A Reebok ponle todo 50 % a las
+ *    impulsadoras, de 100 a 50». Lista ESCRITA A MANO por código de marca
+ *    (`mk_marcas.codigo`); la marca que no está se cobra al 100 % como
+ *    siempre. Se escribe en `mk_facturas.pct_a_la_marca` al registrar el pago
+ *    —la misma columna que ya leen portada, cobro, ZIP y Excel—. Los pagos ya
+ *    registrados se pasan con la migración `20270211120000` (NO aplicada).
+ */
+export const MKT_ZIP_PLANO_2026_12 = true;
+
+/**
+ * 🔴 LAS FOTOS DEL GASTO (1-dic-2026, Daniel: «Cada factura o gasto debe de
+ * tener foto; impulsadora no»). «＋ Gasto» y «Editar factura» llevan, además
+ * del comprobante, el campo «Fotos» (varias; en el iPhone, cámara o fototeca).
+ * Se guardan como fotos de la TIENDA del gasto (o «General»), por la MISMA
+ * puerta de Mobiliario, selladas al período de su factura: así salen en el ZIP
+ * dentro de la carpeta de la tienda, junto al comprobante. Impulsadoras, no.
+ * `false` = lo de antes (sin el campo).
+ */
+export const MKT_FOTOS_DEL_GASTO_2026_12 = true;
+
+/**
+ * 🔴 LA FOTO ES OBLIGATORIA en la factura de proveedor NUEVA (Daniel,
+ * 1-dic-2026: «La factura de proveedor que no se pueda sin foto desde ahora en
+ * adelante»). «Guardar factura» dice «Falta: la foto» y el SERVIDOR rechaza
+ * el POST sin al menos una foto subida (`lib/marketing/fotos-del-gasto.ts`).
+ * Editar una factura vieja no la exige; impulsadora y mueble, tampoco.
+ * `false` = la foto es opcional.
+ */
+export const MKT_FOTOS_OBLIGATORIAS_2026_12 = true;
+
+export const MKT_IMPULSADORA_POR_MARCA_2026_12 = true;
+
+export const PCT_IMPULSADORA_POR_MARCA: Readonly<Record<string, number>> = {
+  RBK: 50,
+};
+
+/** El % que se le cobra a la marca por su impulsadora. `null` = 100 % (no se escribe). */
+export function pctImpulsadoraDeMarca(codigoMarca: string | null | undefined): number | null {
+  if (!MKT_IMPULSADORA_POR_MARCA_2026_12) return null;
+  const pct = PCT_IMPULSADORA_POR_MARCA[String(codigoMarca ?? "").trim().toUpperCase()];
+  return pct === undefined ? null : pct;
+}
+
+/** La frase de la pestaña Impulsadoras. */
+export function fraseDelCobroImpulsadoras(): string {
+  return MKT_IMPULSADORA_POR_MARCA_2026_12
+    ? "Cada impulsadora se cobra al 100 % a su marca; Reebok, al 50 %."
+    : "Cada impulsadora se cobra al 100 % a su marca.";
+}
+
+/** Ruta del comprobante dentro del ZIP de la marca. Con `""` da la carpeta (llave de nombres usados). */
+export function rutaComprobanteZip(carpeta: string, archivo: string): string {
+  return MKT_ZIP_PLANO_2026_12 ? `${carpeta}/${archivo}` : `${carpeta}/facturas/${archivo}`;
+}
+
+/** Ruta de una foto dentro del ZIP de la marca. */
+export function rutaFotoZip(carpeta: string, archivo: string): string {
+  return MKT_ZIP_PLANO_2026_12 ? `${carpeta}/${archivo}` : `${carpeta}/fotos/${archivo}`;
+}

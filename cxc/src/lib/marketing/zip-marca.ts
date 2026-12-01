@@ -11,7 +11,8 @@
 // reinventa:
 //
 //   resumen_gastos.xlsx          hoja "Resumen" + una hoja por cliente
-//   <Cliente>/facturas/          los comprobantes
+//   <Cliente>/facturas/          los comprobantes   (1-dic-2026, `MKT_ZIP_PLANO_2026_12`:
+//                                comprobantes Y fotos sueltos en <Cliente>/)
 //   <Cliente>/fotos/             las fotos de instalación
 //   Impulsadoras/…               ← pago mensual de quien cubre TODA la marca
 //   Mobiliario y exhibición/…    ← la entrega de mobiliario sin tienda todavía
@@ -86,6 +87,7 @@ import { MARKETING_FOTOS_CON_PERIODO } from "./fotos-periodo";
 import type { ResultadoPg } from "./columnas-opcionales";
 import { ZIP_E_IMPULSADORAS_NUEVO } from "./zip-e-impulsadoras";
 import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
+import { rutaComprobanteZip, rutaFotoZip } from "@/lib/ui/marketing-2026-12";
 import { buildComprobantePagoPdf, nombreArchivoComprobantePago, numeroComprobantePago, type DatosComprobantePago } from "./comprobante-pago";
 import { cargarComprobantesPago } from "./comprobante-pago-server";
 import {
@@ -1519,7 +1521,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
     async (g) => {
       const comps = comprobantesPorFactura.get(g.documentoId!) ?? [];
       if (comps.length === 0) return;
-      const usados = setDe(usadosPorCarpeta, `${g.carpeta}/facturas`);
+      const usados = setDe(usadosPorCarpeta, rutaComprobanteZip(g.carpeta, ""));
       const base = sanitizeName(
         `${g.fecha} · ${marcaNombre} · ${truncar(g.concepto, 50)}`,
         `${marcaNombre} · ${g.numero || "comprobante"}`,
@@ -1533,7 +1535,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
         }
         const etiqueta = comps.length > 1 ? `${base} (${++idx})` : base;
         zip.file(
-          `${g.carpeta}/facturas/${unico(etiqueta, usados)}${extensionDe(c.url, c.nombre_original)}`,
+          rutaComprobanteZip(g.carpeta, `${unico(etiqueta, usados)}${extensionDe(c.url, c.nombre_original)}`),
           buf,
         );
         pdfsIncluidos++;
@@ -1546,13 +1548,13 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
   for (const g of gastos) {
     const datos = g.tipo === "factura" && g.documentoId ? comprobantesPago.get(g.documentoId) : undefined;
     if (!datos) continue;
-    const usados = setDe(usadosPorCarpeta, `${g.carpeta}/facturas`);
+    const usados = setDe(usadosPorCarpeta, rutaComprobanteZip(g.carpeta, ""));
     try {
       const nombre = unico(
         sanitizeName(nombreArchivoComprobantePago(datos).replace(/\.pdf$/i, ""), `${marcaNombre} · Comprobante de pago`),
         usados,
       );
-      zip.file(`${g.carpeta}/facturas/${nombre}.pdf`, buildComprobantePagoPdf(datos));
+      zip.file(rutaComprobanteZip(g.carpeta, `${nombre}.pdf`), buildComprobantePagoPdf(datos));
       pdfsIncluidos++;
     } catch {
       pdfsOmitidos++; // un comprobante que falle no tumba el ZIP entero
@@ -1568,7 +1570,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
       pdfsOmitidos++;
       continue;
     }
-    const usados = setDe(usadosPorCarpeta, `${g.carpeta}/facturas`);
+    const usados = setDe(usadosPorCarpeta, rutaComprobanteZip(g.carpeta, ""));
     try {
       // SIN bultos: este papel va a la MARCA, no viaja con la mercancía.
       // Daniel: *"lo de los bultos no es para el comprobante que le mando a la
@@ -1581,7 +1583,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
         ),
         usados,
       );
-      zip.file(`${g.carpeta}/facturas/${nombre}.pdf`, buf);
+      zip.file(rutaComprobanteZip(g.carpeta, `${nombre}.pdf`), buf);
       pdfsIncluidos++;
       // El link del Excel y el número del comprobante ya vienen puestos por la
       // preparación (`asignarLinksYNumeros`) — el mismo par que usa el botón
@@ -1593,7 +1595,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
 
   // 8c. Fotos (comprimidas), por carpeta. General incluida.
   for (const [carpeta, arr] of fotosPorCarpeta) {
-    const usados = setDe(usadosPorCarpeta, `${carpeta}/fotos`);
+    const usados = setDe(usadosPorCarpeta, rutaFotoZip(carpeta, ""));
     await mapLimit(arr, CONCURRENCY, async (foto, i) => {
       const raw = await descargar(foto.url);
       const out = raw ? await comprimirFoto(raw) : null;
@@ -1605,7 +1607,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
         foto.nombre_original?.replace(/\.[^.]+$/, ""),
         `foto_${i + 1}`,
       );
-      zip.file(`${carpeta}/fotos/${unico(base, usados)}.jpg`, out);
+      zip.file(rutaFotoZip(carpeta, `${unico(base, usados)}.jpg`), out);
       fotosIncluidas++;
     });
   }

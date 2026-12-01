@@ -36,6 +36,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { respuestaSiSwitchEnPausa } from "@/lib/switch-api/pausa-cron";
+import { EMPRESA_BOSTON_KEY, entraASwitchAhora, TEXTO_HORARIO_BOSTON } from "@/lib/switch-api/boston-horario";
 import {
   syncClientesBoston,
   EMPRESA_CLIENTES_APARTE,
@@ -62,6 +63,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // 🔴 «Pausar Switch»: en pausa termina aquí, sin fila ni alerta (ni éxito ni fallo).
   const enPausa = await respuestaSiSwitchEnPausa("sync-clientes-boston");
   if (enPausa) return enPausa;
+  // 🔴 Boston solo de 6 p. m. a 8 a. m. de Panamá (1-dic-2026): de día termina aquí, sin fila ni alerta.
+  if (!entraASwitchAhora(EMPRESA_BOSTON_KEY)) {
+    return NextResponse.json({ ok: true, fueraDeHorario: true, mensaje: TEXTO_HORARIO_BOSTON });
+  }
 
   const sp = req.nextUrl.searchParams;
   const dryRun = sp.get("dry") === "1";

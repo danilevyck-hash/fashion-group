@@ -12,6 +12,8 @@
 // Switch). La lectura de la base y el caché viven en `pausa-io.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { MARCA_BOSTON_FUERA_DE_HORARIO } from "./boston-horario";
+
 export interface PausaSwitch {
   id: number;
   pausadoPor: string;
@@ -108,12 +110,13 @@ export class SwitchEnPausaError extends Error {
 export function esErrorDePausa(err: unknown): boolean {
   if (err instanceof SwitchEnPausaError) return true;
   const msg = err instanceof Error ? err.message : typeof err === "string" ? err : "";
-  return msg.includes(MARCA_PAUSA);
+  // Boston fuera de su horario (1-dic-2026) se trata igual: no es una avería.
+  return msg.includes(MARCA_PAUSA) || msg.includes(MARCA_BOSTON_FUERA_DE_HORARIO);
 }
 
 /** El texto de un error de pausa sin la marca técnica (para pantalla). */
 export function sinMarca(msg: string): string {
-  return msg.replace(` [${MARCA_PAUSA}]`, "").trim();
+  return msg.replace(` [${MARCA_PAUSA}]`, "").replace(` [${MARCA_BOSTON_FUERA_DE_HORARIO}]`, "").trim();
 }
 
 /**

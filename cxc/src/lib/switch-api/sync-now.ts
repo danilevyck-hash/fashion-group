@@ -19,6 +19,7 @@ import {
   EMPRESA_KEY_TO_NAME,
 } from "@/lib/empresa-mapping";
 import { RECIBOS_EMPRESA_KEYS } from "./sync-recibos";
+import { sinBostonParaPersonas } from "./boston-horario";
 import { empresasConFacturas, empresasConCxp } from "./empresas";
 import { PEDIDOS_BODEGA_ROLES } from "@/lib/guias/pedidos-bodega";
 import { B2B_EMPRESA_KEYS as EMPRESAS_PEDIDOS } from "@/lib/empresa-mapping";
@@ -79,9 +80,9 @@ export function moduloConfig(modulo: SyncNowModulo): ModuloConfig {
     case "estadocuenta":
       return { empresas: CXC_GRUPO_EMPRESA_KEYS, syncType: "estadocuenta", tocaSwitch: true };
     case "facturas":
-      return { empresas: empresasConFacturas(), syncType: "facturas", tocaSwitch: true };
+      return { empresas: sinBostonParaPersonas(empresasConFacturas()), syncType: "facturas", tocaSwitch: true };
     case "recibos":
-      return { empresas: RECIBOS_EMPRESA_KEYS, syncType: "recibos", tocaSwitch: true };
+      return { empresas: sinBostonParaPersonas(RECIBOS_EMPRESA_KEYS), syncType: "recibos", tocaSwitch: true };
     case "clientes-master":
       return { empresas: null, syncType: null, tocaSwitch: false };
     case "catalogo-reebok":

@@ -36,7 +36,15 @@
 // ============================================================================
 
 import { useSoloCobrable } from "@/lib/marketing/solo-cobrable-contexto";
-import { CABECERA_FIJA, PANEL_CABE, PIE_FIJO, cabe, MODAL_CABE_2026_11 } from "@/lib/ui/modal-cabe-2026-11";
+import { MKT_FOTOS_DEL_GASTO_2026_12, MKT_FOTOS_OBLIGATORIAS_2026_12 } from "@/lib/ui/marketing-2026-12";
+import {
+  FALTA_LA_FOTO,
+  FotosDelGasto,
+  avisoFotosQueNoSubieron,
+  registrarFotosDelGasto,
+  subirFotosAlCajon,
+} from "./FotosDelGasto";
+import { CABECERA_FIJA, PANEL_ANCHO_BAJO, PANEL_CABE, PIE_FIJO, cabe, enPantallaBaja, MODAL_CABE_2026_11 } from "@/lib/ui/modal-cabe-2026-11";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useToast } from "@/components/ToastSystem";
@@ -200,6 +208,9 @@ export default function PuertaGasto({
   const [pdfPuerta, setPdfPuerta] = useState<File | null>(null);
   const [pdfPathPreSubido, setPdfPathPreSubido] = useState<string | null>(null);
   const fotoRef = useRef<HTMLInputElement>(null);
+  const [fotosDelGasto, setFotosDelGasto] = useState<File[]>([]);
+  // Factura de proveedor NUEVA sin foto no se guarda (Daniel, 1-dic-2026). Impulsadora y mueble, no.
+  const fotosObligatorias = MKT_FOTOS_DEL_GASTO_2026_12 && MKT_FOTOS_OBLIGATORIAS_2026_12;
   // ── 🔴 4c · EL ESCANEO DESDE EL TELÉFONO (24-sep-2026) ────────────────────
   // Daniel: *«que se pueda meter un gasto por el teléfono así se escanea»*.
   // El lector YA EXISTÍA (`/api/marketing/ia/leer-factura`, seis campos): lo
@@ -468,6 +479,17 @@ export default function PuertaGasto({
             nota: comun.nota,
           }
       : null;
+    // 🔴 LAS FOTOS DEL GASTO (1-dic-2026): primero al cajón de la tienda, para
+    // que la factura viaje CON ellas y el servidor pueda exigir la foto.
+    const tiendaDeLasFotos = cuerpoDelCargo ? cuerpoDelCargo.tiendaCodigo : comun.tiendaCodigo;
+    if (fotosObligatorias && fotosDelGasto.length === 0) throw new Error(FALTA_LA_FOTO);
+    const { subidas: fotosSubidas, fallidas: fotosFallidas } =
+      MKT_FOTOS_DEL_GASTO_2026_12 && fotosDelGasto.length > 0
+        ? await subirFotosAlCajon({ fotos: fotosDelGasto, tiendaCodigo: tiendaDeLasFotos })
+        : { subidas: [], fallidas: 0 };
+    if (fotosObligatorias && fotosSubidas.length === 0) {
+      throw new Error("No se pudo subir la foto. Revisa la conexión y vuelve a intentarlo.");
+    }
     const res = await fetch("/api/marketing/facturas", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -483,6 +505,7 @@ export default function PuertaGasto({
         seReporta: comun.seReporta,
         nota: comun.nota,
         ...(cuerpoDelCargo ?? {}),
+        ...(MKT_FOTOS_DEL_GASTO_2026_12 ? { fotos: fotosSubidas.map((f) => f.url) } : {}),
       }),
     });
     if (!res.ok) {
@@ -500,6 +523,13 @@ export default function PuertaGasto({
       }
     }
     await adjuntarFoto(factura.id);
+    // 🔴 LAS FOTOS DEL GASTO (1-dic-2026): a la tienda del gasto, selladas al período de su factura.
+    if (fotosSubidas.length > 0 || fotosFallidas > 0) {
+      const fallidas =
+        fotosFallidas +
+        (await registrarFotosDelGasto({ subidas: fotosSubidas, facturaId: factura.id, tiendaCodigo: tiendaDeLasFotos }));
+      if (fallidas > 0) toast(avisoFotosQueNoSubieron(fallidas), "warning");
+    }
     toast("Gasto registrado", "success");
     onSaved();
   };
@@ -567,7 +597,7 @@ export default function PuertaGasto({
       <div className="absolute inset-0 bg-black/40" aria-hidden="true" />
       <div
         ref={panelRef}
-        className={`relative bg-white w-full sm:max-w-2xl rounded-lg border border-gray-200 ${cabe(PANEL_CABE, "max-h-[90vh] overflow-y-auto")}`}
+        className={`relative bg-white w-full sm:max-w-2xl ${paso === "form" && esCargo ? enPantallaBaja(PANEL_ANCHO_BAJO) : ""} rounded-lg border border-gray-200 ${cabe(PANEL_CABE, "max-h-[90vh] overflow-y-auto")}`}
       >
         <div className={`border-b border-gray-100 pl-5 pr-2 py-2.5 flex items-center justify-between gap-3 ${cabe(CABECERA_FIJA, "")}`}>
           <h2 className="text-base font-semibold text-gray-900">Registrar gasto</h2>
@@ -826,7 +856,7 @@ export default function PuertaGasto({
 
         {/* ─── SOLO LO COBRABLE — la factura en UNA pantalla ───────────────── */}
         {paso === "form" && esCargo && (
-          <div className="p-5 space-y-4" data-testid="registro-del-cargo">
+          <div className={`p-5 space-y-4 ${enPantallaBaja("bajo:py-3 bajo:space-y-0")}`} data-testid="registro-del-cargo">
             <input
               ref={fotoRef}
               type="file"
@@ -842,17 +872,6 @@ export default function PuertaGasto({
                 else elegirArchivo(archivo);
               }}
             />
-            <ComprobanteDelCargo
-              archivo={(foto ?? pdfPuerta)?.name ?? null}
-              leyendo={leyendo}
-              onAdjuntar={() => fotoRef.current?.click()}
-              onQuitar={() => {
-                setFoto(null);
-                setPdfPuerta(null);
-                setPdfPathPreSubido(null);
-                setLectura(null);
-              }}
-            />
             <FacturaForm
               key={`${pdfPuerta?.name ?? ""}|${lectura ? "leida" : ""}`}
               proyecto={{ id: "", marcas: [] }}
@@ -866,7 +885,26 @@ export default function PuertaGasto({
               onUploadPdfForIA={subirPdfParaIA}
               {...(pdfPuerta ? { pdfInicial: pdfPuerta } : {})}
               cargo={{
+                comprobante: (
+                  <>
+                    <ComprobanteDelCargo
+                      archivo={(foto ?? pdfPuerta)?.name ?? null}
+                      leyendo={leyendo}
+                      onAdjuntar={() => fotoRef.current?.click()}
+                      onQuitar={() => {
+                        setFoto(null);
+                        setPdfPuerta(null);
+                        setPdfPathPreSubido(null);
+                        setLectura(null);
+                      }}
+                    />
+                    {MKT_FOTOS_DEL_GASTO_2026_12 && (
+                      <FotosDelGasto fotos={fotosDelGasto} onChange={setFotosDelGasto} onError={(m) => toast(m, "error")} />
+                    )}
+                  </>
+                ),
                 hayComprobante: !!pdfPuerta || !!foto,
+                faltanFotos: fotosObligatorias && fotosDelGasto.length === 0,
                 faltaDestino: faltaEnElDestino(destinoCargo, esTiendaMultifashion),
                 destino: (
                   <DestinoDelCargoBloque
@@ -894,6 +932,9 @@ export default function PuertaGasto({
               {foto && <> · Foto lista</>}
               {pdfPuerta && <> · Factura lista</>}
             </div>
+            {MKT_FOTOS_DEL_GASTO_2026_12 && (
+              <FotosDelGasto fotos={fotosDelGasto} onChange={setFotosDelGasto} onError={(m) => toast(m, "error")} />
+            )}
             <FacturaForm
               proyecto={{ id: "", marcas: [] }}
               marcasCatalogo={marcasOrdenadas}

@@ -12,6 +12,7 @@
  * (usado por el backfill histórico). Tolerante a fallos por empresa.
  */
 
+import { empresasQueEntranAhora } from "@/lib/switch-api/boston-horario";
 import { NextRequest, NextResponse } from "next/server";
 import { respuestaSiSwitchEnPausa } from "@/lib/switch-api/pausa-cron";
 import { logoutAllSwitchSessions } from "@/lib/switch-api/client";
@@ -57,9 +58,10 @@ async function handleCron(req: NextRequest): Promise<NextResponse> {
   // Override opcional de empresas (CSV) para el backfill dirigido.
   const empresasParam = sp.get("empresas");
   const universe = empresasConFacturas();
-  const empresas = empresasParam
+  // Boston solo de 6 p. m. a 8 a. m. de Panamá (1-dic-2026): de día se salta.
+  const empresas = empresasQueEntranAhora(empresasParam
     ? empresasParam.split(",").map(s => s.trim()).filter(e => universe.includes(e as (typeof universe)[number]))
-    : universe;
+    : universe);
 
   // triggered_by del log: override manual de rango/empresas = corrida manual.
   const triggeredBy = sp.get("desde") !== null || sp.get("hasta") !== null || empresasParam !== null

@@ -1,4 +1,13 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+
+// Pantalla ancha y BAJA: la laptop de 1366×768 con Windows al 125 %
+// (modal-cabe-2026-11.ts › PANTALLA BAJA). Solo la usan los modales.
+// 🩸 1-dic-2026: va como VARIANTE, no en `screens`. Un `screens` con objeto
+// (`raw`) apaga en silencio TODOS los `max-sm:` · `min-[…]:` · `max-[…]:`
+// del sistema (30 usos: catálogos, Ventas, Despachos, Usuarios, Marketing).
+// Candado: src/__tests__/lib/tailwind-variantes-min-max.test.ts.
+export const MEDIA_PANTALLA_BAJA = "@media (min-width: 1024px) and (max-height: 820px)";
 
 const config: Config = {
   darkMode: "class",
@@ -65,6 +74,6 @@ const config: Config = {
       'save-flash': 'save-flash 1.5s ease-out',
     },
   } },
-  plugins: [],
+  plugins: [plugin(({ addVariant }) => addVariant("bajo", `${MEDIA_PANTALLA_BAJA} { :root & }`))],
 };
 export default config;

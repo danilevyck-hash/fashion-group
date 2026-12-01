@@ -24,6 +24,7 @@
 
 import { resolveSwitchEnvKey } from "./empresas";
 import { frenoDePausaSwitch } from "./pausa-io";
+import { EMPRESA_BOSTON_KEY, frenoHorarioBoston } from "./boston-horario";
 // El reconocedor del CSV de egresos vive con SU parser, no acá: acá solo se
 // baja el archivo. Una segunda copia de "¿esto es el CSV bueno?" es una que
 // alguien corrige y otra que se queda vieja.
@@ -95,6 +96,18 @@ function readWebConfig(empresaKey: string): WebConfig {
   return { baseUrl: baseUrl!.replace(/\/+$/, ""), user: user!, password: password! };
 }
 
+/** ¿La dirección es del panel de Boston? Por su variable de entorno, o por el
+ *  subdominio de siempre si la variable no está. */
+function esUrlDeBoston(url: string): boolean {
+  const base = process.env[`SWITCH_${resolveSwitchEnvKey(EMPRESA_BOSTON_KEY)}_API_URL`]?.replace(/\/+$/, "");
+  if (base && url.startsWith(base)) return true;
+  try {
+    return new URL(url).hostname.startsWith("confeccionesboston.");
+  } catch {
+    return false;
+  }
+}
+
 // ─── HTTP helpers (cookie jar manual) ────────────────────────────────────────
 
 function storeCookies(jar: Map<string, string>, res: Response): void {
@@ -118,6 +131,9 @@ async function webFetch(
   // 🔴 «Pausar Switch»: en pausa no se abre el panel (ni el login con
   // changesession=SI, que expulsa a Daniel). Lanza SwitchEnPausaError.
   await frenoDePausaSwitch();
+  // 🔴 Boston solo de 6 p. m. a 8 a. m. de Panamá (1-dic-2026): el panel de
+  // Boston se reconoce por su dirección. Lanza BostonFueraDeHorarioError.
+  if (esUrlDeBoston(url)) frenoHorarioBoston(EMPRESA_BOSTON_KEY);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -819,14 +835,50 @@ function pareceCsvDeIngresos(csv: string): boolean {
   return primera.includes(";") && /FECHA/i.test(primera) && /N\.?INTERNO/i.test(primera);
 }
 
-/** Corre UNO de los dos acumuladores y devuelve su CSV. */
+/** Vacíos = "Todas"/"Todos", tal como vienen los <select> de la página de ingresos. */
+const INGRESOS_CAMPOS: Record<string, string> = {
+  sucursalId: "",
+  proveedorId: "",
+  search: "",
+  articulos: "[]",
+  marcas: "[]",
+  rubros: "[]",
+  subrubros: "[]",
+};
+
+/** Stock › Reportes › Ajuste de inventario (1-dic-2026): de aquí salen las SALIDAS
+ *  que anulan una entrada (`ingresos-anulaciones.ts`). Mismo acumulador y CSV con `;`. */
+const AJUSTES_PAGINA = "/reportes/ajusteinventario";
+const AJUSTES_EXPORT_DETALLE = "/reportes/stockajusteinventariodetalle";
+
+/** Baja el «Descargar Detalle» del reporte de ajuste de inventario (todas las
+ *  sucursales y tipos). NO parsea. */
+export async function fetchAjustesInventario(session: WebSession, desde: string, hasta: string): Promise<string> {
+  const { empresaKey, baseUrl, cookies } = session;
+  const { res, text } = await webFetch(`${baseUrl}${AJUSTES_PAGINA}`, cookies, { headers: { Accept: "text/html" } });
+  if (res.status !== 200) {
+    throw new SwitchWebError(empresaKey, "ajustes-pagina", `${AJUSTES_PAGINA} devolvió ${res.status}`);
+  }
+  const token = extractToken(text);
+  if (!token) throw new SwitchWebError(empresaKey, "ajustes-token", "no se encontró el _token del reporte de ajustes");
+  const r = await acumularIngresos(
+    session, AJUSTES_EXPORT_DETALLE, token, desde, hasta, "ajustes",
+    { sucursalId: "", tipoajuste: "todos" }, AJUSTES_PAGINA,
+  );
+  return r.csv;
+}
+
+/** Corre UNO de los acumuladores y devuelve su CSV. */
 async function acumularIngresos(
   session: WebSession,
   ruta: string,
   token: string,
   desde: string,
   hasta: string,
-  que: "detalle" | "resumen",
+  que: "detalle" | "resumen" | "ajustes",
+  /** Campos propios del reporte (los `<select>` de SU página) y la página que los da. */
+  campos: Record<string, string> = INGRESOS_CAMPOS,
+  pagina: string = INGRESOS_PAGINA,
 ): Promise<{ csv: string; rondas: number; archivo: string }> {
   const { empresaKey, baseUrl, cookies } = session;
   let key = 0;
@@ -839,14 +891,7 @@ async function acumularIngresos(
       chunk: String(INGRESOS_CHUNK),
       key: String(key),
       file,
-      // Vacíos = "Todas"/"Todos", tal como vienen los <select> de la página.
-      sucursalId: "",
-      proveedorId: "",
-      search: "",
-      articulos: "[]",
-      marcas: "[]",
-      rubros: "[]",
-      subrubros: "[]",
+      ...campos,
       desde,
       hasta,
       _token: token,
@@ -860,7 +905,7 @@ async function acumularIngresos(
         "X-Requested-With": "XMLHttpRequest",
         Accept: "application/json",
         Origin: baseUrl,
-        Referer: `${baseUrl}${INGRESOS_PAGINA}`,
+        Referer: `${baseUrl}${pagina}`,
       },
     });
 

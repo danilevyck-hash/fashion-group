@@ -35,6 +35,7 @@ import {
   estadoDelPeriodo,
   leerPeriodosDeFotos,
   marcasAbiertasDeLaTienda,
+  periodosDeLaFactura,
 } from "@/lib/marketing/fotos-periodo-server";
 import type { MkAdjunto } from "@/lib/marketing/types";
 
@@ -161,6 +162,8 @@ export async function POST(
       /** El período ABIERTO elegido, o la clave de la marca a la que pertenece. */
       periodoId?: string;
       marca?: string;
+      /** La foto del gasto (1-dic-2026): va al período de ESA factura. */
+      facturaId?: string;
     };
     const url = String(body?.url ?? "").trim();
     if (url.length === 0) {
@@ -177,10 +180,13 @@ export async function POST(
     // 🔴 El sello lo decide UNA sola función (`destinoDeFotoNueva`, pura) sobre
     // las marcas ABIERTAS de esta tienda. Leerlas nunca lanza y una lista vacía
     // deja la foto sin sello, como hoy.
-    const elegido = String(body?.periodoId ?? body?.marca ?? "").trim();
     const marcas = MARKETING_FOTOS_CON_PERIODO
       ? await marcasAbiertasDeLaTienda(codigo)
       : [];
+    // La foto del gasto: el período abierto de SU factura, si la factura lo tiene.
+    const sellosDeLaFactura = body?.facturaId ? await periodosDeLaFactura(String(body.facturaId)) : [];
+    const delGasto = marcas.find((m) => sellosDeLaFactura.includes(m.periodoId))?.periodoId ?? "";
+    const elegido = String(body?.periodoId ?? body?.marca ?? delGasto).trim();
     const destino = destinoDeFotoNueva(marcas, elegido);
     if (!destino.ok) {
       // Lo que llegó no es una marca abierta de esta tienda: si el período

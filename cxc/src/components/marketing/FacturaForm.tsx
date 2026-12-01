@@ -53,7 +53,7 @@ import { unirEnHumano } from "@/lib/guias/falta-para-despachar";
 import { useSoloCobrable } from "@/lib/marketing/solo-cobrable-contexto";
 import { SeCobraAlEditar } from "@/app/marketing/components/RegistroDelCargo";
 import { TECLADO_DECIMAL } from "@/lib/ui/iphone-2026-11";
-import { PANEL_CABE, cabe } from "@/lib/ui/modal-cabe-2026-11";
+import { COL_DERECHA_ABAJO_BAJO, COL_DERECHA_BAJO, COL_IZQUIERDA_BAJO, GRID_BAJO, PANEL_CABE, cabe, enPantallaBaja } from "@/lib/ui/modal-cabe-2026-11";
 
 export interface FacturaFormValues {
   numeroFactura: string;
@@ -228,12 +228,21 @@ interface FacturaFormProps {
    * el formulario es el de siempre.
    */
   cargo?: {
+    /** El comprobante de la puerta: arriba; en pantalla baja, a la derecha. */
+    comprobante?: ReactNode;
     destino: ReactNode;
     /** Lo que falta del destino, en palabras («la marca», «la tienda»). */
     faltaDestino: readonly string[];
     /** Ya hay un PDF o una foto de la factura. */
     hayComprobante: boolean;
+    /** `MKT_FOTOS_OBLIGATORIAS_2026_12`: faltan las fotos del gasto. */
+    faltanFotos?: boolean;
   };
+  /**
+   * 🔴 LAS FOTOS DEL GASTO (1-dic-2026, `MKT_FOTOS_DEL_GASTO_2026_12`): el
+   * campo «Fotos», debajo del comprobante en la ficha de edición.
+   */
+  fotos?: ReactNode;
 }
 
 type ItbmsOption = "0" | "7";
@@ -293,8 +302,15 @@ export function FacturaForm({
   pieFijo = false,
   adjuntoPdfExistente = null,
   cargo,
+  fotos,
 }: FacturaFormProps) {
   const MKT_SOLO_COBRABLE_2026_10 = useSoloCobrable();
+  // PANTALLA BAJA (modal-cabe-2026-11.ts): solo la factura de «＋ Gasto»
+  // (`cargo`) se acomoda en dos columnas; el resto sale byte por byte igual.
+  const bajo = (base: string, extra: string): string => {
+    const e = cargo ? enPantallaBaja(extra) : "";
+    return e ? (base ? `${base} ${e}` : e) : base;
+  };
   const { toast } = useToast();
 
   const [numeroFactura, setNumeroFactura] = useState<string>(
@@ -500,6 +516,7 @@ export function FacturaForm({
   const faltaDelCargo: string[] = cargo
     ? [
         ...(cargo.hayComprobante ? [] : ["el comprobante"]),
+        ...(cargo.faltanFotos ? ["la foto"] : []),
         ...(numeroFactura.trim() ? [] : ["el N.º de factura"]),
         ...(proveedor.trim() ? [] : ["el proveedor"]),
         ...(concepto.trim() ? [] : ["el concepto"]),
@@ -672,7 +689,7 @@ export function FacturaForm({
     cargo || (MKT_SOLO_COBRABLE_2026_10 && modoEdicionApple) ? null : <span className="text-red-500 ml-0.5">*</span>;
   const datosComunesDeLaFactura = (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className={bajo("grid grid-cols-1 sm:grid-cols-2 gap-3", "bajo:col-span-2")}>
         <div>
           <label htmlFor="factura-numero" className="block text-sm text-gray-600 mb-1">
             Nº factura{asterisco}
@@ -700,7 +717,7 @@ export function FacturaForm({
         </div>
       </div>
 
-      <div>
+      <div className={bajo("", "bajo:col-span-2") || undefined}>
         <label htmlFor="factura-proveedor" className="block text-sm text-gray-600 mb-1">
           Proveedor{asterisco}
         </label>
@@ -751,7 +768,7 @@ export function FacturaForm({
           value={subtotalStr}
           onChange={(e) => setSubtotalStr(e.target.value)}
           required
-          className="w-full max-w-[12rem] rounded-md border border-gray-300 px-3 py-2 min-h-[44px] text-base sm:text-sm tabular-nums focus:border-black focus:outline-none"
+          className={bajo("w-full max-w-[12rem] rounded-md border border-gray-300 px-3 py-2 min-h-[44px] text-base sm:text-sm tabular-nums focus:border-black focus:outline-none", "bajo:max-w-none")}
         />
       </div>
     </>
@@ -772,11 +789,16 @@ export function FacturaForm({
   );
 
   return (
-    <form onSubmit={handleSubmit} noValidate={cargo ? true : undefined} className="space-y-4">
+    <form
+      onSubmit={handleSubmit}
+      noValidate={cargo ? true : undefined}
+      className={bajo("space-y-4", GRID_BAJO)}
+    >
+      {cargo?.comprobante && <div className={bajo("", COL_DERECHA_BAJO) || undefined}>{cargo.comprobante}</div>}
       {cargo ? (
         // 🔴 SOLO LO COBRABLE: el comprobante ya lo pidió la puerta, arriba.
         leyendoIA ? (
-          <div className="flex items-center gap-2 text-sm text-gray-600">
+          <div className={bajo("flex items-center gap-2 text-sm text-gray-600", "bajo:col-span-2")}>
             {iconoLeyendoIA}
             Leyendo factura con IA...
           </div>
@@ -820,6 +842,7 @@ export function FacturaForm({
               Leyendo factura con IA...
             </div>
           )}
+          {fotos}
         </div>
       ) : (
       <PasoInstruccion
@@ -856,11 +879,11 @@ export function FacturaForm({
         // 🔴 FICHA DE EDICIÓN: sin «Paso 2» ni visto, y un control único
         // «Impuesto» (0 % · 7 % · Zona libre 15 %) en vez de dos controles
         // que se leían como si el 15 % fuera un tercer tramo de ITBMS.
-        <div className="rounded-lg border border-gray-200 bg-white p-4">
+        <div className={bajo("rounded-lg border border-gray-200 bg-white p-4", COL_IZQUIERDA_BAJO)}>
           <div className="text-sm font-medium text-gray-700 mb-3">Datos de la factura</div>
-          <div className="space-y-3">
+          <div className={bajo("space-y-3", "bajo:grid bajo:grid-cols-2 bajo:gap-3 bajo:space-y-0")}>
             {datosComunesDeLaFactura}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={bajo("grid grid-cols-1 sm:grid-cols-2 gap-3", "bajo:col-span-2 bajo:grid-cols-[3fr_2fr]")}>
               <div>
                 <span id="factura-impuesto-label" className="block text-sm text-gray-600 mb-1">
                   Impuesto
@@ -877,7 +900,7 @@ export function FacturaForm({
                       role="radio"
                       aria-checked={opcionImpuesto === o}
                       onClick={() => elegirImpuesto(o)}
-                      className={`flex-1 px-3 min-h-[44px] text-sm transition ${
+                      className={`${bajo("flex-1 px-3", "bajo:px-2 bajo:whitespace-nowrap")} min-h-[44px] text-sm transition ${
                         i > 0 ? "border-l border-gray-300" : ""
                       } ${
                         opcionImpuesto === o
@@ -913,7 +936,7 @@ export function FacturaForm({
               </div>
             </div>
             {tieneImportacion && subtotal > 0 && (
-              <dl className="rounded-md border border-gray-200 bg-gray-50/60 px-3 py-2 space-y-0.5 text-xs tabular-nums">
+              <dl className={bajo("rounded-md border border-gray-200 bg-gray-50/60 px-3 py-2 space-y-0.5 text-xs tabular-nums", "bajo:col-span-2")}>
                 <div className="flex justify-between text-gray-600">
                   <dt>Subtotal</dt>
                   <dd>{formatearMonto(subtotal)}</dd>
@@ -1147,6 +1170,7 @@ export function FacturaForm({
       {duplicados.length > 0 && (
         <Aviso
           tono="aviso"
+          className={bajo("", "bajo:col-span-2")}
         >
           <span className="font-medium">Factura ya registrada:</span> {numeroFactura} de «{proveedor}». Puedes guardar igual.
           <ul className="mt-1 space-y-1">
@@ -1311,9 +1335,9 @@ export function FacturaForm({
         </div>
       )}
 
-      {cargo?.destino}
+      {cargo?.destino && <div className={bajo("", COL_DERECHA_ABAJO_BAJO) || undefined}>{cargo.destino}</div>}
 
-      <div className={`flex items-center gap-2 justify-end${pieFijo ? " sticky bottom-0 z-10 bg-white border-t border-gray-100 -mx-5 px-5 py-3" : ""}`}>
+      <div className={`${bajo("flex items-center gap-2 justify-end", "bajo:col-span-2")}${pieFijo ? " sticky bottom-0 z-10 bg-white border-t border-gray-100 -mx-5 px-5 py-3" : ""}`}>
         {cargo && intentoGuardar && faltaDelCargo.length > 0 && (
           <span className="text-xs text-amber-700 mr-auto" data-testid="falta-para-guardar">
             Falta: {unirEnHumano(faltaDelCargo)}

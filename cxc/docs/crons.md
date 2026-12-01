@@ -8,6 +8,8 @@
 
 > 🔴 **«Pausar Switch» (26-nov-2026)**: los horarios NO cambian. Mientras Daniel tenga Switch en pausa (Usuarios, máximo 24 h), los 18 crons de `CRONS_DE_SWITCH` (`src/lib/switch-api/pausa.ts`) contestan «en pausa» y no hacen nada; los demás corren igual. Ver [postmortems/crons-alertas.md](postmortems/crons-alertas.md) › «Pausar Switch».
 
+> 🔴 **Boston solo de noche (1-dic-2026, Daniel: «Quiero que se use solo de 6 pm a 8 am»)**: los horarios NO cambian. Toda entrada que toca Confecciones Boston fuera de 6:00 p. m.–8:00 a. m. de Panamá (23:00–13:00 UTC) la SALTA y sigue con las demás (`boston-horario.ts`); si Boston era la única, contesta «fuera de horario» sin fila ni heartbeat. Medido 17-nov → 1-dic-2026 en `switch_sync_log`: de día entraban a Boston las 12 pasadas de ventas de 06:50 a 17:30 (facturas + ventas_tipos) y los cobros de 10:15 y 14:15. Le quedan: ventas 18:00 (`facturas-2300`) y 01:30 (`all-0630`), cobros 02:50 y 18:15, costo 01:30, artículos 03:40, cartera 03:10, directorio domingo 02:10. Ver [postmortems/crons-alertas.md](postmortems/crons-alertas.md) › «Boston solo de noche».
+
 **Lo que `vercel.json` fija además de los horarios (8-oct-2026):**
 - `"regions": ["pdx1"]`: todas las funciones, crons incluidos, corren en Oregón, junto a la base (Supabase `us-west-2`). Antes corrían en Virginia (`iad1`). Para volver atrás se borra esa línea y se despliega (#683).
 - Todos los horarios de la tabla son **UTC**; Panamá es UTC−5 todo el año.

@@ -45,6 +45,7 @@ import { empresasConRecibos } from "./empresas";
 import { diffRecibos, type ReciboExistente } from "./recibos-diff";
 import { clearStaleRunning, isRunningLockConflict } from "./sync-log";
 import type { Mes } from "./sync-utilidad";
+import { empresasQueEntranAhora } from "./boston-horario";
 
 /**
  * Empresas con sync de recibos: las 8 — las 6 B2B, Multifashion
@@ -589,7 +590,8 @@ export async function syncEmpresaRecibos(
 /** Sync de recibos de todas las empresas (serial; tolerante a fallos). */
 export async function syncAllRecibos(meses: Mes[], triggeredBy = "cron"): Promise<SyncRecibosResult[]> {
   const results: SyncRecibosResult[] = [];
-  for (const empresaKey of RECIBOS_EMPRESA_KEYS) {
+  // Boston solo de 6 p. m. a 8 a. m. de Panamá: de día no se toca (1-dic-2026).
+  for (const empresaKey of empresasQueEntranAhora(RECIBOS_EMPRESA_KEYS)) {
     results.push(await syncEmpresaRecibos(empresaKey, meses, triggeredBy));
   }
   return results;

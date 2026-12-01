@@ -20,12 +20,14 @@ import type { SyncNowOpcion } from "./SyncNowButton";
 import { EMPRESA_KEY_TO_NAME } from "@/lib/empresa-mapping";
 import { empresasConFacturas, empresasConRecibos } from "@/lib/switch-api/empresas";
 import { EMPRESAS_COMISIONAN } from "@/lib/comisiones/empresas";
+// 🔴 «Actualizar» nunca toca Boston (1-dic-2026, Daniel): su Switch se usa de día.
+import { sinBostonParaPersonas } from "@/lib/switch-api/boston-horario";
 
 /** Ventas (facturas): las 8 empresas del grupo sincronizan facturas. */
-const FACTURAS_KEYS = empresasConFacturas();
+const FACTURAS_KEYS = sinBostonParaPersonas(empresasConFacturas());
 
 /** Recibos (cobros): las 6 B2B + Multifashion (american_classic). */
-const RECIBOS_KEYS = empresasConRecibos();
+const RECIBOS_KEYS = sinBostonParaPersonas(empresasConRecibos());
 
 export const SYNC_NOW_FACTURAS_OPCIONES: SyncNowOpcion[] = FACTURAS_KEYS.map((k) => ({
   modulo: "facturas",

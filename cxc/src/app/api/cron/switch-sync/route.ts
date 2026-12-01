@@ -38,6 +38,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { respuestaSiSwitchEnPausa } from "@/lib/switch-api/pausa-cron";
+import { entraASwitchAhora, empresasQueEntranAhora, TEXTO_HORARIO_BOSTON } from "@/lib/switch-api/boston-horario";
 import { supabaseServer } from "@/lib/supabase-server";
 import { logoutAllSwitchSessions } from "@/lib/switch-api/client";
 import {
@@ -152,6 +153,13 @@ async function handleCron(req: NextRequest): Promise<NextResponse> {
     empresas = [empresaParam];
   } else {
     empresas = universe;
+  }
+  // 🔴 Boston solo de 6 p. m. a 8 a. m. de Panamá (1-dic-2026): de día se salta
+  // sin fila ni alerta y siguen las demás. Si era la única, termina aquí sin heartbeat.
+  const omitidas = empresas.filter((e) => !entraASwitchAhora(e));
+  empresas = empresasQueEntranAhora(empresas);
+  if (empresas.length === 0) {
+    return NextResponse.json({ ok: true, fueraDeHorario: true, omitidas, mensaje: TEXTO_HORARIO_BOSTON });
   }
 
   // rango (opcional override)
