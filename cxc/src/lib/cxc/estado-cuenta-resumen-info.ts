@@ -6,7 +6,7 @@
 // cliente le ensucia el buzón. Entonces: UN correo a info@ por semana, al
 // terminar el envío de los lunes, con la lista FINAL leída de la tabla
 // (`cxc_estado_cuenta_automatico`): enviados (a qué correo), sin correo y los que
-// no salieron, y los PDF de Switch adjuntos si caben.
+// no salieron. SOLO la lista, sin PDF adjuntos (Daniel, 30-nov-2026).
 //
 // 🔴 Una vez por semana: la Idempotency-Key de Resend es `…/resumen/<semana>`;
 // si corren las dos entradas (10:50 y 11:20 UTC) el segundo intento no duplica.
@@ -16,12 +16,9 @@
 import { escapeHtml } from "@/lib/cxc/estado-cuenta-email";
 import { nombreCortoEmpresa } from "@/lib/empresa-mapping";
 
-/** Interruptor. `false` = no sale el resumen. */
-export const ESTADO_CUENTA_RESUMEN_INFO_2026_11 = false;
+/** Interruptor. `false` = no sale el resumen. PRENDIDO el 30-nov-2026 (Daniel aprobó: solo la lista). */
+export const ESTADO_CUENTA_RESUMEN_INFO_2026_11 = true;
 export const DESTINO_RESUMEN = "info@fashiongr.com";
-
-/** Tope del correo YA codificado (Resend 40 MB), con aire. Base64 crece 4/3. */
-export const TOPE_RESUMEN_BASE64 = 38 * 1024 * 1024;
 
 export interface FilaResumen {
   codigo: string;
@@ -80,15 +77,13 @@ function tabla(titulo: string, filas: readonly FilaResumen[], col4: string, celd
   );
 }
 
-/** El cuerpo: tres tablas (enviados · sin correo · no salieron) y qué va adjunto. */
-export function htmlResumen(semana: string, filas: readonly FilaResumen[], adjuntos: { cantidad: number; noCupieron: boolean }): string {
+/** El cuerpo: tres tablas (enviados · sin correo · no salieron). */
+export function htmlResumen(semana: string, filas: readonly FilaResumen[]): string {
   const orden = [...filas].sort((a, b) => b.saldo - a.saldo);
   const enviados = orden.filter((f) => f.estado === "enviado");
   const sinCorreo = orden.filter((f) => f.estado === "sin_correo");
   const errores = orden.filter((f) => f.estado !== "enviado" && f.estado !== "sin_correo");
-  const pie = adjuntos.noCupieron
-    ? "Los PDF no caben en un solo correo: están en Cuentas por cobrar, en la hoja de cada cliente."
-    : `Van adjuntos ${adjuntos.cantidad} PDF de Switch.`;
+  const pie = "Los PDF de Switch de la semana están en Cuentas por cobrar, en la hoja de cada cliente (se guardan 7 días).";
   return (
     `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#111827;max-width:760px">` +
     `<p style="font-size:14px">Estados de cuenta de la semana del ${diaMes(semana)}, enviados desde info@fashiongr.com.</p>` +

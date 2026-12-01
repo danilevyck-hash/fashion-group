@@ -22,11 +22,10 @@
 //                                   interruptor apagado también). No escribe nada.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 } from "@/lib/ui/estado-cuenta-en-el-cliente-2026-11";
+import { ESTADO_CUENTA_EN_EL_CLIENTE_2026_11, archivoVencido, semanasABorrar } from "@/lib/ui/estado-cuenta-en-el-cliente-2026-11";
 import {
   DESTINO_RESUMEN,
   ESTADO_CUENTA_RESUMEN_INFO_2026_11,
-  TOPE_RESUMEN_BASE64,
   asuntoResumen,
   contar,
   esCorridaFinal,
@@ -146,7 +145,7 @@ async function guardarParaWhatsApp(
 async function mandarResumenAInfo(resendKey: string, semana: string): Promise<void> {
   const { data, error } = await supabaseServer
     .from(TABLA)
-    .select("cliente_codigo, cliente_nombre, empresas, destinatario, estado, saldo, whatsapp_en, detalle, pdfs")
+    .select("cliente_codigo, cliente_nombre, empresas, destinatario, estado, saldo, whatsapp_en, detalle")
     .eq("semana", semana);
   if (error) throw new Error(error.message);
   const crudas = (data ?? []) as Array<Record<string, unknown>>;
@@ -161,34 +160,48 @@ async function mandarResumenAInfo(resendKey: string, semana: string): Promise<vo
     detalle: (f.detalle as string | null) ?? null,
   }));
   if (!filas.length) return;
-  // Los PDF guardados (sin correo siempre; los de correo con ESTADO_CUENTA_EN_EL_CLIENTE_2026_11).
-  const adjuntos: { filename: string; content: string }[] = [];
-  let peso = 0;
-  let noCupieron = false;
-  for (const f of crudas) {
-    if (noCupieron) break;
-    for (const p of (f.pdfs as PdfGuardado[] | null) ?? []) {
-      const { data: blob } = await supabaseServer.storage.from(BUCKET_ESTADOS_CUENTA).download(p.path);
-      if (!blob) continue;
-      const content = Buffer.from(await blob.arrayBuffer()).toString("base64");
-      peso += content.length;
-      if (peso > TOPE_RESUMEN_BASE64) { noCupieron = true; break; }
-      adjuntos.push({ filename: p.archivo, content });
-    }
-  }
   const envio = await mandarPorResend(
     resendKey,
-    {
-      from: REMITENTE_AUTOMATICO,
-      to: [DESTINO_RESUMEN],
-      subject: asuntoResumen(semana, filas),
-      html: htmlResumen(semana, filas, { cantidad: adjuntos.length, noCupieron }),
-      ...(noCupieron || !adjuntos.length ? {} : { attachments: adjuntos }),
-    },
+    { from: REMITENTE_AUTOMATICO, to: [DESTINO_RESUMEN], subject: asuntoResumen(semana, filas), html: htmlResumen(semana, filas) },
     `${CRON_NAME}/resumen/${semana}`,
   );
   if (!envio.ok) throw new Error(envio.motivo);
-  console.log(`[${CRON_NAME}] resumen a info@ ${JSON.stringify(contar(filas))} · ${adjuntos.length} PDF`);
+  console.log(`[${CRON_NAME}] resumen a info@ ${JSON.stringify(contar(filas))}`);
+}
+
+/**
+ * Borra del bucket los PDF con MÁS de 7 días, para hacer espacio a los de la semana.
+ * 🔴 Solo corre si la semana vigente YA tiene sus PDF guardados; nunca toca su
+ * carpeta; solo dentro de `estados-cuenta`; cada archivo pasa además por su fecha
+ * de creación. La fila de la base se queda: solo se van los archivos.
+ */
+async function borrarPdfsViejos(semanaVigente: string): Promise<number> {
+  const bucket = supabaseServer.storage.from(BUCKET_ESTADOS_CUENTA);
+  const raiz = await bucket.list("", { limit: 1000 });
+  if (raiz.error) throw new Error(raiz.error.message);
+  const carpetas = (raiz.data ?? []).map((o) => o.name);
+  if (!carpetas.includes(semanaVigente)) return 0;
+  const vigente = await bucket.list(semanaVigente, { limit: 1 });
+  if (vigente.error || !(vigente.data ?? []).length) return 0;
+
+  const ahora = new Date();
+  let borrados = 0;
+  for (const semana of semanasABorrar(carpetas, semanaVigente, ahora)) {
+    const clientes = await bucket.list(semana, { limit: 1000 });
+    if (clientes.error) throw new Error(clientes.error.message);
+    for (const cli of clientes.data ?? []) {
+      const archivos = await bucket.list(`${semana}/${cli.name}`, { limit: 1000 });
+      if (archivos.error) throw new Error(archivos.error.message);
+      const rutas = (archivos.data ?? [])
+        .filter((a) => a.id && archivoVencido(a.created_at, ahora))
+        .map((a) => `${semana}/${cli.name}/${a.name}`);
+      if (!rutas.length) continue;
+      const { error } = await bucket.remove(rutas);
+      if (error) throw new Error(error.message);
+      borrados += rutas.length;
+    }
+  }
+  return borrados;
 }
 
 async function anotar(codigo: string, semana: string, campos: Record<string, unknown>): Promise<void> {
@@ -359,6 +372,12 @@ export async function GET(req: NextRequest) {
       }
 
       await enviarNegocioPrivado(mensajeDelLunes(r));
+      // Los PDF con más de 7 días se van, DESPUÉS de guardar los de esta semana.
+      if (ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 && !soloCodigos?.length && esCorridaFinal(new Date().getUTCHours(), r.pendientes, r.fallaron.length)) {
+        await borrarPdfsViejos(semana)
+          .then((n) => n && console.log(`[${CRON_NAME}] ${n} PDF de más de 7 días borrados`))
+          .catch((err) => console.error(`[${CRON_NAME}] borrar PDF viejos: ${(err as Error).message}`));
+      }
       // UN resumen a info@ con la lista FINAL de la semana (una vez: Idempotency-Key por semana).
       if (ESTADO_CUENTA_RESUMEN_INFO_2026_11 && !soloCodigos?.length && esCorridaFinal(new Date().getUTCHours(), r.pendientes, r.fallaron.length)) {
         await mandarResumenAInfo(RESEND_KEY!, semana).catch((err) =>

@@ -178,8 +178,10 @@ export default function HojaCobrar({
   // Se baja AL ABRIR: iOS no abre la hoja de compartir con un `await` de red en medio.
   // Sin PDF guardado (o sin permiso: vendedor) queda `null` y WhatsApp sigue como antes.
   const [semanal, setSemanal] = useState<{ semana: string; texto: string; enviadoEn: string | null; archivos: File[] } | null>(null);
+  const [semanalNoEsta, setSemanalNoEsta] = useState<string | null>(null);
   useEffect(() => {
     setSemanal(null);
+    setSemanalNoEsta(null);
     if (!ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 || !abierto || !codigo) return;
     let cancelado = false;
     (async () => {
@@ -191,12 +193,16 @@ export default function HojaCobrar({
         d.cliente.pdfs.map(async (p) => {
           const q = new URLSearchParams({ semana: d.semana!, codigo, empresa: p.empresa });
           const pr = await fetch(`/api/cxc/whatsapp?${q}`, { cache: "no-store" });
+          if (pr.status === 410) {
+            const e = (await pr.json().catch(() => ({}))) as { error?: string };
+            throw new Error(e.error ?? "El PDF de Switch de esa semana ya no está guardado.");
+          }
           if (!pr.ok) throw new Error(String(pr.status));
           return new File([await pr.blob()], p.archivo, { type: "application/pdf" });
         }),
       );
       if (!cancelado) setSemanal({ semana: d.semana, texto: d.cliente.texto, enviadoEn: d.cliente.enviado?.en ?? null, archivos });
-    })().catch(() => {});
+    })().catch((e: Error) => { if (!cancelado && /ya no está/.test(e.message)) setSemanalNoEsta(e.message); });
     return () => { cancelado = true; };
   }, [abierto, codigo]);
 
@@ -353,6 +359,8 @@ export default function HojaCobrar({
             }
             onClick={whatsappConPdf}
           />
+        ) : semanalNoEsta ? (
+          <FilaAccion titulo="Enviar por WhatsApp" detalle={semanalNoEsta} apagada onClick={() => {}} />
         ) : (
         <FilaAccion
           titulo="WhatsApp"
