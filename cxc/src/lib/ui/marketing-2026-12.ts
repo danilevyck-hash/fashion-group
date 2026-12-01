@@ -2,9 +2,10 @@
  * Marketing (1-dic-2026, Daniel). `false` = lo de antes.
  *
  *  · `MKT_ZIP_PLANO_2026_12` — «¿Por qué en el ZIP me haces entrar a dos
- *    carpetas para llegar a lo que quiero?». El comprobante va SUELTO en la
- *    carpeta de su tienda (`<Tienda>/<archivo>.pdf`), sin la subcarpeta
- *    «facturas»; las fotos siguen aparte en `<Tienda>/Fotos/`. El Excel sigue
+ *    carpetas para llegar a lo que quiero?» y «no dividas fotos y facturas,
+ *    que vaya dentro de la misma». Comprobantes Y fotos van SUELTOS en la
+ *    carpeta de su tienda (`<Tienda>/<archivo>`), sin subcarpetas; un nombre
+ *    repetido en la misma carpeta lleva « (2)». El Excel sigue
  *    en la raíz y sus links no cambian (son URL firmadas, no rutas del ZIP).
  *
  *  · `MKT_IMPULSADORA_POR_MARCA_2026_12` — «A Reebok ponle todo 50 % a las
@@ -36,12 +37,12 @@ export function fraseDelCobroImpulsadoras(): string {
     : "Cada impulsadora se cobra al 100 % a su marca.";
 }
 
-/** Ruta del comprobante dentro del ZIP de la marca. */
+/** Ruta del comprobante dentro del ZIP de la marca. Con `""` da la carpeta (llave de nombres usados). */
 export function rutaComprobanteZip(carpeta: string, archivo: string): string {
   return MKT_ZIP_PLANO_2026_12 ? `${carpeta}/${archivo}` : `${carpeta}/facturas/${archivo}`;
 }
 
 /** Ruta de una foto dentro del ZIP de la marca. */
 export function rutaFotoZip(carpeta: string, archivo: string): string {
-  return MKT_ZIP_PLANO_2026_12 ? `${carpeta}/Fotos/${archivo}` : `${carpeta}/fotos/${archivo}`;
+  return MKT_ZIP_PLANO_2026_12 ? `${carpeta}/${archivo}` : `${carpeta}/fotos/${archivo}`;
 }

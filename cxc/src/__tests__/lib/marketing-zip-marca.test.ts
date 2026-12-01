@@ -16,7 +16,7 @@
 //     sin eso, con la DDL sin correr el ZIP saldría VACÍO.
 //   · Los gastos SIN cliente van a General/: el comprobante a General/
 //     y —esto es lo que se corrigió sobre la marcha— sus fotos de instalación a
-//     General/Fotos/. Un evento sin cliente tiene fotos igual que una tienda.
+//     General/. Un evento sin cliente tiene fotos igual que una tienda.
 //   · Una marca sin gasto NO genera ZIP.
 //   · El reporte congelado se PARTE por el campo `marca` de cada línea, y las
 //     partes suman exactamente el total del período.
@@ -224,9 +224,9 @@ function sembrar(): void {
     adj("a3", "foto_factura", "f3", null, "fact/f3.jpg", "recibo-impulsadora.jpg"),
     adj("a4", "pdf_factura", "f4", null, "fact/f4.pdf", "factura-evento.pdf"),
     adj("a5", "pdf_factura", "f5", null, "fact/f5.pdf", "factura-mf.pdf"),
-    // Foto de instalación de un gasto SIN cliente → General/Fotos/.
+    // Foto de instalación de un gasto SIN cliente → General/.
     adj("a6", "foto_instalacion", "f4", null, "fotos/evento.jpg", "evento.jpg"),
-    // Foto del proyecto de un cliente → <Cliente>/Fotos/.
+    // Foto del proyecto de un cliente → <Cliente>/.
     adj("a7", "foto_proyecto", null, "p1", "fotos/p1-a.jpg", "letrero-puesto.jpg"),
   ];
   for (const a of tablas.mk_adjuntos) storage[String(a.url)] = Buffer.from("bytes");
@@ -309,7 +309,7 @@ describe("ZIP por marca — el archivo", () => {
     const paths = await rutas(r.buffer);
     expect(paths).toContain("resumen_gastos.xlsx");
     expect(paths.some((p) => p.startsWith("City Mall David/"))).toBe(true);
-    expect(paths.some((p) => p.startsWith("City Mall David/Fotos/"))).toBe(true);
+    expect(paths.some((p) => p.startsWith("City Mall David/"))).toBe(true);
     expect(r.carpetas).toEqual(["City Mall David"]);
   });
 
@@ -390,17 +390,17 @@ describe("ZIP por marca — General: los gastos SIN cliente", () => {
   it("el comprobante de un gasto sin cliente y SIN concepto propio (evento) va a General/", async () => {
     const r = await buildZipDeMarca({ marcaCodigo: "TH" });
     const paths = await rutas(r.buffer);
-    const enGeneral = paths.filter((p) => p.startsWith("General/") && !p.startsWith("General/Fotos/"));
+    const enGeneral = paths.filter((p) => p.startsWith("General/") && p.endsWith(".pdf"));
     // solo el evento: la impulsadora (f3) ya se fue a Impulsadoras/.
     expect(enGeneral).toHaveLength(1);
     expect(enGeneral.some((p) => p.includes("evento apertura"))).toBe(true);
     expect(enGeneral.some((p) => p.includes("pago impulsadora junio"))).toBe(false);
   });
 
-  it("las FOTOS de un gasto sin cliente van a General/Fotos/ — un evento tiene fotos igual", async () => {
+  it("las FOTOS de un gasto sin cliente van a General/ — un evento tiene fotos igual", async () => {
     const r = await buildZipDeMarca({ marcaCodigo: "TH" });
     const paths = await rutas(r.buffer);
-    expect(paths).toContain("General/Fotos/evento.jpg");
+    expect(paths).toContain("General/evento.jpg");
   });
 
   it("la hoja Resumen tiene una fila General, con Impulsadoras aparte, y General va al final", async () => {
@@ -851,7 +851,7 @@ describe("LA PLATA SE CONGELA, LOS PAPELES NO", () => {
     expect(despues.total).toBe(antes.total);
     expect(despues.gastos).toBe(antes.gastos);
     expect(despues.fotosIncluidas).toBe(antes.fotosIncluidas + 1);
-    expect(await rutas(despues.buffer)).toContain("City Mall David/Fotos/instalado.jpg");
+    expect(await rutas(despues.buffer)).toContain("City Mall David/instalado.jpg");
 
     // Y la hoja Resumen sigue diciendo el mismo número.
     const [fa, fd] = await Promise.all([
@@ -957,20 +957,27 @@ function linea(
 }
 
 // 🔴 CANDADO (1-dic-2026, Daniel: «¿Por qué en el ZIP me haces entrar a dos
-// carpetas para llegar a lo que quiero?», `MKT_ZIP_PLANO_2026_12`): al abrir el
-// ZIP se ven las carpetas de tienda + el Excel; el comprobante va SUELTO en su
-// tienda, sin subcarpeta «facturas», y las fotos en «<Tienda>/Fotos/».
+// carpetas para llegar a lo que quiero?» y «no dividas fotos y facturas, que
+// vaya dentro de la misma», `MKT_ZIP_PLANO_2026_12`): al abrir el ZIP se ven
+// las carpetas de tienda + el Excel, y dentro de cada una van comprobantes y
+// fotos SUELTOS, sin subcarpetas.
 describe("ZIP por marca — plano (1-dic-2026)", () => {
-  it("ningún archivo vive en una subcarpeta «facturas» y nada pasa de dos niveles", async () => {
+  it("todo archivo vive a un nivel: <Carpeta>/<archivo>, sin «facturas» ni «fotos»", async () => {
     const r = await buildZipDeMarca({ marcaCodigo: "TH" });
     const paths = await rutas(r.buffer);
     if (process.env.MOSTRAR_ARBOL_ZIP) process.stderr.write(`${r.filename}\n  ${paths.join("\n  ")}\n`);
-    expect(paths.some((p) => /\/facturas\//i.test(p))).toBe(false);
-    for (const p of paths) {
-      const partes = p.split("/");
-      if (partes.length === 3) expect(partes[1]).toBe("Fotos");
-      else expect(partes.length).toBeLessThanOrEqual(2);
-    }
+    for (const p of paths) expect(p.split("/").length).toBeLessThanOrEqual(2);
     expect(paths).toContain("resumen_gastos.xlsx");
+    expect(paths).toContain("City Mall David/letrero-puesto.jpg");
+    expect(paths.some((p) => p.startsWith("City Mall David/") && p.endsWith(".pdf"))).toBe(true);
+  });
+
+  it("comprobante y foto con el mismo nombre en la misma carpeta no se pisan: « (2)»", async () => {
+    const { rutaComprobanteZip, rutaFotoZip } = await import("@/lib/ui/marketing-2026-12");
+    const { unico } = await import("@/lib/marketing/zip-export");
+    expect(rutaComprobanteZip("General", "")).toBe(rutaFotoZip("General", ""));
+    const usados = new Set<string>();
+    expect(unico("evento", usados)).toBe("evento");
+    expect(unico("evento", usados)).toBe("evento (2)");
   });
 });
