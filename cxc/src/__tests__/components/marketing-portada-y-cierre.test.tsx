@@ -379,7 +379,7 @@ describe("3 · 🔴 el total excluye lo no reportado, y lo apagado se dice apart
     ];
     const nombres = { TH: "Tommy Hilfiger", CK: "Calvin Klein" };
     const porMarca = reportePorMarcaDe(gastos, nombres, 2026);
-    expect(porMarca.map((f) => f.codigo)).toEqual(["TH", "CK", "KL", "RBK", "J"]);
+    expect(porMarca.map((f) => f.codigo)).toEqual(["TH", "FS", "CK", "KL", "RBK", "J"]);
     expect(porMarca.find((f) => f.codigo === "TH")).toMatchObject({ reportado: 100, noReportado: 40, cantidadNoReportada: 1 });
     expect(porMarca.find((f) => f.codigo === "CK")!.reportado).toBe(800); // el de 2025 no entra
     const porTienda = reportePorTiendaDe(gastos, nombres);
@@ -405,7 +405,7 @@ describe("4 · 🔴 Multifashion no es una marca", () => {
 
   it("el reporte por marca solo conoce las cinco marcas del módulo", () => {
     const filas = reportePorMarcaDe([], {});
-    expect(filas.map((f) => f.codigo)).toEqual(["TH", "CK", "KL", "RBK", "J"]);
+    expect(filas.map((f) => f.codigo)).toEqual(["TH", "FS", "CK", "KL", "RBK", "J"]);
     expect(codigo("src/lib/marketing/reportes-rediseno.ts")).not.toMatch(/multifashion/i);
   });
 });

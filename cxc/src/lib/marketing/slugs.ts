@@ -86,6 +86,10 @@ export function bloqueDeSlug(
   for (const m of MARCAS_BLOQUE) {
     if (slugDeMarca(m.key, marcas) === normalizado) return m.key;
   }
+  // Un link guardado antes de ir por empresa (`/marketing/tommy-hilfiger`) sigue andando.
+  for (const m of MARCAS_BLOQUE) {
+    if (m.nombreAnterior && slugDeNombre(m.nombreAnterior) === normalizado) return m.key;
+  }
   return null;
 }
 

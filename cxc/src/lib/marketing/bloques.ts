@@ -33,6 +33,8 @@
 // Módulo PURO. Sin base, sin I/O.
 // ============================================================================
 
+import { MKT_POR_EMPRESA_2026_12 } from "@/lib/ui/marketing-2026-12";
+
 /**
  * Código de una marca que se reporta y se cierra.
  *
@@ -43,7 +45,7 @@
  * "mid 2026", con sus $62.381,57 ya reportados— sigue guardando `'pvh'` ahí.
  * Ver `supabase/migrations/20260811180000_marketing_periodos_por_marca.sql`.
  */
-export type MarcaCodigo = "TH" | "CK" | "KL" | "RBK" | "J";
+export type MarcaCodigo = "TH" | "FS" | "CK" | "KL" | "RBK" | "J";
 
 /** Bucket de Multifashion: tienda propia, no se le reporta a nadie. */
 export const MULTIFASHION_KEY = "multifashion" as const;
@@ -62,6 +64,8 @@ export interface MarcaBloque {
    * con ella. Esto es el respaldo para cuando el catálogo no llegó.
    */
   nombreFallback: string;
+  /** Cómo se llamaba antes de ir por empresa (1-dic-2026): solo para reconocer textos viejos. */
+  nombreAnterior?: string;
 }
 
 /**
@@ -72,13 +76,26 @@ export interface MarcaBloque {
  * distinta cada vez, y acá se entra a buscar una marca por su nombre, no por su
  * tamaño. Cada marca se cierra SOLA — no existe ningún cierre conjunto.
  */
-export const MARCAS_BLOQUE: readonly MarcaBloque[] = [
-  { key: "TH", nombreFallback: "Tommy Hilfiger" },
-  { key: "CK", nombreFallback: "Calvin Klein" },
-  { key: "KL", nombreFallback: "Karl Lagerfeld" },
-  { key: "RBK", nombreFallback: "Reebok" },
-  { key: "J", nombreFallback: "Joybees" },
-] as const;
+export const MARCAS_BLOQUE: readonly MarcaBloque[] = MKT_POR_EMPRESA_2026_12
+  ? [
+      // 🔴 Por EMPRESA (1-dic-2026): mismo código, nombre de la empresa.
+      { key: "TH", nombreFallback: "Fashion Wear", nombreAnterior: "Tommy Hilfiger" },
+      { key: "FS", nombreFallback: "Fashion Shoes" },
+      { key: "CK", nombreFallback: "Vistana", nombreAnterior: "Calvin Klein" },
+      { key: "KL", nombreFallback: "Karl Lagerfeld" },
+      { key: "RBK", nombreFallback: "Active Shoes", nombreAnterior: "Reebok" },
+      { key: "J", nombreFallback: "Joystep", nombreAnterior: "Joybees" },
+    ]
+  : [
+      { key: "TH", nombreFallback: "Tommy Hilfiger" },
+      { key: "CK", nombreFallback: "Calvin Klein" },
+      { key: "KL", nombreFallback: "Karl Lagerfeld" },
+      { key: "RBK", nombreFallback: "Reebok" },
+      { key: "J", nombreFallback: "Joybees" },
+    ];
+
+/** Los códigos con cobro, en orden. */
+export const CODIGOS_DE_MARCA: readonly MarcaCodigo[] = MARCAS_BLOQUE.map((m) => m.key);
 
 const MARCA_POR_CODIGO: ReadonlyMap<string, MarcaCodigo> = new Map(
   MARCAS_BLOQUE.map((m) => [m.key, m.key] as const),

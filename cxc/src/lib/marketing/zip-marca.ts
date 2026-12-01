@@ -63,6 +63,8 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { workbookBuffer } from "@/lib/excel-export";
 import { ROTULO_SIN_TIENDA } from "@/lib/ui/marketing-gastos-2026-11";
 import {
+  CODIGOS_DE_MARCA,
+  MARCAS_BLOQUE,
   MULTIFASHION_KEY,
   clavesDeSello,
   esMarcaCodigo,
@@ -398,8 +400,8 @@ export function codigoDeNombreDeMarca(
     if (norm(cod) === n) return cod; // la línea guardó el código pelado
   }
   // Respaldo: los nombres constantes de bloques.ts (catálogo no disponible).
-  for (const cod of ["TH", "CK", "KL", "RBK", "J"]) {
-    if (norm(nombreDeBloque(cod)) === n) return cod;
+  for (const m of MARCAS_BLOQUE) {
+    if (norm(m.nombreFallback) === n || (m.nombreAnterior && norm(m.nombreAnterior) === n)) return m.key;
   }
   return null;
 }
@@ -775,7 +777,7 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
   if (!esMarcaCodigo(marcaCodigo)) {
     throw new ErrorZipMarca(
       "MARCA_DESCONOCIDA",
-      "Esa marca no existe. Las marcas con reporte son Tommy, Calvin, Karl, Reebok y Joybees.",
+      `Esa marca no existe. Las marcas con reporte son ${MARCAS_BLOQUE.map((m) => m.nombreFallback).join(", ")}.`,
     );
   }
   const marca = marcaCodigo as MarcaCodigo;
@@ -1498,6 +1500,22 @@ function subtituloDescarga(prep: PrepDescarga): string {
 }
 
 /**
+ * Los encabezados de dinero del Excel C2. 🔴 Desde que la unidad se llama como
+ * la empresa (1-dic-2026), «Fashion Wear · Fashion Wear» no dice nada: si los
+ * dos nombres coinciden van «No recuperable» · «A cobrar».
+ */
+export function encabezadosC2(
+  empresaNombre: string | undefined,
+  marcaNombre: string,
+): { columnaEmpresa: string | undefined; etiquetaMonto: string } {
+  if (!empresaNombre) return { columnaEmpresa: undefined, etiquetaMonto: COL_TOTAL_MARCA };
+  if (norm(empresaNombre) === norm(marcaNombre)) {
+    return { columnaEmpresa: "No recuperable", etiquetaMonto: "A cobrar" };
+  }
+  return { columnaEmpresa: empresaNombre, etiquetaMonto: marcaNombre };
+}
+
+/**
  * El `resumen_gastos.xlsx` de la descarga — MISMO constructor que el ZIP
  * global, SIN columnas de marca (cada archivo ya es de UNA sola) y con el
  * título/subtítulo del período. No hay un segundo Excel.
@@ -1511,10 +1529,11 @@ function armarWorkbookDescarga(prep: PrepDescarga): Buffer {
     marcaCodigo: prep.codigo,
     marcaNombre: prep.marcaNombre,
   });
+  const { columnaEmpresa, etiquetaMonto } = encabezadosC2(prep.empresaNombre, prep.marcaNombre);
   const wb = buildResumenGastosWorkbook(clientes, {
     // 🔴 Formato C2 (Daniel, 8-oct-2026): Monto · <empresa> · <marca>.
-    etiquetaMonto: prep.empresaNombre ? prep.marcaNombre : COL_TOTAL_MARCA,
-    columnaEmpresa: prep.empresaNombre,
+    etiquetaMonto,
+    columnaEmpresa,
     conItbms: prep.sinItbms === true,
     sinColumnasDeMarca: true,
     titulo: `FASHION GROUP — ${prep.marcaNombre}`,
@@ -1960,7 +1979,7 @@ function armarClientes(
 // Solo lee: una tanda de lecturas para todas las marcas.
 // ============================================================================
 
-const MARCAS_DEL_COBRO: readonly MarcaCodigo[] = ["TH", "CK", "KL", "RBK", "J"];
+const MARCAS_DEL_COBRO: readonly MarcaCodigo[] = CODIGOS_DE_MARCA;
 
 export interface LineaDelCobro {
   tipo: "factura" | "entrega";

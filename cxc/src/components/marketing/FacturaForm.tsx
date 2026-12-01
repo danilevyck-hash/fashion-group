@@ -85,7 +85,7 @@ export interface FacturaFormValues {
 
 // Orden fijo del dropdown de marca (registro de gastos): por código conocido,
 // las demás (si las hubiera) al final por nombre.
-const ORDEN_MARCAS = ["TH", "CK", "RBK", "J", "FC", "OTR"];
+const ORDEN_MARCAS = ["TH", "FS", "CK", "RBK", "J", "FC", "OTR"];
 
 function ordenarMarcas(marcas: MkMarca[]): MkMarca[] {
   return [...marcas].sort((a, b) => {
