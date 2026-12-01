@@ -847,7 +847,7 @@ export async function fetchAjustesInventario(session: WebSession, desde: string,
   if (!token) throw new SwitchWebError(empresaKey, "ajustes-token", "no se encontró el _token del reporte de ajustes");
   const r = await acumularIngresos(
     session, AJUSTES_EXPORT_DETALLE, token, desde, hasta, "ajustes",
-    { sucursalId: "", tipoajuste: "" }, AJUSTES_PAGINA,
+    { sucursalId: "", tipoajuste: "todos" }, AJUSTES_PAGINA,
   );
   return r.csv;
 }
