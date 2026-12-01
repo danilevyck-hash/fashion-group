@@ -17,6 +17,7 @@
 // arriba, «Nueva impulsadora», con «Editar» y «Desactivar» en el «···».
 // ============================================================================
 
+import { fraseDelCobroImpulsadoras } from "@/lib/ui/marketing-2026-12";
 import { useReleerAlVolver } from "@/lib/hooks/useReleerAlVolver";
 import { useEffect, useState } from "react";
 import { hoyPanama } from "@/lib/fecha-panama";
@@ -233,7 +234,7 @@ export default function ImpulsadorasNuevo({
     <>
     {barraNueva}
     {MKT_IMPULSADORAS_UNA_LINEA_2026_11 && (
-      <p className="mb-2 text-sm text-gray-500">Cada impulsadora se cobra al 100 % a su marca.</p>
+      <p className="mb-2 text-sm text-gray-500">{fraseDelCobroImpulsadoras()}</p>
     )}
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
       {lista.map((imp) => {

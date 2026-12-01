@@ -38,6 +38,7 @@ import { ZIP_E_IMPULSADORAS_NUEVO } from "./zip-e-impulsadoras";
 import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
 import { asignarNumeroComprobantePago, cargarComprobantesPago } from "./comprobante-pago-server";
 import type { DatosComprobantePago } from "./comprobante-pago";
+import { pctImpulsadoraDeMarca } from "@/lib/ui/marketing-2026-12";
 import {
   coberturaDelMes,
   etiquetaPeriodo,
@@ -424,6 +425,12 @@ function repartirMonto(
  * misma impulsadora (pagar dos veces los mismos días). Dos quincenas del mismo
  * mes conviven sin problema porque no comparten ningún día.
  */
+/** La columna `pct_a_la_marca` de una porción: solo si su marca no va al 100 %. */
+export function pctDeLaPorcion(codigoMarca: string | null | undefined): { pct_a_la_marca?: number } {
+  const pct = pctImpulsadoraDeMarca(codigoMarca);
+  return pct === null ? {} : { pct_a_la_marca: pct };
+}
+
 export async function registrarPagoImpulsadora(
   impulsadoraId: string,
   input: RegistrarPagoImpulsadoraInput,
@@ -489,8 +496,9 @@ export async function registrarPagoImpulsadora(
   // SOLO si la pantalla las mandó; la tienda tiene que estar en el directorio;
   // y el freno de duplicados mira `periodo_desde` como fecha — ANTES de
   // escribir nada.
-  // 🔴 `pct_a_la_marca` NUNCA se escribe aquí: el pago de impulsadora se cobra
-  // al 100 % a su marca, siempre (Daniel, 8-oct-2026, definitivo).
+  // 🔴 `pct_a_la_marca`: el pago de impulsadora se cobra al 100 % a su marca
+  // (Daniel, 8-oct-2026) — SALVO las marcas de `PCT_IMPULSADORA_POR_MARCA`
+  // (1-dic-2026: Reebok al 50 %), que lo escriben por porción más abajo.
   const cols = columnasDelGasto(input);
   await exigirTiendaDelDirectorio(cols.tienda_codigo);
   await frenarPagoDuplicado(impulsadoraId, {
@@ -509,6 +517,17 @@ export async function registrarPagoImpulsadora(
   // ya es el día siguiente y el gasto quedaría fechado mañana.
   const fechaFactura = hoyPanama();
   const porciones = repartirMonto(monto, split);
+  const codigoPorMarca = new Map<string, string>();
+  {
+    const { data: mData, error: mErr } = await supabaseServer
+      .from("mk_marcas")
+      .select("id, codigo")
+      .in("id", porciones.map((p) => p.marca_id));
+    if (mErr) throw new Error(`registrarPago[marcas]: ${mErr.message}`);
+    for (const m of (mData ?? []) as Array<{ id: string; codigo: string | null }>) {
+      codigoPorMarca.set(String(m.id), String(m.codigo ?? ""));
+    }
+  }
 
   const colsPeriodo = { periodo_desde: desde, periodo_hasta: hasta };
 
@@ -535,6 +554,7 @@ export async function registrarPagoImpulsadora(
         estado_pago: "pagado",
         grupo_legacy: false,
         ...cols,
+        ...pctDeLaPorcion(codigoPorMarca.get(p.marca_id)),
       };
       const { data: facData, error: facErr } = await supabaseServer
         .from("mk_facturas")
