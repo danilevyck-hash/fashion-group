@@ -1182,3 +1182,10 @@ Daniel: *«¿Por qué ya no puedo subir una foto en Editar o Agregar un gasto?»
 - **Obligatoria** (`MKT_FOTOS_OBLIGATORIAS_2026_12`): las fotos suben al cajón ANTES de crear la factura y viajan en el POST (`fotos`); sin al menos una ruta `tienda/…` que exista (`createSignedUrls`), `POST /api/marketing/facturas` contesta 400 «Falta la foto…». La pantalla dice «Falta: la foto». Editar (PATCH) no la exige: las facturas viejas se siguen editando sin foto.
 - **Fuera**: el pago de impulsadora (tampoco en «Editar factura») y el mueble (Mobiliario sigue con su foto opcional, sin cambios).
 - **Candados**: `src/__tests__/marketing/fotos-del-gasto.test.tsx` (pantalla) y `fotos-del-gasto-servidor.test.ts` (400 sin foto, ruta inexistente, ruta válida).
+
+### 1-dic-2026 (tarde) — 🩸 «¿dónde están?» (#962)
+
+Angela subió fotos desde «Editar factura» y al reabrirla solo veía «Agregar fotos». **Sí se guardaron**, pero #956 las anotaba como foto de la TIENDA (`foto_proyecto`, sin factura): «General» no tiene gastos con `tienda_codigo = 'GENERAL'` (van con `NULL`), así que no hubo período que sellar → no salían en el ZIP, y Editar no tenía cómo encontrarlas. Subió la misma imagen dos veces creyendo que se había perdido.
+
+- **Arreglo (#962)**: la foto del gasto se cuelga de SU factura como `foto_instalacion` (el CHECK ya lo permitía y el ZIP ya la pone en la carpeta del gasto, con o sin período). «Editar factura» muestra las que tiene (miniatura, tocar para ver, «Quitar» con «Deshacer» 5 s) y la fila de Gastos dice «· N fotos». La puerta de fotos de la tienda volvió a como estaba.
+- **Las 4 de Angela** (Daniel: «sí»): migración `20270213120000_mk_fotos_del_gasto_angela.sql`, aplicada. Por la hora (~3 s tras guardar cada factura): 0000007996 ← las dos «WhatsApp Image» (15:41:03 y 15:41:55), 0000008065 ← «habaldor» 15:46:19, 0000008235 ← «habaldor» 15:49:26. Medido después: no queda ninguna foto de tienda sin factura ni proyecto subida desde que entró #956.
