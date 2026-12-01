@@ -293,7 +293,7 @@ export function HojaCorreo({
   const [verCc, setVerCc] = useState(false);
   const [verTexto, setVerTexto] = useState(false);
   const [subject, setSubject] = useState(() => asuntoPorDefecto(cuantos, empresa));
-  const [message, setMessage] = useState(() => mensajePorDefecto(cuantos, empresa, contactoNombre ?? undefined));
+  const [message, setMessage] = useState(() => mensajePorDefecto(cuantos, empresa, contactoNombre ?? undefined, correo));
   const [error, setError] = useState<string | null>(null);
 
   function mandar() {

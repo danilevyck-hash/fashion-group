@@ -110,7 +110,7 @@ export default function EnviarProveedorModal({
       // 🔴 El asunto y el mensaje salen de `lib/reclamos/correo-proveedor.ts`,
       // el MISMO módulo que lee la hoja del celular: un solo correo.
       setSubject(asuntoPorDefecto(count, empresa, defaultSubject));
-      setMessage(mensajePorDefecto(count, empresa, contactoNombre));
+      setMessage(mensajePorDefecto(count, empresa, contactoNombre, defaultTo));
       setError(null);
       setLibretaOpen(false);
       setEditId(null);
