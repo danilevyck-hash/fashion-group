@@ -28,6 +28,7 @@ import { useEstadoSync, type SyncTable } from "./useEstadoSync";
 import { haceCuantoFrescura, horaDeFrescura } from "@/lib/ui/frescura";
 import { TEXTO_ACTUALIZANDO } from "@/lib/ui/actualizar-ahora";
 import { FRESCURA_GIRO_GRANDE_2026_11 as GIRO_GRANDE } from "@/lib/ui/celular-optimizar-2026-11";
+import { sinBostonParaPersonas, TEXTO_HORARIO_BOSTON } from "@/lib/switch-api/boston-horario";
 
 type Forma = "celular" | "computadora";
 
@@ -184,10 +185,20 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
     );
   }
 
+  // 🔴 Boston solo de 6 p. m. a 8 a. m. (1-dic-2026): si la línea mira Boston, lo dice.
+  const empresas = props.empresas ?? [];
+  const nota =
+    empresas.length > 0 && sinBostonParaPersonas(empresas).length < empresas.length && !props.soloHora ? (
+      <span data-horario-boston className="text-gray-400">
+        &nbsp;·&nbsp;{TEXTO_HORARIO_BOSTON}
+      </span>
+    ) : null;
+
   if (forma === "celular") {
     return (
-      <span data-frescura className={`inline-flex items-center text-sm ${className ?? ""}`}>
+      <span data-frescura className={`inline-flex items-center text-sm ${nota ? "flex-wrap" : ""} ${className ?? ""}`}>
         {toque}
+        {nota}
       </span>
     );
   }
@@ -195,6 +206,7 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
     <span data-frescura className={`inline-flex items-center gap-1.5 text-sm text-gray-500 ${className ?? ""}`}>
       {texto && <span>{texto}</span>}
       {toque}
+      {nota}
     </span>
   );
 }

@@ -16,6 +16,7 @@
  * supabase/migrations/*_cron_heartbeats.sql) — aplicar manualmente.
  */
 
+import { entraASwitchAhora } from "@/lib/switch-api/boston-horario";
 import { ALL_EMPRESA_KEYS } from "@/lib/empresa-mapping";
 import { supabaseServer } from "@/lib/supabase-server";
 import {
@@ -980,11 +981,18 @@ export const SYNC_TYPES_POR_CRON: Readonly<Record<string, readonly string[]>> = 
  * propósito y cae del lado seguro: quien lo consume pide MENOS fallos antes de
  * avisar cuanto menos corre el par, así que un desconocido avisa cuanto antes.
  */
+/** «hhmm» UTC de una entrada como instante (para preguntar el horario de Boston). */
+function hhmmComoInstante(hhmmUtc: string): number {
+  return Date.UTC(2000, 0, 1, Number(hhmmUtc.slice(0, 2)), Number(hhmmUtc.slice(2)));
+}
+
 export function corridasPorDiaDelPar(empresaKey: string, syncType: string): number {
   const conCxc = new Set<string>(empresasConCxc());
   let n = 0;
   for (const entrada of SWITCH_CRON_ENTRADAS) {
     if (!entrada.empresas.includes(empresaKey)) continue;
+    // Boston solo de 6 p. m. a 8 a. m. (1-dic-2026): la entrada de día no corre para ella.
+    if (!entraASwitchAhora(empresaKey, hhmmComoInstante(entrada.hhmmUtc))) continue;
     const tipos = SYNC_TYPES_POR_CRON[entrada.cron];
     if (!tipos || !tipos.includes(syncType)) continue;
     // `tipo=all` corre facturas → estadocuenta → costo, pero el estadocuenta
@@ -1482,6 +1490,8 @@ export function paresDelSlot(
   const cxc = new Set(empresasConCxc);
   const pares: Array<{ empresa: string; syncType: SwitchSyncTipo }> = [];
   for (const empresa of slot.empresas) {
+    // Boston solo de 6 p. m. a 8 a. m. (1-dic-2026): un slot de día no le debe nada.
+    if (!entraASwitchAhora(empresa, hhmmComoInstante(slot.hhmmUtc))) continue;
     if (slot.tipo === "all") {
       pares.push({ empresa, syncType: "facturas" });
       if (cxc.has(empresa)) pares.push({ empresa, syncType: "estadocuenta" });

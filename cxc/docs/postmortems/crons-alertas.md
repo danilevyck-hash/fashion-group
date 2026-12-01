@@ -1556,3 +1556,22 @@ El vigía del reloj (`asistencia-vigia`) no toca Switch y no cambia. `cobros-del
 **Al terminar.** Nada que hacer: cada cron se pone al día en su corrida siguiente y la reconciliación (10/14/18 UTC) re-ejecuta los turnos de `switch-sync` perdidos. ⚠️ Un cron semanal (`sync-clientes-boston`, domingo) que caiga dentro de la pausa espera al domingo siguiente.
 
 - **26-nov-2026**: `acs-resumen-diario` vuelve a 00:30 UTC = 7:30 p. m. de Panamá (Daniel); la frescura la da el sync de cierre de las 00:15 UTC. Donde este archivo diga 03:15, hoy es 00:30. Detalle en postmortems/multifashion.md › 26-nov-2026.
+
+## Boston solo de noche (1-dic-2026)
+
+> Daniel, 1-dic-2026: *«¿Y cuándo usas Boston? Quiero que se use solo de 6 pm a 8 am. Al hacer refresh, que sean de todas las empresas menos Boston.»*
+
+**Por qué.** En Confecciones Boston la gente trabaja de día en Switch, y cada entrada del sistema (API con token o panel web) le roba la sesión al usuario.
+
+**Medido** (`switch_sync_log`, 17-nov → 1-dic-2026, Boston, todo `triggered_by = cron`, ningún «Actualizar» a mano): de día entraban las 12 pasadas de ventas de 06:50 a 17:30 de Panamá (`facturas` + `ventas_tipos`, 14 por hora en 14 días) y los cobros de 10:15 y 14:15. De noche: ventas y costo 01:30 (`all-0630`), cobros 02:50 y 18:15, cartera web 03:10 (`boston-cartera`), artículos 03:40, directorio domingo 02:10, ventas 18:00.
+
+**Qué se hizo** (`src/lib/switch-api/boston-horario.ts`, interruptor `BOSTON_SOLO_DE_NOCHE_2026_12`, prendido):
+- 🔴 **El freno**, como el de «Pausar Switch», en las dos puertas de red (`rawCall` por la empresa; `webFetch` por la dirección del panel de Boston) y en `createSwitchSyncLog`: fuera de 18:00–08:00 lanza `BostonFueraDeHorarioError`, que `esErrorDePausa` reconoce → ni regla 2 ni 🔧 SISTEMA.
+- **Los crons no cambiaron de hora**: `switch-sync`, `sync-recibos`, `switch-articulos` y la reconciliación (pares esperados y recuperación de artículos) filtran Boston de día con `empresasQueEntranAhora` y siguen con las demás; `boston-cartera` y `sync-clientes-boston` (ya de noche) terminan «fuera de horario» si alguien los dispara de día. Sin fila, sin heartbeat, sin alerta. No hizo falta mover ninguna entrada: las nocturnas ya cubren el día (la de las 18:00 trae todas las ventas de la jornada).
+- **Alertas**: `corridasPorDiaDelPar` cuenta solo las entradas nocturnas de Boston (ventas 2, cobros 2 → la regla 2 suena con 2 fallos seguidos, no 3) y `paresDelSlot` no le pide nada a un slot de día. Dato viejo (+24 h): el hueco más largo es 01:30 → 18:00 = 16,5 h.
+- 🔴 **«Actualizar» nunca toca Boston, a ninguna hora**: sale de `SYNC_NOW_FACTURAS_OPCIONES` / `SYNC_NOW_RECIBOS_OPCIONES` (la secuencia de Ventas) y de `moduloConfig`; el servidor (`/api/admin/sync-now`) contesta 423 «Boston se actualiza de 6 p. m. a 8 a. m.».
+- **En pantalla**: toda `LineaDeFrescura` cuyas empresas incluyen Boston agrega «· Boston se actualiza de 6 p. m. a 8 a. m.» (Inicio de Boston, la cartera de David en `/cxc`, Ventas).
+
+**Lo que cambia para el negocio**: de día, las ventas y los cobros de Boston en `/boston` y la Vista general son los de la noche anterior (o de las 6 p. m.); la cartera ya era de una vez al día (03:10).
+
+Candado: `src/__tests__/lib/boston-solo-de-noche.test.ts` (de día ni el login de Boston sale a la red; las puertas llaman al freno antes del `fetch`; los crons filtran; «Actualizar» no la ofrece ni la acepta; la regla 2 cuenta solo las de noche). `false` = lo de antes.

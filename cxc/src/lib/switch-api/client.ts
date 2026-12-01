@@ -41,6 +41,7 @@ import {
 } from "./types";
 import { resolveSwitchEnvKey } from "./empresas";
 import { frenoDePausaSwitch } from "./pausa-io";
+import { frenoHorarioBoston } from "./boston-horario";
 
 // ─── Errores ─────────────────────────────────────────────────────────────────
 
@@ -180,6 +181,8 @@ async function rawCall(
   // 🔴 «Pausar Switch» (26-nov-2026): en pausa NADA sale hacia Switch, ni el
   // login (/autenticacion) ni una lectura con token. Lanza SwitchEnPausaError.
   await frenoDePausaSwitch();
+  // 🔴 Boston solo de 6 p. m. a 8 a. m. de Panamá (1-dic-2026). Lanza BostonFueraDeHorarioError.
+  frenoHorarioBoston(opts.empresaKey);
   const url = `${cfg.url}${opts.endpoint}`;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
