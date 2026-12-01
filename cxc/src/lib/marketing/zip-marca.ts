@@ -11,8 +11,9 @@
 // reinventa:
 //
 //   resumen_gastos.xlsx          hoja "Resumen" + una hoja por cliente
-//   <Cliente>/facturas/          los comprobantes
-//   <Cliente>/fotos/             las fotos de instalación
+//   <Cliente>/facturas/          los comprobantes   (1-dic-2026, `MKT_ZIP_PLANO_2026_12`:
+//                                sueltos en <Cliente>/, sin «facturas»)
+//   <Cliente>/fotos/             las fotos de instalación (plano: <Cliente>/Fotos/)
 //   Impulsadoras/…               ← pago mensual de quien cubre TODA la marca
 //   Mobiliario y exhibición/…    ← la entrega de mobiliario sin tienda todavía
 //   General/facturas/            ← el resto sin cliente (eventos, catálogos):
@@ -86,6 +87,7 @@ import { MARKETING_FOTOS_CON_PERIODO } from "./fotos-periodo";
 import type { ResultadoPg } from "./columnas-opcionales";
 import { ZIP_E_IMPULSADORAS_NUEVO } from "./zip-e-impulsadoras";
 import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
+import { rutaComprobanteZip, rutaFotoZip } from "@/lib/ui/marketing-2026-12";
 import { buildComprobantePagoPdf, nombreArchivoComprobantePago, numeroComprobantePago, type DatosComprobantePago } from "./comprobante-pago";
 import { cargarComprobantesPago } from "./comprobante-pago-server";
 import {
@@ -1533,7 +1535,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
         }
         const etiqueta = comps.length > 1 ? `${base} (${++idx})` : base;
         zip.file(
-          `${g.carpeta}/facturas/${unico(etiqueta, usados)}${extensionDe(c.url, c.nombre_original)}`,
+          rutaComprobanteZip(g.carpeta, `${unico(etiqueta, usados)}${extensionDe(c.url, c.nombre_original)}`),
           buf,
         );
         pdfsIncluidos++;
@@ -1552,7 +1554,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
         sanitizeName(nombreArchivoComprobantePago(datos).replace(/\.pdf$/i, ""), `${marcaNombre} · Comprobante de pago`),
         usados,
       );
-      zip.file(`${g.carpeta}/facturas/${nombre}.pdf`, buildComprobantePagoPdf(datos));
+      zip.file(rutaComprobanteZip(g.carpeta, `${nombre}.pdf`), buildComprobantePagoPdf(datos));
       pdfsIncluidos++;
     } catch {
       pdfsOmitidos++; // un comprobante que falle no tumba el ZIP entero
@@ -1581,7 +1583,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
         ),
         usados,
       );
-      zip.file(`${g.carpeta}/facturas/${nombre}.pdf`, buf);
+      zip.file(rutaComprobanteZip(g.carpeta, `${nombre}.pdf`), buf);
       pdfsIncluidos++;
       // El link del Excel y el número del comprobante ya vienen puestos por la
       // preparación (`asignarLinksYNumeros`) — el mismo par que usa el botón
@@ -1605,7 +1607,7 @@ async function armarZipDescarga(prep: PrepDescarga): Promise<ZipMarcaResult> {
         foto.nombre_original?.replace(/\.[^.]+$/, ""),
         `foto_${i + 1}`,
       );
-      zip.file(`${carpeta}/fotos/${unico(base, usados)}.jpg`, out);
+      zip.file(rutaFotoZip(carpeta, `${unico(base, usados)}.jpg`), out);
       fotosIncluidas++;
     });
   }

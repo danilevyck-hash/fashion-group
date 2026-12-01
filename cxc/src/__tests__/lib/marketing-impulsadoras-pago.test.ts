@@ -32,6 +32,8 @@ interface EstadoDb {
   inserts: Record<string, Record<string, unknown>[]>;
   /** Si viene, el insert en `mk_facturas` contesta con este error. */
   errorAlInsertar?: { code: string; message: string };
+  /** Código de la marca de la impulsadora en `mk_marcas` (sin él, la lectura vuelve vacía). */
+  codigoMarca?: string;
 }
 
 const ERROR_COL = {
@@ -58,6 +60,9 @@ function makeDb(estado: EstadoDb) {
             data: [{ impulsadora_id: "imp-1", marca_id: "marca-1", porcentaje: 100 }],
             error: null,
           };
+        }
+        if (tabla === "mk_marcas" && estado.codigoMarca) {
+          return { data: [{ id: "marca-1", codigo: estado.codigoMarca }], error: null };
         }
         return { data: [], error: null };
       };
@@ -389,6 +394,25 @@ describe("registrarPagoImpulsadora — siempre al 100 %", () => {
       pctALaMarca: 50,
     } as Parameters<typeof registrarPagoImpulsadora>[1]);
     expect(estado.inserts.mk_facturas?.[0]).toMatchObject({ total: 800 });
+    expect(estado.inserts.mk_facturas?.[0]).not.toHaveProperty("pct_a_la_marca");
+  });
+});
+
+// 🔴 CANDADO (1-dic-2026, Daniel: «A Reebok ponle todo 50 % a las impulsadoras,
+// de 100 a 50»). Reebok (RBK) escribe `pct_a_la_marca = 50`; Tommy, Calvin y
+// Joybees siguen sin escribirlo (vacío = 100 %).
+describe("registrarPagoImpulsadora — Reebok al 50 %", () => {
+  it("una impulsadora de Reebok guarda pct_a_la_marca = 50 y el total entero", async () => {
+    const estado = estadoBase({ codigoMarca: "RBK" });
+    const { registrarPagoImpulsadora } = await cargarLib(estado);
+    await registrarPagoImpulsadora("imp-1", { desde: "2026-12-01", hasta: "2026-12-31", monto: 900, comprobante });
+    expect(estado.inserts.mk_facturas?.[0]).toMatchObject({ total: 900, pct_a_la_marca: 50 });
+  });
+
+  it.each(["TH", "CK", "J"])("la marca %s sigue al 100 % (no escribe la columna)", async (codigo) => {
+    const estado = estadoBase({ codigoMarca: codigo });
+    const { registrarPagoImpulsadora } = await cargarLib(estado);
+    await registrarPagoImpulsadora("imp-1", { desde: "2026-12-01", hasta: "2026-12-31", monto: 800, comprobante });
     expect(estado.inserts.mk_facturas?.[0]).not.toHaveProperty("pct_a_la_marca");
   });
 });
