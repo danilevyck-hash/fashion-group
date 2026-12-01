@@ -190,6 +190,31 @@ export async function leerPeriodosDeFotos(
 }
 
 /**
+ * 🔴 LAS FOTOS DEL GASTO (1-dic-2026, `MKT_FOTOS_DEL_GASTO_2026_12`). La foto
+ * que se sube desde «＋ Gasto» o «Editar factura» trae el id de su factura y
+ * se sella al MISMO período de esa factura, sin preguntar la marca. Devuelve
+ * los `periodo_id` de sus sellos; falla ABIERTA a `[]` (manda la regla de siempre).
+ */
+export async function periodosDeLaFactura(facturaId: string): Promise<string[]> {
+  try {
+    const id = txt(facturaId);
+    if (!id) return [];
+    const { data, error } = await supabaseServer
+      .from("mk_periodo_documentos")
+      .select("periodo_id")
+      .eq("documento_id", id);
+    if (error) {
+      avisar("periodosDeLaFactura", error.message);
+      return [];
+    }
+    return ((data ?? []) as Fila[]).map((f) => txt(f.periodo_id)).filter(Boolean);
+  } catch (err) {
+    avisar("periodosDeLaFactura", err);
+    return [];
+  }
+}
+
+/**
  * 🔴 SI LA FILA NO SE PUDO ESCRIBIR, EL ARCHIVO NO SE QUEDA. El archivo se
  * sube ANTES de anotarlo: cada intento fallido dejaba un huérfano que ninguna
  * pantalla ve y nadie borra (medido: 4 en `tienda/D-118/` el 24-sep-2026).
