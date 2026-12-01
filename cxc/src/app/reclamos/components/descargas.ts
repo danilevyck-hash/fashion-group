@@ -9,11 +9,22 @@
 // el rediseño del 10-sep-2026.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type Descarga = "excel" | "pdf";
+import { RECLAMOS_CC_FIJO_2026_12 } from "@/lib/ui/reclamos-2026-12";
 
-/** La ruta del archivo de un proveedor. `excel` va por el ZIP, el papel por el PDF. */
+export type Descarga = "excel" | "pdf" | "zip";
+
+/** Extensión y rótulo de cada descarga («Excel descargado», «ZIP descargado»). */
+export const EXTENSION: Record<Descarga, string> = { excel: "xlsx", pdf: "pdf", zip: "zip" };
+export const ROTULO: Record<Descarga, string> = { excel: "Excel", pdf: "PDF", zip: "ZIP" };
+
+/**
+ * La ruta del archivo de un proveedor. `excel` va por `export-zip` (nombre
+ * histórico: devuelve el Excel), el papel por el PDF, y el ZIP de verdad
+ * (Excel + factura + fotos, 1-dic-2026) por `descargar-zip`.
+ */
 export function rutaDelArchivo(empresa: string, tipo: Descarga): string {
-  return `/api/reclamos/proveedor/${encodeURIComponent(empresa)}/${tipo === "excel" ? "export-zip" : "export-pdf"}`;
+  const ruta = tipo === "excel" ? "export-zip" : tipo === "pdf" ? "export-pdf" : "descargar-zip";
+  return `/api/reclamos/proveedor/${encodeURIComponent(empresa)}/${ruta}`;
 }
 
 /** La ruta del correo al proveedor. */
@@ -95,6 +106,7 @@ export function textoDelEnvio(data: RespuestaDelEnvio, to: string, cc: string): 
   const adjuntos = piezas.length ? ` · con ${piezas.join(" y ")}` : "";
   const omitidas = Number(data?.fotosOmitidas || 0);
   const aviso = omitidas > 0 ? ` · ${omitidas} foto${omitidas === 1 ? "" : "s"} no se pudo incluir` : "";
-  const ccAviso = cc ? " (con copia)" : "";
+  // Con la copia fija (1-dic-2026) siempre va alguien en copia.
+  const ccAviso = cc || RECLAMOS_CC_FIJO_2026_12 ? " (con copia)" : "";
   return `Correo enviado a ${to}${ccAviso}${adjuntos}${aviso}`;
 }

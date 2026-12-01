@@ -67,7 +67,7 @@ export interface CobrarEnFichaProps {
  */
 function mensajeDeCobro(nombre: string, porEmpresa: [string, number][], total: number, contacto: string): string {
   const lineas: string[] = [
-    contacto ? `Estimado/a ${contacto},` : "Estimado/a cliente,",
+    contacto ? `Estimado ${contacto},` : "Estimado cliente,",
     "",
     "Le escribimos de Fashion Group para informarle sobre su estado de cuenta actualizado.",
     "",

@@ -79,7 +79,7 @@ interface Preview {
  */
 export function mensajeBoston(c: ClienteCobrarBoston): string {
   const lineas = [
-    "Estimado/a cliente,",
+    "Estimado cliente,",
     "",
     "Le escribimos de Confecciones Boston para informarle sobre su estado de cuenta actualizado.",
     "",

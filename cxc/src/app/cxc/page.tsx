@@ -105,7 +105,7 @@ function buildEmailBody(client: ConsolidatedClient) {
   // la palabra «vencido» está prohibida hacia el cliente.
   const contacto = (client.contacto ?? "").trim();
   const lines = [
-    contacto ? `Estimado/a ${contacto},` : `Estimado/a cliente,`,
+    contacto ? `Estimado ${contacto},` : `Estimado cliente,`,
     ``,
     `Le escribimos de Fashion Group para informarle sobre su estado de cuenta actualizado.`,
     ``,

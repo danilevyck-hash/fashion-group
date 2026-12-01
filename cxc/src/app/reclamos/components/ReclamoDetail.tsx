@@ -27,6 +27,9 @@ import DesplegableFlotante from "@/components/ui/DesplegableFlotante";
 import CampoFecha from "@/components/ui/CampoFecha";
 import { RECLAMOS_APPLE_2026_10, cobradoEntero, diasEnRojo } from "@/lib/reclamos/apple-2026-10";
 import { TECLADO_DECIMAL, TECLADO_ENTERO } from "@/lib/ui/iphone-2026-11";
+import { RECLAMOS_ZIP_2026_12 } from "@/lib/ui/reclamos-2026-12";
+import { tituloDelReclamo } from "@/lib/reclamos/zip-reclamo";
+import { bajar, pedirLote } from "./descargas";
 
 interface Props {
   current: Reclamo;
@@ -108,6 +111,7 @@ export default function ReclamoDetail({
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [excelBusy, setExcelBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [zipBusy, setZipBusy] = useState(false);
   const [facturaBusy, setFacturaBusy] = useState(false);
   const [correoOpen, setCorreoOpen] = useState(false);
   const [descargaOpen, setDescargaOpen] = useState(false);
@@ -149,6 +153,21 @@ export default function ReclamoDetail({
       showToast(err instanceof Error ? err.message : "No se pudo bajar la factura. Intenta de nuevo.");
     } finally {
       setFacturaBusy(false);
+    }
+  }
+
+  /** «Descargar ZIP» (1-dic-2026): Excel primero + factura + fotos, sueltos. */
+  async function descargarZip() {
+    if (zipBusy) return;
+    setZipBusy(true);
+    try {
+      bajar(await pedirLote(current.empresa, "zip", [current.id]), `${tituloDelReclamo(current.nro_reclamo, current.proveedor)}.zip`);
+      showToast("ZIP descargado");
+      onReload?.();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "No se pudo armar el archivo. Intenta de nuevo.");
+    } finally {
+      setZipBusy(false);
     }
   }
 
@@ -384,12 +403,15 @@ export default function ReclamoDetail({
           {pendiente && (
             <button onClick={() => setCorreoOpen(true)} className="text-sm border border-gray-200 px-4 rounded-md text-gray-600 hover:text-black hover:border-gray-400 transition inline-flex items-center justify-center min-h-[44px]">Enviar al proveedor</button>
           )}
-          <button ref={descargaRef} onClick={() => setDescargaOpen((v) => !v)} disabled={excelBusy || pdfBusy || facturaBusy} aria-haspopup="menu" aria-expanded={descargaOpen} className="text-sm border border-gray-200 px-4 rounded-md text-gray-600 hover:text-black hover:border-gray-400 transition inline-flex items-center justify-center gap-1 min-h-[44px] disabled:opacity-40">
-            {excelBusy ? "Armando el Excel…" : pdfBusy ? "Armando el PDF…" : facturaBusy ? "Bajando la factura…" : "Descargar"} <span aria-hidden className="text-gray-400">⌄</span>
+          <button ref={descargaRef} onClick={() => setDescargaOpen((v) => !v)} disabled={excelBusy || pdfBusy || zipBusy || facturaBusy} aria-haspopup="menu" aria-expanded={descargaOpen} className="text-sm border border-gray-200 px-4 rounded-md text-gray-600 hover:text-black hover:border-gray-400 transition inline-flex items-center justify-center gap-1 min-h-[44px] disabled:opacity-40">
+            {excelBusy ? "Armando el Excel…" : pdfBusy ? "Armando el PDF…" : zipBusy ? "Armando el ZIP…" : facturaBusy ? "Bajando la factura…" : "Descargar"} <span aria-hidden className="text-gray-400">⌄</span>
           </button>
           <DesplegableFlotante abierto={descargaOpen} anclaRef={descargaRef} onCerrar={() => setDescargaOpen(false)} role="menu" marca="reclamo-descargar" className="rounded-md border border-gray-200 bg-white shadow-lg py-1 min-w-[180px]">
             <button role="menuitem" onClick={() => { setDescargaOpen(false); void descargar("excel"); }} className="block w-full text-left text-sm px-4 min-h-[44px] hover:bg-gray-50">Descargar en Excel</button>
             <button role="menuitem" onClick={() => { setDescargaOpen(false); void descargar("pdf"); }} className="block w-full text-left text-sm px-4 min-h-[44px] hover:bg-gray-50">Descargar en PDF</button>
+            {RECLAMOS_ZIP_2026_12 && (
+              <button role="menuitem" onClick={() => { setDescargaOpen(false); void descargarZip(); }} className="block w-full text-left text-sm px-4 min-h-[44px] hover:bg-gray-50">Descargar ZIP</button>
+            )}
             {/* Solo si existe: no se ofrece bajar un archivo que nadie subió. */}
             {current.factura_pdf_url && (
               <button role="menuitem" onClick={() => { setDescargaOpen(false); void descargarFactura(); }} className="block w-full text-left text-sm px-4 min-h-[44px] hover:bg-gray-50">

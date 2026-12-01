@@ -33,7 +33,8 @@ import { diasDesde } from "@/lib/reclamos/dias";
 import { filtrarPorEstado, ordenarReclamos, ordenDesdeUrl, type FiltroEstado } from "@/lib/reclamos/orden";
 import { botonMandar, lineaCobrado, lineaReclamo, montoCel, tituloSeleccion } from "@/lib/reclamos/celular";
 import { calcSub, empresaKeyDeReclamo, esPendiente, reclamoTaxes } from "../constants";
-import { bajar, pedirLote, mandarAlProveedor, textoDelEnvio, type Descarga } from "../descargas";
+import { bajar, pedirLote, mandarAlProveedor, textoDelEnvio, EXTENSION, ROTULO, type Descarga } from "../descargas";
+import { RECLAMOS_ZIP_2026_12 } from "@/lib/ui/reclamos-2026-12";
 import type { Contacto, Reclamo } from "../types";
 import { BotonMas, Casilla, CtaFija, FilaCel, Visto } from "./piezas";
 import { HojaCorreo, HojaOpciones, type OpcionDeHoja } from "./HojasReclamosCelular";
@@ -114,8 +115,8 @@ export default function ListaEmpresaCelular({
     setOcupado(true);
     try {
       const blob = await pedirLote(activeEmpresa, tipo, idsObjetivo);
-      bajar(blob, `Reclamos-${sufijo}-${nombreCorto}-${hoy}.${tipo === "excel" ? "xlsx" : "pdf"}`);
-      decir(`${tipo === "excel" ? "Excel" : "PDF"} descargado — ${idsObjetivo.length} reclamo${idsObjetivo.length === 1 ? "" : "s"}`);
+      bajar(blob, `Reclamos-${sufijo}-${nombreCorto}-${hoy}.${EXTENSION[tipo]}`);
+      decir(`${ROTULO[tipo]} descargado — ${idsObjetivo.length} reclamo${idsObjetivo.length === 1 ? "" : "s"}`);
       onReload();
     } catch (e) {
       decir(e instanceof Error ? e.message : "No se pudo armar el archivo. Intenta de nuevo.");
@@ -134,6 +135,7 @@ export default function ListaEmpresaCelular({
       ? [
           { label: "Descargar en Excel", onClick: () => { void descargarLote("excel"); } },
           { label: "Descargar en PDF", onClick: () => { void descargarLote("pdf"); } },
+          ...(RECLAMOS_ZIP_2026_12 ? [{ label: "Descargar ZIP", onClick: () => { void descargarLote("zip"); } }] : []),
         ]
       : []),
     ...(selectionMode

@@ -28,7 +28,27 @@ export function asuntoPorDefecto(
 export function mensajePorDefecto(count: number, empresa: string, contactoNombre?: string): string {
   const nombre = (contactoNombre || "").trim() || "equipo";
   const plural = count === 1 ? "" : "s";
-  return `Estimado/a ${nombre},\n\nAdjuntamos ${count} reclamo${plural} pendiente${plural} de ${empresa} con su evidencia fotográfica y el detalle en Excel. Quedamos en espera de la nota de crédito correspondiente.`;
+  return `Estimado ${nombre},\n\nAdjuntamos ${count} reclamo${plural} pendiente${plural} de ${empresa} con su evidencia fotográfica y el detalle en Excel. Quedamos en espera de la nota de crédito correspondiente.`;
+}
+
+/**
+ * 🔴 LA COPIA FIJA (1-dic-2026, Daniel, `RECLAMOS_CC_FIJO_2026_12`): todo
+ * correo al proveedor lleva en copia a daniel@ e info@. Se suman a lo que se
+ * escribió en «CC» y no se repiten si ya van en «Para» o en «CC» (sin
+ * importar mayúsculas).
+ */
+export const COPIA_FIJA_PROVEEDOR = ["daniel@fashiongr.com", "info@fashiongr.com"] as const;
+
+export function ccConCopiaFija(para: readonly string[], cc: readonly string[]): string[] {
+  const vistos = new Set(para.map((c) => c.trim().toLowerCase()));
+  const salida: string[] = [];
+  for (const c of [...cc, ...COPIA_FIJA_PROVEEDOR]) {
+    const k = c.trim().toLowerCase();
+    if (!k || vistos.has(k)) continue;
+    vistos.add(k);
+    salida.push(c.trim());
+  }
+  return salida;
 }
 
 /**
