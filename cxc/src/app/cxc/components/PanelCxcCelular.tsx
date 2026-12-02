@@ -25,7 +25,7 @@
 import { ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 } from "@/lib/ui/estado-cuenta-en-el-cliente-2026-11";
 import { ACCESIBILIDAD_2026_11 } from "@/lib/ui/accesibilidad-2026-11";
 import { ROTULO_TODAS } from "@/lib/ventas/rotulo-empresas";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ConsolidatedClient } from "@/lib/types";
 import type { Company } from "@/lib/companies";
 import AvisoRechazosSwitch from "@/components/AvisoRechazosSwitch";
@@ -132,6 +132,8 @@ export interface PanelCxcCelularProps {
   empresasFrescura?: readonly string[];
   /** Estados de cuenta por WhatsApp de la semana (admin y secretaria, solo el grupo). */
   whatsapp?: boolean;
+  /** Debajo de «No hay clientes…»: «Ver cliente ›» del directorio (2-dic-2026). Solo el grupo. */
+  vacioExtra?: ReactNode;
 }
 
 export default function PanelCxcCelular({
@@ -159,6 +161,7 @@ export default function PanelCxcCelular({
   empresasDelGrupo = [],
   empresasFrescura = CXC_GRUPO_EMPRESA_KEYS,
   whatsapp = false,
+  vacioExtra = null,
 }: PanelCxcCelularProps) {
   const enBoston = cartera === "boston";
   // n.º 13: la cartera se elige en el título; Boston es una opción aparte al final.
@@ -458,6 +461,7 @@ export default function PanelCxcCelular({
 
       {/* ── La lista ──────────────────────────────────────────────────────── */}
       {lista.length === 0 ? (
+        <>
         <div className="mx-4 mt-3 rounded-2xl bg-white px-4 py-8 text-center">
           <p className="text-[15px] text-gray-500">No hay clientes con estos filtros</p>
           {(search || riskFilter !== "all" || companyFilter !== "all") && (
@@ -474,6 +478,8 @@ export default function PanelCxcCelular({
             </button>
           )}
         </div>
+        {!enBoston && vacioExtra}
+        </>
       ) : secciones && secciones.atencion.length > 0 ? (
         <>
           {whatsapp && !enBoston && !ESTADO_CUENTA_EN_EL_CLIENTE_2026_11 && <EstadosPorWhatsApp celular />}

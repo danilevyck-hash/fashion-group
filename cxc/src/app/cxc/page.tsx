@@ -85,6 +85,8 @@ import {
 import { vidrioSobre } from "@/lib/ui/vidrio";
 import { CXC_APPLE_2026_10, opcionesActualizarCxc } from "@/lib/cxc/apple-2026-10";
 import CabeceraCxcApple from "./components/CabeceraCxcApple";
+import VerClienteSinSaldo from "./components/VerClienteSinSaldo";
+import { coincideCodigo, puedeVerClienteSinSaldo } from "@/lib/cxc/ver-cliente-sin-saldo";
 
 // ── Helpers ──────────────────────────────────────────────
 
@@ -436,7 +438,9 @@ function AdminDashboardInner() {
         (c.correo && c.correo.toLowerCase().includes(qLower)) ||
         (c.telefono && c.telefono.includes(search)) ||
         (c.celular && c.celular.includes(search)) ||
-        (c.contacto && c.contacto.toLowerCase().includes(qLower))
+        (c.contacto && c.contacto.toLowerCase().includes(qLower)) ||
+        // Por CÓDIGO (2-dic-2026): «D-45», «d45», «D 45».
+        coincideCodigo(search, Object.values(c.companies).map((x) => x?.codigo))
       );
     }
 
@@ -449,6 +453,15 @@ function AdminDashboardInner() {
 
     return result;
   }, [clients, cxcCompanies, companyFilter, riskFilter, search, sortKey, sortDir, sinPagarActivo, diasSinPagarDe]);
+
+  // «Ver cliente ›» (2-dic-2026): los códigos que DEBEN en la cartera de Switch,
+  // sin filtros. El que está aquí y no sale en la lista no es «Sin saldo».
+  const codigosConSaldo = useMemo(() => {
+    const s = new Set<string>();
+    for (const c of clients) for (const co of Object.values(c.companies)) if (co?.codigo && co.total !== 0) s.add(co.codigo);
+    return s;
+  }, [clients]);
+  const conVerCliente = puedeVerClienteSinSaldo(userRole, esCarteraBoston ? "boston" : "grupo") && !!search.trim();
 
   // ── Role-filtered clients ──
   const roleClients = useMemo(() => {
@@ -797,6 +810,7 @@ function AdminDashboardInner() {
           avisoMontos={avisoMontos}
           onBoston={pestanasCxc(userRole).some((p) => p.key === "boston") ? () => setTab("boston") : null}
           whatsapp={conWhatsApp}
+          vacioExtra={conVerCliente ? <VerClienteSinSaldo search={search} codigosConSaldo={codigosConSaldo} forma="celular" /> : null}
         />
       ) : (
       <PanelCxcMobile
@@ -974,6 +988,7 @@ function AdminDashboardInner() {
             ? () => { setRiskFilter("all"); setSinPagar(""); }
             : null
         }
+        vacioExtra={conVerCliente ? <VerClienteSinSaldo search={search} codigosConSaldo={codigosConSaldo} forma="computadora" /> : null}
       />
 
       {/* Mandar a varios: UN correo por DIRECCIÓN, nunca uno por cliente. */}
