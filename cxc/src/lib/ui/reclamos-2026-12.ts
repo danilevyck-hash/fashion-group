@@ -45,3 +45,12 @@ export const RECLAMOS_SOBRANTE_APARTE_2026_12 = true;
  * visita (`lib/reclamos/fotos-publicas.ts`). `false` = el Excel sin links.
  */
 export const RECLAMOS_EXCEL_LINK_FOTOS_2026_12 = true;
+
+/**
+ * `RECLAMOS_BUSCAR_REFERENCIA_2026_12` (2-dic-2026, Daniel: «aprobado») — la
+ * referencia se busca sin importar espacios, guiones ni mayúsculas
+ * («AM0AM14155 BDS» encuentra «AM0AM14155BDS»), en Reclamos (celular y
+ * computadora, `matchReclamo`) y en la búsqueda global ⌘K, que además busca en
+ * los renglones (`reclamo_items.referencia`). `false` = lo de antes.
+ */
+export const RECLAMOS_BUSCAR_REFERENCIA_2026_12 = true;

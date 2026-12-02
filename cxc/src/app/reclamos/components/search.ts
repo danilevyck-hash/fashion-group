@@ -1,4 +1,9 @@
 import { Reclamo } from "./types";
+import { RECLAMOS_BUSCAR_REFERENCIA_2026_12 } from "@/lib/ui/reclamos-2026-12";
+
+/** La referencia sin espacios, guiones ni mayúsculas: «AM0AM14155 BDS» → «am0am14155bds». */
+export const referenciaPlana = (v: string | null | undefined) =>
+  (v || "").toLowerCase().replace(/[\s-]+/g, "");
 
 /** Por dónde matcheó la búsqueda (para indicarlo en la UI cuando no es obvio). */
 export type MatchVia = { tipo: "reclamo" | "factura" | "item"; valor: string } | null;
@@ -10,7 +15,11 @@ export type MatchVia = { tipo: "reclamo" | "factura" | "item"; valor: string } |
  * referencia de los ítems. Devuelve por dónde matcheó, en orden de prioridad
  * (reclamo → factura → ítem).
  */
-export function matchReclamo(r: Reclamo, query: string): MatchVia {
+export function matchReclamo(
+  r: Reclamo,
+  query: string,
+  plana: boolean = RECLAMOS_BUSCAR_REFERENCIA_2026_12,
+): MatchVia {
   const q = query.toLowerCase().trim();
   if (!q) return null;
   const has = (v: string | null | undefined) => (v || "").toLowerCase().includes(q);
@@ -19,8 +28,11 @@ export function matchReclamo(r: Reclamo, query: string): MatchVia {
   for (const it of r.reclamo_items ?? []) {
     if (has(it.nro_factura)) return { tipo: "factura", valor: it.nro_factura };
   }
+  const qRef = referenciaPlana(query);
+  const hasRef = (v: string | null | undefined) =>
+    plana ? !!qRef && referenciaPlana(v).includes(qRef) : has(v);
   for (const it of r.reclamo_items ?? []) {
-    if (has(it.referencia)) return { tipo: "item", valor: it.referencia };
+    if (hasRef(it.referencia)) return { tipo: "item", valor: it.referencia };
   }
   return null;
 }

@@ -6,6 +6,8 @@ import { transportistaLabel } from "@/lib/transportistaLabel";
 import { EMPRESAS_DEL_GRUPO } from "@/lib/clientes/mundos";
 import { buscarTiendasDeMarketing } from "@/lib/search/marketing-server";
 import { VISTA_TIENDA } from "@/lib/marketing/vista-tienda";
+import { RECLAMOS_BUSCAR_REFERENCIA_2026_12 } from "@/lib/ui/reclamos-2026-12";
+import { buscarReclamosPorReferencia, type ReclamoEncontrado } from "@/lib/search/reclamos-por-referencia";
 
 export const dynamic = "force-dynamic";
 
@@ -303,12 +305,22 @@ export async function GET(req: NextRequest) {
   const marketingTiendas =
     VISTA_TIENDA && puedeMarketing ? await buscarTiendasDeMarketing(q) : [];
 
+  // Reclamos por referencia del renglón, sin espacios ni guiones (2-dic-2026).
+  // Solo para quien recibe la sección (admin y secretaria). Lo del encabezado
+  // va primero; se completan hasta 5 sin repetir.
+  let reclamosData: ReclamoEncontrado[] = (reclamosRes.data || []) as ReclamoEncontrado[];
+  if (RECLAMOS_BUSCAR_REFERENCIA_2026_12 && (auth.role === "admin" || auth.role === "secretaria") && reclamosData.length < 5) {
+    const vistos = new Set(reclamosData.map((r) => r.id));
+    const porRef = (await buscarReclamosPorReferencia(q)).filter((r) => !vistos.has(r.id));
+    reclamosData = [...reclamosData, ...porRef].slice(0, 5);
+  }
+
   // Module-level permissions per role
   const role = auth.role;
   const empty = { cxc: [], reclamos: [], guias: [], directorio: [], cheques: [], ventas: [], prestamos: [], caja: [], marketing: [] };
   const allResults = {
     cxc: cxcDeduped,
-    reclamos: reclamosRes.data || [],
+    reclamos: reclamosData,
     guias: guiasData,
     // El consumidor (`SearchBar`) sigue leyendo {id, nombre, empresa, correo,
     // celular}: el código va donde antes iba la «empresa» de la libreta.

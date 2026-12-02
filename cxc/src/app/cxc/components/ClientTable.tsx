@@ -43,6 +43,8 @@ interface Props {
    * vacía lo dice y ofrece quitarlos. Sin esto, «Sin resultados» como siempre.
    */
   onQuitarFiltros?: (() => void) | null;
+  /** Debajo de «Sin resultados»: «Ver cliente ›» del directorio (2-dic-2026). */
+  vacioExtra?: ReactNode;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -84,6 +86,7 @@ export default function ClientTable({
   renderDetalle,
   sinSeleccion = false,
   onQuitarFiltros = null,
+  vacioExtra = null,
 }: Props) {
   const [expanded, setExpanded] = usePersistedState<string | null>("cxc", "expanded", null);
 
@@ -195,6 +198,7 @@ export default function ClientTable({
             )}
           </div>
         )}
+        {filtered.length === 0 && vacioExtra}
 
         {positivos.map((client) => renderClientRow(client))}
       </div>
