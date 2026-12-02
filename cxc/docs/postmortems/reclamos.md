@@ -431,3 +431,11 @@ Deslizar a la izquierda elimina con «Deshacer» 5 s (admin; el mismo soft delet
 ## 2-dic-2026 — Active Wear vuelve a Reclamos
 
 - Daniel aprobó volver a poner Active Wear en la portada y el formulario (el reclamo AW-2026-0001, creado ese día, no se veía). Se sacó de `EMPRESAS_SIN_TARJETA`; queda solo Joystep. `EMPRESAS_MAP` no cambió. Candados: `reclamos-portada-al-frente` · `reclamos-rediseno`.
+
+## 2-dic-2026 — el saludo y la frase de las fotos los decide el servidor
+
+- 🩸 El 1-dic-2026 a las 20:58 y 21:00 UTC salieron tres correos con el saludo viejo con barra (Active Shoes, Vistana, Fashion Wear). Causa: el texto lo arma el NAVEGADOR (`mensajePorDefecto`) y `send-zip` lo mandaba tal cual; esos envíos salieron antes de que #961 (21:17 UTC) y #963 (21:36 UTC) llegaran a producción, y una pestaña abierta desde antes sigue mandando el texto viejo aunque ya esté publicado.
+- 🔴 **`RECLAMOS_SALUDO_Y_FOTOS_2026_12` (prendido, `lib/ui/reclamos-2026-12.ts`)**: al enviar, `mensajeAlEnviar` (`lib/reclamos/correo-proveedor.ts`) rehace el renglón del saludo con `saludo()` y el contacto de `reclamo_contactos` («Estimado» / «Estimados … y …»); «con su evidencia fotográfica» sale SOLO si viaja al menos una foto (si no, «con el detalle en Excel») y, si algunos van sin foto, el correo termina con «Sin fotos: VI-…, REC-…». Vale para un reclamo y para varios (es la misma ruta). El texto que no empieza con un saludo no se toca.
+- CC: daniel@ e info@ van siempre (`ccConCopiaFija`, #961). Los correos del 1-dic previos a #961 solo llevaban a Daniel en CC; info@ era el remitente.
+- Candado `reclamos-saludo-y-fotos.test.ts`.
+- ⚠️ Solo medido, sin cambiar: los renglones con motivo «sobrante» (26 renglones, 4 reclamos, $781,27 de subtotal) suman como cualquier otro al monto del reclamo, al TOTAL A ACREDITAR, al Excel/PDF y a la portada. Decisión de Daniel.
