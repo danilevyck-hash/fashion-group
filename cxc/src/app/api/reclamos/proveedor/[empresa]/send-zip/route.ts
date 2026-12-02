@@ -6,6 +6,13 @@ import { buildBulkReclamosExcel, type ReclamoFull } from "@/lib/reclamos/excel-b
 import { fetchReclamosParaProveedor, type BulkSelector } from "@/lib/reclamos/fetch-empresa";
 import { avisoTodoSobrante, separarMontos } from "@/lib/reclamos/sobrante";
 import { reclamoTaxes } from "@/lib/reclamos/tax";
+import {
+  ROTULO_SOBRANTE,
+  ROTULO_TOTAL_SOBRANTE,
+  totalSobranteDe,
+  vaEnLoQueNosDeben,
+  type ReclamoDePapel,
+} from "@/lib/reclamos/papel";
 import { facturasEnPantalla } from "@/lib/reclamos/facturas";
 import { marcarReclamados } from "@/lib/reclamos/marcar-reclamado";
 import { esPendiente } from "@/lib/reclamos/pendientes";
@@ -138,7 +145,9 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
 
     // Tabla resumen (igual estilo que el correo consolidado existente)
     let grandTotal = 0;
+    // El 100 % sobrante no va en esta tabla: sale solo en la del sobrante (2-dic-2026).
     const summaryRows = reclamos
+      .filter((r) => vaEnLoQueNosDeben(r as ReclamoDePapel))
       .map((r) => {
         const sub = separarMontos(r.reclamo_items).nosDeben;
         const total = reclamoTaxes(empresa, sub).total;
@@ -152,6 +161,40 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
         </tr>`;
       })
       .join("");
+
+    // 🔴 El sobrante viaja APARTE y NO suma al TOTAL A ACREDITAR (2-dic-2026,
+    // Daniel: «igual lo tienen que aplicar. Solo que no sume como los otros»;
+    // formato aprobado «a»): un renglón por reclamo con su parte sobrante.
+    const conSobrante = reclamos
+      .map((r) => ({ r, total: totalSobranteDe(r as ReclamoDePapel) }))
+      .filter((x) => x.total > 0);
+    const sobranteBlock = conSobrante.length
+      ? `<p style="font-size:14px;margin:8px 0 0;font-weight:600">${esc(ROTULO_SOBRANTE)}</p>
+        <table style="width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:12px">
+          <thead>
+            <tr style="border-bottom:2px solid #000">
+              <th style="padding:6px 8px;text-align:left">N° Reclamo</th>
+              <th style="padding:6px 8px;text-align:left">Factura</th>
+              <th style="padding:6px 8px;text-align:right">Total</th>
+            </tr>
+          </thead>
+          <tbody>${conSobrante
+            .map(
+              ({ r, total }) => `<tr>
+          <td style="padding:6px 8px;border-bottom:1px solid #f0f0f0">${esc(r.nro_reclamo)}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #f0f0f0">${esc(facturasEnPantalla(r.nro_factura))}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #f0f0f0;text-align:right">$${fmt(total)}</td>
+        </tr>`,
+            )
+            .join("")}</tbody>
+          <tfoot>
+            <tr style="border-top:2px solid #000">
+              <td colspan="2" style="padding:8px;text-align:right;font-weight:600">${esc(ROTULO_TOTAL_SOBRANTE)}</td>
+              <td style="padding:8px;text-align:right;font-weight:600">$${fmt(conSobrante.reduce((s, x) => s + x.total, 0))}</td>
+            </tr>
+          </tfoot>
+        </table>`
+      : "";
 
     // Los adjuntos: el Excel (liviano, siempre) + la factura en PDF de cada
     // reclamo + sus fotos ya achicadas. Lo que no cabe en el tope de Resend se
@@ -175,6 +218,7 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
           para: recipients,
           reclamos: reclamos.map((r) => String(r.nro_reclamo || "")),
           conFoto: new Set(incluidos.filter((a) => a.clase === "foto").map((a) => a.nroReclamo)),
+          conSobrante: conSobrante.length > 0,
         })
       : message;
     const messageHtml = esc(mensaje).replace(/\n/g, "<br>");
@@ -204,6 +248,7 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
             </tr>
           </tfoot>
         </table>
+        ${sobranteBlock}
         ${downloadBlock}
         <p style="margin-top:24px;font-size:14px">Saludos,<br><strong>Fashion Group</strong></p>
         <div style="border-top:1px solid #eee;margin-top:32px;padding-top:12px;font-size:11px;color:#999">Este correo fue enviado desde el sistema interno de Fashion Group.</div>

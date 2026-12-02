@@ -25,3 +25,13 @@ export const RECLAMOS_SALUDO_Y_FOTOS_2026_12 = true;
  * ni suma al monto del reclamo (`lib/reclamos/sobrante.ts`).
  */
 export const RECLAMOS_SIN_SOBRANTES_2026_12 = true;
+
+/**
+ * `RECLAMOS_SOBRANTE_APARTE_2026_12` (2-dic-2026, Daniel corrige: «sobrante no
+ * afuera, ya que igual lo tienen que aplicar. Solo que no sume como los otros»)
+ * — al proveedor (correo, Excel, PDF, ZIP) el sobrante SÍ viaja, en su sección
+ * «Sobrante de mercancía — a favor del proveedor» con su subtotal, y NO suma al
+ * TOTAL A ACREDITAR. El reclamo 100 % sobrante también se manda. `false` = el
+ * sobrante no viaja (lo del #971).
+ */
+export const RECLAMOS_SOBRANTE_APARTE_2026_12 = true;

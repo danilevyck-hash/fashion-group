@@ -395,7 +395,10 @@ describe("6 · la `nota` es la EXCEPCIÓN, no la puerta de atrás", () => {
     // Marketing** (`src/app/marketing/tienda/[codigo]/excel-de-la-tienda.ts`):
     // baja los gastos vivos de UNA tienda, lo que está en pantalla (Tiendas y
     // Marcas). Sube A PROPÓSITO; NO usa `nota:`.
-    expect(total).toBe(32);
+    // 🔁 33 desde el 2-dic-2026: **la hoja «Sobrante» del Excel de reclamos al
+    // proveedor** (`lib/reclamos/excel-bulk.ts`, Daniel: «a»): el sobrante
+    // aparte, sin sumar al Resumen. Sube A PROPÓSITO; NO usa `nota:`.
+    expect(total).toBe(33);
   });
 });
 

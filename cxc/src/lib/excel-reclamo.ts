@@ -33,6 +33,9 @@ import {
   datosDelPapel,
   fechaDeLaCabecera,
   itemsDelPapel,
+  ROTULO_SOBRANTE,
+  sobrantesDelPapel,
+  totalesDelSobrante,
   subtotalDelPapel,
   totalesDelPapel,
   valorDeCelda,
@@ -79,11 +82,13 @@ export function buildReclamoSheet(
   // 🔴 Los renglones y las columnas salen del módulo del papel. `items` llega
   // por parámetro (así lo llaman las 3 rutas), pero si el reclamo los trae
   // adentro se usa esa lista, que es la que ya filtra los borrados.
-  const delReclamo = itemsDelPapel(rec as ReclamoDePapel);
-  const renglones: ItemDePapel[] = delReclamo.length
-    ? delReclamo
-    : (items as ItemDePapel[]).filter((i) => !i?.deleted);
-  const columnas = columnasDelPapel(renglones);
+  // 2-dic-2026: el sobrante va APARTE (`sobrantesDelPapel`), nunca en la tabla
+  // que suma — tampoco cuando los renglones llegan por parámetro.
+  const adentro = (rec as ReclamoDePapel).reclamo_items;
+  const fuente: ReclamoDePapel = { reclamo_items: adentro?.length ? adentro : (items as ItemDePapel[]) };
+  const renglones: ItemDePapel[] = itemsDelPapel(fuente);
+  const sobrantes: ItemDePapel[] = sobrantesDelPapel(fuente);
+  const columnas = columnasDelPapel([...renglones, ...sobrantes]);
   const CMAX = Math.max(columnas.length, COLUMNAS_MINIMAS) - 1;
 
   const ws: XLSX.WorkSheet = {};
@@ -125,13 +130,16 @@ export function buildReclamoSheet(
   fillRow(ws, r, CMAX, palette.sep); merges.push({ s: { r, c: 0 }, e: { r, c: CMAX } }); h[r] = 8; r++;
 
   // Encabezados de la tabla — los que de verdad traen datos.
-  columnas.forEach((c, i) => { ws[addr(r, i)] = hdr(c.rotulo, c.tipo === "texto" ? "left" : "center"); });
-  for (let c = columnas.length; c <= CMAX; c++) ws[addr(r, c)] = hdr("", "center");
-  h[r] = 22; r++;
+  const encabezados = () => {
+    columnas.forEach((c, i) => { ws[addr(r, i)] = hdr(c.rotulo, c.tipo === "texto" ? "left" : "center"); });
+    for (let c = columnas.length; c <= CMAX; c++) ws[addr(r, c)] = hdr("", "center");
+    h[r] = 22; r++;
+  };
+  encabezados();
 
   // Items (celdas td/tdN del helper; alt=true → fondo dataBg uniforme)
   const primeraFilaItems = r;
-  for (const item of renglones) {
+  const filas = (lista: ItemDePapel[]) => { for (const item of lista) {
     columnas.forEach((c, i) => {
       const v = valorDeCelda(item, c.clave);
       if (c.tipo === "dinero") {
@@ -160,7 +168,8 @@ export function buildReclamoSheet(
     });
     for (let c = columnas.length; c <= CMAX; c++) ws[addr(r, c)] = td("", true, { sz: 9 });
     h[r] = 18; r++;
-  }
+  } };
+  filas(renglones);
 
   // Spacer
   ws[addr(r, 0)] = { v: "", t: "s", s: { fill: { fgColor: { rgb: "FFFFFF" } } } };
@@ -192,6 +201,33 @@ export function buildReclamoSheet(
     sumaPie += t.valor;
     ws[addr(r, colValor)] = celda as unknown as XLSX.CellObject;
     h[r] = t.fuerte ? 22 : 16; r++;
+  }
+
+  // 🔴 EL SOBRANTE, APARTE Y SIN SUMAR (2-dic-2026, Daniel: «igual lo tienen
+  // que aplicar. Solo que no sume como los otros»): su banda, sus renglones y su
+  // subtotal, DEBAJO del Total, que no lo incluye.
+  if (sobrantes.length > 0) {
+    fillRow(ws, r, CMAX, "FFFFFF"); h[r] = 10; r++;
+    band(ws, r, CMAX, merges, ROTULO_SOBRANTE, palette.mid, 11); h[r] = 22; r++;
+    encabezados();
+    const primeraSobrante = r;
+    filas(sobrantes);
+    const ultimaSobrante = r - 1;
+    fillRow(ws, r, CMAX, "FFFFFF"); h[r] = 6; r++;
+    const primeraPieSobrante = r;
+    let sumaSobrante = 0;
+    for (const t of totalesDelSobrante(empresa, subtotalDelPapel(sobrantes))) {
+      ws[addr(r, colRotulo)] = tLbl(`${t.rotulo}:`, t.fuerte);
+      const celda: Record<string, unknown> = tVal(t.valor, t.fuerte);
+      if (t.rotulo === "Subtotal" && colSub >= 0) {
+        celda.f = `SUM(${addr(primeraSobrante, colSub)}:${addr(ultimaSobrante, colSub)})`;
+      } else if (t.fuerte && r > primeraPieSobrante && Math.abs(sumaSobrante - t.valor) < 0.005) {
+        celda.f = `SUM(${addr(primeraPieSobrante, colValor)}:${addr(r - 1, colValor)})`;
+      }
+      sumaSobrante += t.valor;
+      ws[addr(r, colValor)] = celda as unknown as XLSX.CellObject;
+      h[r] = t.fuerte ? 22 : 16; r++;
+    }
   }
 
   // 🩸 Acá iba la sección «ARCHIVOS Y EVIDENCIA», con un link a la factura

@@ -53,14 +53,28 @@ export function mensajePorDefecto(count: number, empresa: string, contactoNombre
  */
 const RENGLON_SALUDO = /^\s*Estimad[oa]s?\b[^\n]*,[ \t]*(?=\n|$)/i;
 const FRASE_FOTOS = / con su evidencia fotográfica y el detalle en Excel/;
+/** La frase principal del cuerpo (`mensajePorDefecto`): el párrafo «Adjuntamos …». */
+const FRASE_PRINCIPAL = /Adjuntamos[^\n]*/;
+/** Daniel, 2-dic-2026 («a»): solo si el envío trae sobrante. */
+export const LINEA_SOBRANTE = "También detallamos la mercancía recibida de más, para que nos emitan la factura correspondiente.";
 
 export function mensajeAlEnviar(
   message: string,
-  p: { contactoNombre?: string | null; para: readonly string[]; reclamos: readonly string[]; conFoto: ReadonlySet<string> },
+  p: {
+    contactoNombre?: string | null;
+    para: readonly string[];
+    reclamos: readonly string[];
+    conFoto: ReadonlySet<string>;
+    /** Hay sobrante en el envío: va UNA línea tras la frase principal (2-dic-2026). */
+    conSobrante?: boolean;
+  },
 ): string {
   const nombre = (p.contactoNombre || "").trim() || "equipo";
   let m = message.replace(RENGLON_SALUDO, `${saludo(p.contactoNombre, p.para.join(","))} ${nombre},`);
   if (p.conFoto.size === 0) m = m.replace(FRASE_FOTOS, " con el detalle en Excel");
+  if (p.conSobrante && !m.includes(LINEA_SOBRANTE)) {
+    m = FRASE_PRINCIPAL.test(m) ? m.replace(FRASE_PRINCIPAL, `$&\n${LINEA_SOBRANTE}`) : `${m}\n\n${LINEA_SOBRANTE}`;
+  }
   const sinFoto = p.reclamos.filter((n) => n && !p.conFoto.has(n));
   if (p.conFoto.size > 0 && sinFoto.length > 0) m += `\n\nSin fotos: ${sinFoto.join(", ")}.`;
   return m;
