@@ -29,7 +29,7 @@ import { EMPRESAS, EMPRESAS_MAP } from "./empresas";
 /** Las que Daniel sacó de la portada, con su motivo. */
 export const EMPRESAS_SIN_TARJETA: readonly string[] = [
   "Joystep", // «joystep quítalo» (10-sep-2026) — 0 reclamos en toda la historia
-  "Active Wear", // 20-sep-2026 — 0 reclamos en toda la historia, igual que Joystep
+  // Active Wear volvió el 2-dic-2026 (Daniel): se sacó de esta lista.
 ];
 
 /** Las empresas con tarjeta en la portada, en el orden del mapa. */

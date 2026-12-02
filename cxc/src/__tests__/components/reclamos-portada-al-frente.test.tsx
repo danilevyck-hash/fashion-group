@@ -128,32 +128,32 @@ describe("🔴 «Sin reclamar» en CERO no ocupa un tercio de la fila", () => {
 });
 
 // ═══ 2. Active Wear sale de la pantalla ═════════════════════════════════════
-describe("🔴 Active Wear sale de la pantalla, como salió Joystep", () => {
+describe("🔴 Active Wear volvió el 2-dic-2026; Joystep sigue afuera", () => {
   it("la lista se sigue DERIVANDO de `EMPRESAS` menos los retirados", () => {
-    expect([...EMPRESAS_SIN_TARJETA].sort()).toEqual(["Active Wear", "Joystep"]);
+    expect([...EMPRESAS_SIN_TARJETA].sort()).toEqual(["Joystep"]);
     expect(EMPRESAS_CON_RECLAMOS).toEqual(EMPRESAS.filter((e) => !EMPRESAS_SIN_TARJETA.includes(e)));
-    expect(EMPRESAS_CON_RECLAMOS).not.toContain("Active Wear");
+    expect(EMPRESAS_CON_RECLAMOS).toContain("Active Wear");
   });
 
-  it("no hay tarjeta de Active Wear en la portada", () => {
+  it("hay tarjeta de Active Wear en la portada y ninguna de Joystep", () => {
     pintar([mk({ id: "FW-1", precio: 3000, fecha_factura: haceDias(30) })]);
     const grid = document.querySelector('[data-medir="reclamos-tarjetas"]')!;
-    expect(grid.textContent).not.toContain("Active Wear");
+    expect(grid.textContent).toContain("Active Wear");
     expect(grid.textContent).not.toContain("Joystep");
     // CONTROL: las cuatro que sí reclaman siguen dibujándose.
-    for (const nombre of ["Fashion Wear", "Vistana", "Fashion Shoes", "Active Shoes"]) {
+    for (const nombre of ["Fashion Wear", "Vistana", "Fashion Shoes", "Active Shoes", "Active Wear"]) {
       expect(grid.textContent, nombre).toContain(nombre);
     }
   });
 
   it("🔴 y el formulario ofrece EXACTAMENTE lo mismo (la invariante del 11-sep)", () => {
     expect(empresasParaElegir()).toEqual(EMPRESAS_CON_RECLAMOS);
-    expect(empresasParaElegir()).not.toContain("Active Wear");
+    expect(empresasParaElegir()).toContain("Active Wear");
   });
 
-  it("⚠️ pero un reclamo que YA esté en Active Wear conserva su opción al editar", () => {
-    expect(empresasParaElegir("Active Wear")).toContain("Active Wear");
-    expect(empresasParaElegir("Active Wear").length).toBe(EMPRESAS_CON_RECLAMOS.length + 1);
+  it("⚠️ un reclamo que YA esté en Joystep conserva su opción al editar", () => {
+    expect(empresasParaElegir("Joystep")).toContain("Joystep");
+    expect(empresasParaElegir("Joystep").length).toBe(EMPRESAS_CON_RECLAMOS.length + 1);
   });
 
   it("🔴 NADA SE BORRA: su proveedor, su marca y su código de Switch siguen enteros", () => {

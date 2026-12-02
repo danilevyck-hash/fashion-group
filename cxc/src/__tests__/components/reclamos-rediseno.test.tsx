@@ -85,12 +85,12 @@ describe("la portada", () => {
     pintar();
     const grid = document.querySelector('[data-medir="reclamos-tarjetas"]')!;
     const nombres = Array.from(grid.querySelectorAll("p.text-sm.font-semibold")).map((p) => p.textContent);
-    expect(nombres).toEqual(["Fashion Wear", "Vistana International", "Fashion Shoes", "Active Shoes"]);
+    expect(nombres).toEqual(["Fashion Wear", "Vistana International", "Fashion Shoes", "Active Shoes", "Active Wear"]);
     expect(grid.textContent).toContain("Isaac Amar");
     expect(grid.textContent).toContain(`el más viejo lleva ${diasDesde("2025-02-01", hoyPanama())} días`);
     expect(grid.textContent).toContain("sin reclamar 1");
     expect(grid.textContent).not.toContain("Joystep");
-    expect(grid.textContent).not.toContain("Active Wear");
+    expect(grid.textContent).toContain("Active Wear");
     expect(grid.textContent).not.toContain("Alerta");
     expect(grid.textContent).not.toContain("Sin contacto");
   });
