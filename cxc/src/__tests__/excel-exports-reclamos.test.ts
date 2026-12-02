@@ -81,7 +81,7 @@ function roundTrip(wb: XLSX.WorkBook): XLSX.WorkBook {
 }
 
 describe("buildReclamoSheet (ficha por reclamo)", () => {
-  it("round-trip: título, SIN hipervínculos, y moneda numérica", () => {
+  it("round-trip: título, SOLO el link de fotos, y moneda numérica", () => {
     const ws = buildReclamoSheet(
       { ...rec1, factura_pdf_url: "https://signed.example/r1/factura.pdf" },
       items as unknown as Record<string, unknown>[],
@@ -106,7 +106,14 @@ describe("buildReclamoSheet (ficha por reclamo)", () => {
     // galería pública de fotos—; Daniel los cerró los dos: *«sin links»*. La
     // hoja no puede tener NI UN hipervínculo, ni siquiera cuando se le pasa una
     // `factura_pdf_url` ya firmada, que es justo lo que se hace acá arriba.
-    expect(linkTargets(sheet)).toEqual([]);
+    // 🔄 2-dic-2026 — CAMBIA OTRA VEZ, CON NOTA. Daniel: *«prefiero link de
+    // foto como Marketing»*. Vuelve UN solo hipervínculo: «Ver fotos (N)» a la
+    // página pública firmada del reclamo. La factura sigue sin link, aunque se
+    // le pase una `factura_pdf_url` ya firmada.
+    const targets = linkTargets(sheet);
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toMatch(new RegExp(`/reclamos/fotos/${rec1.id}\\?t=[A-Za-z0-9_-]+$`));
+    expect(targets[0]).not.toContain("signed.example");
 
     // 🔄 11-sep-2026: la fila del primer renglón se mide BUSCÁNDOLA, no contando
     // renglones de ficha a mano — la ficha dejó de tener 5 filas fijas (ahora

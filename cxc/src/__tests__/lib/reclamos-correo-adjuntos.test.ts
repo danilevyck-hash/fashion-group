@@ -113,6 +113,12 @@ function textoDelLibro(buf: Buffer): string {
   return trozos.join("\n");
 }
 
+/** 🔄 2-dic-2026: el ÚNICO `http` permitido es «Ver fotos (N)», firmado por reclamo. */
+const SOLO_FOTOS = /^https?:\/\/[^/]+\/reclamos\/fotos\/[0-9a-f-]{36}\?t=[A-Za-z0-9_-]+$/;
+function httpDelLibro(buf: Buffer): string[] {
+  return textoDelLibro(buf).split("\n").filter((t) => /http/i.test(t));
+}
+
 const cand = (nombre: string, clase: CandidatoAdjunto["clase"], bytes: number, nro = "REC-1"): CandidatoAdjunto => ({
   nombre,
   clase,
@@ -125,14 +131,32 @@ const cand = (nombre: string, clase: CandidatoAdjunto["clase"], bytes: number, n
 // `conLinks`, y con ella la galería pública entera. Este bloque pasó de cubrir
 // «el Excel del correo» a cubrir EL Excel, y el CONTROL de abajo cambió de
 // dirección con su nota. Ningún caso se borró.
-describe("(1) el Excel NO lleva ni un link, ni el del correo ni el de la descarga", () => {
-  it("el libro entero no contiene `http`", async () => {
+// 🔄 2-dic-2026 — CAMBIA DE DIRECCIÓN, CON NOTA. Daniel: *«prefiero link de
+// foto como Marketing… no es que entran al sistema, es como catálogo
+// público»*. Vuelve UN link, el de las fotos (`/reclamos/fotos/<id>`, firma
+// HMAC por reclamo, ruta y namespace NUEVOS). Todo lo demás sigue sin link.
+describe("(1) el Excel lleva SOLO el link firmado de fotos, ni el de la factura ni otro", () => {
+  it("el único `http` del libro es «Ver fotos» de cada reclamo con fotos", async () => {
     const buf = await buildBulkReclamosExcel(
       [rec1, rec2] as unknown as Parameters<typeof buildBulkReclamosExcel>[0],
       "Fashion Wear",
       null,
     );
-    expect(textoDelLibro(buf)).not.toMatch(/http/i);
+    const http = httpDelLibro(buf);
+    expect(http).toHaveLength(2);
+    for (const u of http) expect(u).toMatch(SOLO_FOTOS);
+    expect(http.some((u) => u.includes(rec1.id))).toBe(true);
+    expect(http.some((u) => u.includes(rec2.id))).toBe(true);
+  });
+
+  it("un reclamo SIN fotos no lleva link", async () => {
+    const buf = await buildBulkReclamosExcel(
+      [{ ...rec1, reclamo_fotos: [] }] as unknown as Parameters<typeof buildBulkReclamosExcel>[0],
+      "Fashion Wear",
+      null,
+    );
+    expect(httpDelLibro(buf)).toEqual([]);
+    expect(textoDelLibro(buf)).not.toContain("Ver fotos");
   });
 
   it("el Resumen no tiene las DOS columnas de links y conserva «# Fotos»", async () => {
@@ -145,7 +169,8 @@ describe("(1) el Excel NO lleva ni un link, ni el del correo ni el de la descarg
     expect(texto).toContain("# Fotos");
     expect(texto).not.toContain("Factura PDF");
     expect(texto).not.toContain("Ver factura");
-    expect(texto).not.toContain("Ver fotos");
+    // 🔄 2-dic-2026: «Ver fotos (1)» sale en la HOJA de cada reclamo, no en el Resumen.
+    expect(texto).toContain("Ver fotos (1)");
   });
 
   it("la hoja del reclamo no dibuja «Archivos y evidencia»", () => {
@@ -158,7 +183,10 @@ describe("(1) el Excel NO lleva ni un link, ni el del correo ni el de la descarg
     XLSX.utils.book_append_sheet(wb, ws, "REC");
     const texto = textoDelLibro(XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer);
     expect(texto).not.toContain("ARCHIVOS Y EVIDENCIA");
-    expect(texto).not.toMatch(/http/i);
+    const http = texto.split("\n").filter((t) => /http/i.test(t));
+    expect(http).toHaveLength(1);
+    expect(http[0]).toMatch(SOLO_FOTOS);
+    expect(texto).not.toContain("signed.example");
   });
 
   it("YA NO EXISTE una forma de pedir el Excel CON links", () => {
@@ -188,7 +216,8 @@ describe("(1) el Excel NO lleva ni un link, ni el del correo ni el de la descarg
       expect(src, `${ruta} cita la galería`).not.toContain("reclamoGaleriaUrl");
       expect(src, `${ruta} firma la factura por un año`).not.toContain("adjuntarFacturaUrls");
       expect(src).not.toContain("Ver factura");
-      expect(src).not.toContain("Ver fotos");
+      // 🔄 2-dic-2026: «Ver fotos» volvió, y solo por `urlFotosReclamo`.
+      if (src.includes("Ver fotos")) expect(src).toContain("urlFotosReclamo(");
     }
   });
 });
@@ -201,17 +230,16 @@ describe("(1) el Excel NO lleva ni un link, ni el del correo ni el de la descarg
  * del reclamo, el link dejó de ser el único camino y pasó a ser el único
  * riesgo. Lo que se exige ahora es lo contrario, y por eso está escrito acá y
  * no borrado: el Excel de la DESCARGA tampoco lleva links. */
-describe("(2) el Excel que se DESCARGA tampoco lleva links", () => {
-  it("el libro de la descarga no contiene `http` ni nombra la galería", async () => {
+describe("(2) el Excel que se DESCARGA tampoco lleva links (salvo el de fotos, 2-dic-2026)", () => {
+  it("el libro de la descarga no lleva la factura ni nombra la galería vieja", async () => {
     const buf = await buildBulkReclamosExcel(
       [rec1, rec2] as unknown as Parameters<typeof buildBulkReclamosExcel>[0],
       "Fashion Wear",
       null,
     );
     const texto = textoDelLibro(buf);
-    expect(texto).not.toMatch(/http/i);
+    for (const u of httpDelLibro(buf)) expect(u).toMatch(SOLO_FOTOS);
     expect(texto).not.toContain("Ver factura");
-    expect(texto).not.toContain("Ver fotos");
     expect(texto).not.toMatch(/\/reclamos\/galeria\//);
   });
 

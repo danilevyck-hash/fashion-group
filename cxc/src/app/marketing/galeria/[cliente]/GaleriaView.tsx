@@ -11,9 +11,12 @@ interface Foto {
 export default function GaleriaView({
   nombre,
   fotos,
+  vacio = "Este cliente no tiene fotos.",
 }: {
   nombre: string;
   fotos: Foto[];
+  /** Texto sin fotos (la usa también `/reclamos/fotos/<id>`). */
+  vacio?: string;
 }) {
   const [idx, setIdx] = useState<number | null>(null);
   const [conError, setConError] = useState<Set<number>>(new Set());
@@ -29,7 +32,7 @@ export default function GaleriaView({
 
       {fotos.length === 0 ? (
         <div className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-          Este cliente no tiene fotos.
+          {vacio}
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">

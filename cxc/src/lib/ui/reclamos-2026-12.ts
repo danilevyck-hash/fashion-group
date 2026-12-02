@@ -35,3 +35,13 @@ export const RECLAMOS_SIN_SOBRANTES_2026_12 = true;
  * sobrante no viaja (lo del #971).
  */
 export const RECLAMOS_SOBRANTE_APARTE_2026_12 = true;
+
+/**
+ * `RECLAMOS_EXCEL_LINK_FOTOS_2026_12` (2-dic-2026, Daniel: «prefiero link de
+ * foto como Marketing… no es que entran al sistema, es como catálogo
+ * público») — la hoja de cada reclamo con fotos lleva «Ver fotos (N)», un
+ * enlace firmado (HMAC por reclamo) a `/reclamos/fotos/<id>`: solo lectura,
+ * sin sesión, solo las fotos de ESE reclamo, firmadas de vida corta en cada
+ * visita (`lib/reclamos/fotos-publicas.ts`). `false` = el Excel sin links.
+ */
+export const RECLAMOS_EXCEL_LINK_FOTOS_2026_12 = true;

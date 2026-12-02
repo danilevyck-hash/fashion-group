@@ -289,18 +289,22 @@ describe("(4) el papel dice lo que el mockup pide, y en ese orden", () => {
   });
 });
 
-describe("(5) el Excel del correo sigue sin un solo link", () => {
+describe("(5) el Excel del correo lleva solo el link de fotos", () => {
   // 🔄 11-sep-2026 — el `conLinks` se fue con la opción: desde «sin links»
   // (Daniel, textual) el Excel NO lleva links en NINGUNA de sus dos salidas, así
   // que no hay interruptor que pasar. Lo que este caso protege —que en el libro
   // no aparece un solo `http`— no cambió; ahora vale sin condición.
-  it("el libro entero no contiene `http`", async () => {
+  // 🔄 2-dic-2026 (Daniel: *«prefiero link de foto como Marketing»*): el
+  // único `http` del libro es «Ver fotos (N)» a `/reclamos/fotos/<id>`.
+  it("el único `http` del libro es el de las fotos", async () => {
     const buf = await buildBulkReclamosExcel(
       [{ ...REC_0026, factura_pdf_path: "r/f.pdf", reclamo_fotos: [{ storage_path: "r/1.jpg" }] }] as never,
       "Vistana International",
       CONTACTO,
     );
-    expect(textoDelLibro(buf)).not.toMatch(/http/i);
+    const http = textoDelLibro(buf).split("\n").filter((t) => /http/i.test(t));
+    expect(http).toHaveLength(1);
+    for (const u of http) expect(u).toMatch(/\/reclamos\/fotos\/[^/?]+\?t=/);
   });
 
   it("el Excel lleva la ficha y el pie del papel", () => {
