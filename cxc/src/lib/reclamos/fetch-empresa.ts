@@ -13,6 +13,7 @@
 
 import { supabaseServer } from "@/lib/supabase-server";
 import { soloLoQueNosDeben } from "./sobrante";
+import { RECLAMOS_SOBRANTE_APARTE_2026_12 } from "@/lib/ui/reclamos-2026-12";
 
 export interface BulkSelector {
   reclamo_ids?: string[];
@@ -67,5 +68,9 @@ export async function fetchReclamosForEmpresa<T>(
 export async function fetchReclamosParaProveedor<
   T extends { nro_reclamo?: string | null; reclamo_items?: { motivo?: string | null; deleted?: boolean | null }[] | null },
 >(empresa: string, sel: BulkSelector): Promise<{ reclamos: T[]; soloSobrante: string[] }> {
-  return soloLoQueNosDeben(await fetchReclamosForEmpresa<T>(empresa, sel));
+  const reclamos = await fetchReclamosForEmpresa<T>(empresa, sel);
+  // 2-dic-2026 (Daniel corrige): el sobrante SÍ viaja, aparte y sin sumar —lo
+  // separa cada papel con `sobrantesDelPapel`—; ningún reclamo queda fuera.
+  if (RECLAMOS_SOBRANTE_APARTE_2026_12) return { reclamos, soloSobrante: [] };
+  return soloLoQueNosDeben(reclamos);
 }

@@ -3,7 +3,14 @@ import { buildReclamoSheet, type OpcionesHojaReclamo } from "@/lib/excel-reclamo
 import { reclamoTaxes, TASA_IMPORTACION, TASA_ITBMS, FACTOR_TOTAL } from "@/lib/reclamos/tax";
 import { facturasEnPantalla } from "@/lib/reclamos/facturas";
 import { separarMontos } from "@/lib/reclamos/sobrante";
-import { fechaDeLaCabecera } from "@/lib/reclamos/papel";
+import {
+  fechaDeLaCabecera,
+  ROTULO_SOBRANTE,
+  ROTULO_TOTAL_SOBRANTE,
+  totalSobranteDe,
+  vaEnLoQueNosDeben,
+  type ReclamoDePapel,
+} from "@/lib/reclamos/papel";
 import { fmtDate } from "@/lib/format";
 import {
   buildReportSheet,
@@ -128,6 +135,27 @@ function buildResumenSheet(reclamos: ReclamoFull[]): XLSX.WorkSheet {
   return ws;
 }
 
+/**
+ * Hoja «Sobrante» (2-dic-2026, Daniel: «a»): «Sobrante de mercancía — a favor
+ * del proveedor», un renglón por reclamo con su parte sobrante (con impuestos)
+ * y al pie «Total sobrante — para su facturación». No suma al Resumen.
+ */
+function buildSobranteSheet(reclamos: ReclamoFull[]): XLSX.WorkSheet | null {
+  const filas = reclamos
+    .map((rec) => ({ rec, total: totalSobranteDe(rec as ReclamoDePapel) }))
+    .filter((x) => x.total > 0);
+  if (!filas.length) return null;
+  return buildReportSheet({
+    columns: [
+      { header: "N° de reclamo", wch: 16 },
+      { header: "Factura", wch: 18 },
+      { header: ROTULO_SOBRANTE, wch: 44, align: "right", fmt: MONEY_FMT },
+    ],
+    rows: filas.map(({ rec, total }) => [{ v: rec.nro_reclamo || "", bold: true }, facturasEnPantalla(rec.nro_factura), total]),
+    totals: [ROTULO_TOTAL_SOBRANTE, null, filas.reduce((s, x) => s + x.total, 0)],
+  });
+}
+
 function safeSheetName(name: string, used: Set<string>): string {
   let base = (name || "Reclamo").replace(/[\\/?*[\]:]/g, "_").slice(0, 31).trim() || "Reclamo";
   let candidate = base;
@@ -162,7 +190,10 @@ export async function buildBulkReclamosExcel(
   // La hoja "Resumen" solo aporta con 2+ reclamos (es un consolidado). Con un
   // solo reclamo el Excel lleva únicamente la hoja de ese reclamo.
   if (recs.length >= 2) {
-    sheets.push({ name: safeSheetName("Resumen", used), ws: buildResumenSheet(recs) });
+    // El 100 % sobrante no va en la tabla de lo que nos deben (2-dic-2026).
+    sheets.push({ name: safeSheetName("Resumen", used), ws: buildResumenSheet(recs.filter((r) => vaEnLoQueNosDeben(r as ReclamoDePapel))) });
+    const sobrante = buildSobranteSheet(recs);
+    if (sobrante) sheets.push({ name: safeSheetName("Sobrante", used), ws: sobrante });
   }
 
   for (const rec of recs) {

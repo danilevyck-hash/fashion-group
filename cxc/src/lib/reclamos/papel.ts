@@ -28,7 +28,8 @@
 import { impLabel, itbmsLabel, ocultaPedido, reclamoTaxes } from "./tax";
 import { facturasEnPantalla } from "./facturas";
 import { motivoEnPantalla } from "./texto";
-import { itemsQueNosDeben } from "./sobrante";
+import { esSobrante, itemsQueNosDeben } from "./sobrante";
+import { RECLAMOS_SOBRANTE_APARTE_2026_12 } from "@/lib/ui/reclamos-2026-12";
 
 /** Pie de los papeles de la casa — el mismo del estado de cuenta del CXC. */
 export const PIE_PAPEL = "Confidencial · fashiongr.com";
@@ -110,6 +111,36 @@ const CONDICIONALES: ClaveColumna[] = ["genero", "nro_factura", "nro_orden_compr
 /** Los renglones vigentes (los borrados no se dibujan ni se suman; tampoco el sobrante, 2-dic-2026). */
 export function itemsDelPapel(rec: ReclamoDePapel): ItemDePapel[] {
   return itemsQueNosDeben((rec.reclamo_items ?? []).filter((i) => !i?.deleted));
+}
+
+/**
+ * Los renglones SOBRANTE, que van APARTE en el papel (2-dic-2026, Daniel: «igual
+ * lo tienen que aplicar. Solo que no sume como los otros»): su propia sección
+ * con su subtotal, y NUNCA en el Total. Interruptor apagado = no salen.
+ */
+export function sobrantesDelPapel(rec: ReclamoDePapel): ItemDePapel[] {
+  if (!RECLAMOS_SOBRANTE_APARTE_2026_12) return [];
+  return (rec.reclamo_items ?? []).filter((i) => !i?.deleted && esSobrante(i));
+}
+
+/** Rótulos de la sección del sobrante: los mismos en el Excel, el PDF y el correo. */
+export const ROTULO_SOBRANTE = "Sobrante de mercancía — a favor del proveedor";
+export const ROTULO_TOTAL_SOBRANTE = "Total sobrante — para su facturación";
+
+/** El pie del sobrante: el mismo de `totalesDelPapel`, con su propio Total. */
+export function totalesDelSobrante(empresa: string | null | undefined, subtotal: number): TotalDePapel[] {
+  return totalesDelPapel(empresa, subtotal).map((t) => (t.fuerte ? { ...t, rotulo: ROTULO_TOTAL_SOBRANTE } : t));
+}
+
+/** Lo que el reclamo trae de sobrante, con impuestos (el monto de la tabla aparte). */
+export function totalSobranteDe(rec: ReclamoDePapel): number {
+  const items = sobrantesDelPapel(rec);
+  return items.length ? reclamoTaxes(rec.empresa, subtotalDelPapel(items)).total : 0;
+}
+
+/** ¿El reclamo sale en la tabla de lo que nos deben? No, si es 100 % sobrante. */
+export function vaEnLoQueNosDeben(rec: ReclamoDePapel): boolean {
+  return itemsDelPapel(rec).length > 0 || sobrantesDelPapel(rec).length === 0;
 }
 
 /** Las columnas que de verdad se dibujan para este juego de renglones. */

@@ -17,6 +17,14 @@ import {
   fechaDeLaCabecera,
   itemsDelPapel,
   PIE_PAPEL,
+  ROTULO_SOBRANTE,
+  ROTULO_TOTAL_SOBRANTE,
+  sobrantesDelPapel,
+  subtotalDelPapel,
+  totalesDelSobrante,
+  totalSobranteDe,
+  vaEnLoQueNosDeben,
+  type TotalDePapel,
   totalesDelPapel,
   valorDeCelda,
   type ColumnaPapel,
@@ -226,10 +234,19 @@ function drawLineaDatos(doc: jsPDF, rec: ReclamoFull, contacto: ContactoDePapel 
  * en negrita con raya arriba. Reemplaza a las CUATRO cajas que abrían el papel
  * antes de que se supiera de qué reclamo se estaba hablando.
  */
-function drawPieTotales(doc: jsPDF, empresa: string | undefined, subtotal: number, startY: number): number {
-  const filas = totalesDelPapel(empresa, subtotal);
+function drawPieTotales(
+  doc: jsPDF,
+  empresa: string | undefined,
+  subtotal: number,
+  startY: number,
+  filas: TotalDePapel[] = totalesDelPapel(empresa, subtotal),
+): number {
   const xValor = PAGE_W - MARGIN;
-  const xRotulo = PAGE_W - MARGIN - 40;
+  // El rótulo largo del sobrante («Total sobrante — para su facturación») corre la columna a la izquierda.
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10.5);
+  const ancho = Math.max(...filas.map((f) => doc.getTextWidth(f.rotulo)));
+  const xRotulo = PAGE_W - MARGIN - Math.max(40, ancho + 26);
   let y = startY;
   for (const f of filas) {
     if (ESTILO_UNICO) {
@@ -299,6 +316,18 @@ function drawTablaRenglones(doc: jsPDF, rec: ReclamoFull, items: ReclamoItem[], 
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return ((doc as any).lastAutoTable?.finalY ?? startY) + 6;
+}
+
+/** «Sobrante de mercancía — a favor del proveedor»: su tabla y su pie, que NO suma al Total. */
+function drawSobrante(doc: jsPDF, rec: ReclamoFull, sobrantes: ReclamoItem[], startY: number): number {
+  let y = startY + 2;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...PAPEL.tinta);
+  doc.text(ROTULO_SOBRANTE, MARGIN, y);
+  y = drawTablaRenglones(doc, rec, sobrantes, y + 3);
+  const sub = subtotalDelPapel(sobrantes);
+  return drawPieTotales(doc, rec.empresa, sub, y, totalesDelSobrante(rec.empresa, sub));
 }
 
 // Bloque de recuperación: Reclamado vs Recuperado (Σ NCs) + lista de notas de
@@ -426,7 +455,8 @@ export async function buildBulkReclamosPdf(
     drawCoverHeader(doc, empresa, reclamos.length, grandTotal);
 
     // Summary table
-    const summaryRows = reclamos.map((r) => {
+    // El 100 % sobrante no va en la tabla de lo que nos deben (2-dic-2026).
+    const summaryRows = reclamos.filter(vaEnLoQueNosDeben).map((r) => {
       const items = itemsVivos(r);
       const total = reclamoTaxes(r.empresa, subtotalDe(r)).total;
       return [
@@ -462,6 +492,30 @@ export async function buildBulkReclamosPdf(
         4: { halign: "right", cellWidth: "auto" },
       },
     });
+
+    // 🔴 Aparte, el sobrante: un renglón por reclamo y su total, que NO suma
+    // al «Total a acreditar» de la cabecera (2-dic-2026, Daniel: «a»).
+    const conSobrante = reclamos.map((r) => ({ nro: r.nro_reclamo || "", total: totalSobranteDe(r) })).filter((x) => x.total > 0);
+    if (conSobrante.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let y = ((doc as any).lastAutoTable?.finalY ?? Y_CONTENIDO) + 10;
+      y = ensureSpace(doc, y, 30);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(...PAPEL.tinta);
+      doc.text(ROTULO_SOBRANTE, MARGIN, y);
+      autoTable(doc, {
+        startY: y + 3,
+        ...MARGEN_TABLA,
+        head: [["N° de reclamo", "Total"]],
+        body: conSobrante.map((x) => [x.nro, `$${fmt(x.total)}`]),
+        foot: [[ROTULO_TOTAL_SOBRANTE, `$${fmt(conSobrante.reduce((s, x) => s + x.total, 0))}`]],
+        styles: { fontSize: 9, cellPadding: 2.5 },
+        headStyles: { fillColor: [27, 58, 92], textColor: [255, 255, 255], fontStyle: "bold" },
+        footStyles: { fillColor: [255, 255, 255], textColor: [...PAPEL.tinta], fontStyle: "bold" },
+        columnStyles: { 0: { cellWidth: "auto" }, 1: { halign: "right", cellWidth: 40 } },
+      });
+    }
   }
 
   // Per-reclamo full detail pages (for clásico: hay await de fotos adentro).
@@ -485,6 +539,13 @@ export async function buildBulkReclamosPdf(
     // El pie de totales va DESPUÉS de la tabla, a la derecha (mockup 11-sep-2026).
     cursorY = ensureSpace(doc, cursorY, 30);
     cursorY = drawPieTotales(doc, rec.empresa, subtotal, cursorY);
+
+    // 🔴 El sobrante va APARTE, debajo del Total y sin sumarle (2-dic-2026).
+    const sobrantes = sobrantesDelPapel(rec) as ReclamoItem[];
+    if (sobrantes.length > 0) {
+      cursorY = ensureSpace(doc, cursorY, 40);
+      cursorY = drawSobrante(doc, rec, sobrantes, cursorY);
+    }
 
     // Recuperación (settlements/NCs) — solo si hay pagos o está Pagado.
     const settlementsVivos = (rec.reclamo_settlements || []).filter((s) => !s.deleted);

@@ -15,19 +15,21 @@ const suma = (xs: It[]) => xs.reduce((a, i) => a + (Number(i.cantidad) || 0) * (
     .select("nro_reclamo, empresa, estado, monto_reclamado_snapshot, reclamo_items(cantidad, precio_unitario, motivo, deleted)")
     .eq("deleted", false);
   if (error) throw error;
-  const t: Record<string, { n: number; antes: number; despues: number; soloSobrante: string[] }> = {};
+  const t: Record<string, { n: number; antes: number; despues: number; sobrante: number; soloSobrante: string[] }> = {};
   for (const r of data ?? []) {
     const items = ((r.reclamo_items ?? []) as It[]).filter((i) => !i.deleted);
     const sob = items.filter((i) => esSobrante(i));
-    if (sob.length) console.log(r.nro_reclamo, r.empresa, r.estado, "snapshot", r.monto_reclamado_snapshot, `${sob.length}/${items.length} sobrantes`, suma(sob).toFixed(2));
+    // Con impuestos = lo que sale en la tabla «Sobrante de mercancía — a favor del proveedor».
+    if (sob.length) console.log(r.nro_reclamo, r.empresa, r.estado, "snapshot", r.monto_reclamado_snapshot, `${sob.length}/${items.length} sobrantes`, suma(sob).toFixed(2), "con impuestos", reclamoTaxes(r.empresa, suma(sob)).total.toFixed(2));
     if (!esPendiente(r)) continue;
-    const e = (t[r.empresa] ??= { n: 0, antes: 0, despues: 0, soloSobrante: [] });
+    const e = (t[r.empresa] ??= { n: 0, antes: 0, despues: 0, sobrante: 0, soloSobrante: [] });
     e.n++;
     e.antes += reclamoTaxes(r.empresa, suma(items)).total;
     e.despues += reclamoTaxes(r.empresa, suma(items.filter((i) => !esSobrante(i)))).total;
+    if (sob.length) e.sobrante += reclamoTaxes(r.empresa, suma(sob)).total;
     if (items.length && sob.length === items.length) e.soloSobrante.push(r.nro_reclamo);
   }
   for (const [emp, e] of Object.entries(t)) {
-    console.log(`${emp}: ${e.n} por cobrar · $${e.antes.toFixed(2)} → $${e.despues.toFixed(2)}${e.soloSobrante.length ? ` · 100% sobrante: ${e.soloSobrante.join(", ")}` : ""}`);
+    console.log(`${emp}: ${e.n} por cobrar · $${e.antes.toFixed(2)} → $${e.despues.toFixed(2)} · sobrante aparte $${e.sobrante.toFixed(2)}${e.soloSobrante.length ? ` · 100% sobrante: ${e.soloSobrante.join(", ")}` : ""}`);
   }
 })();
