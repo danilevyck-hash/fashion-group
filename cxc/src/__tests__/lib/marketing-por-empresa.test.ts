@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase-server", () => ({ supabaseServer: {} }));
-import { MKT_POR_EMPRESA_2026_12, fraseCortaDelCobroImpulsadora } from "@/lib/ui/marketing-2026-12";
+import { MKT_POR_EMPRESA_2026_12, aCobrarConProveedor, fraseCortaDelCobroImpulsadora } from "@/lib/ui/marketing-2026-12";
 import { CODIGOS_DE_MARCA, clavesDeSello, nombreDeBloque } from "@/lib/marketing/bloques";
 import { COBRA_SIN_ITBMS } from "@/lib/marketing/cobro-sin-itbms";
 import { codigoDeNombreDeMarca, encabezadosC2 } from "@/lib/marketing/zip-marca";
@@ -34,6 +34,22 @@ describe("Marketing por empresa", () => {
     expect(encabezadosC2("Vistana", "Vistana").columnaEmpresa).not.toBe("No recuperable");
     // Una unidad con nombre distinto a su empresa conserva el formato C2.
     expect(encabezadosC2("Active Wear", "Otra")).toEqual({ columnaEmpresa: "Active Wear", etiquetaMonto: "Otra" });
+  });
+
+  it("«A cobrar» dice el proveedor de Switch al que se cobra (2-dic-2026)", () => {
+    expect(encabezadosC2("Active Shoes", "Active Shoes", "active_shoes")).toEqual({
+      columnaEmpresa: "Active Shoes",
+      etiquetaMonto: "Latin Fitness Group",
+    });
+    expect(aCobrarConProveedor("fashion_wear")).toBe("American Fashion Wear, SA");
+    expect(aCobrarConProveedor("fashion_shoes")).toBe("American Fashion Wear, SA");
+    expect(aCobrarConProveedor("vistana")).toBe("American Designer Fashion");
+    expect(aCobrarConProveedor("active_wear")).toBe("American Unique Brands SA");
+    expect(aCobrarConProveedor("joystep")).toBe("JCBBRANDS");
+    // Falla abierto: sin entrada, «A cobrar».
+    expect(aCobrarConProveedor("otra")).toBe("A cobrar");
+    expect(aCobrarConProveedor(undefined)).toBe("A cobrar");
+    expect(encabezadosC2("Vistana", "Vistana").etiquetaMonto).toBe("A cobrar");
   });
 
   it("los nombres viejos se siguen reconociendo (líneas congeladas y links guardados)", () => {

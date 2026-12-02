@@ -1219,6 +1219,8 @@ Daniel (1-dic-2026, aprobado): *Marketing se organiza por EMPRESA, no por marca.
 
 **En la misma tanda (Daniel, 2-dic-2026)**: cuando la unidad se llama igual que la empresa, la columna del Excel decía «No recuperable» · «A cobrar»; ahora dice el nombre de la empresa que paga («Active Shoes» · «A cobrar»). Solo el rótulo (`encabezadosC2`); ningún número cambia.
 
+**«A cobrar» dice el proveedor (Daniel, 2-dic-2026, `MKT_A_COBRAR_CON_PROVEEDOR_2026_12`, prendido)**: la columna de al lado ahora lleva el proveedor de Switch al que se cobra, por `mk_marcas.empresa_codigo` (lista escrita a mano en `marketing-2026-12.ts`): fashion_wear y fashion_shoes → American Fashion Wear, SA · vistana → American Designer Fashion · active_shoes → Latin Fitness Group · active_wear → American Unique Brands SA · joystep → JCBBRANDS; sin entrada, «A cobrar» (falla abierto). Ej.: «Monto · Active Shoes · Latin Fitness Group». Solo el rótulo; ningún número cambia; las pantallas no se tocan. Candado en `marketing-por-empresa.test.ts`.
+
 ⚠️ Sigue igual: «Ver todas las facturas (N)» cuenta los comprobantes con enlace de la hoja, y el PDF combinado une solo los `pdf_factura`; un comprobante que es FOTO cuenta en N y no sale en el PDF.
 
 ### Lo que decía CLAUDE.md hasta el 1-dic-2026 (podado por espacio, verbatim)
