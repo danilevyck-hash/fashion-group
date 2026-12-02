@@ -1199,6 +1199,28 @@ Daniel (1-dic-2026, aprobado): *Marketing se organiza por EMPRESA, no por marca.
 - **La historia no cambia de números**: el corte `COBRO_SIN_ITBMS_DESDE` sigue igual; mid 2026 solo cambia de nombre visible.
 - **Candado**: `src/__tests__/lib/marketing-por-empresa.test.ts`.
 
+## 2-dic-2026 · fotos del Excel (`MKT_ENLACES_COMO_EL_ZIP_2026_12` · `MKT_COLUMNA_CON_NOMBRE_DE_EMPRESA_2026_12`)
+
+🩸 **Lo que vio Daniel**: ZIP del cobro de Active Shoes, hoja «Nova Lux» del Excel, «Ver todas las fotos (1)» → la página decía «0 fotos · Este cliente no tiene fotos.», aunque el ZIP traía «MUBLE DE NOVA LUX» en la carpeta de la tienda.
+
+**Causa**: el Excel cuenta las fotos con la preparación del ZIP (`armarFotosPorCarpeta`: fotos de INSTALACIÓN de cada factura + fotos del proyecto + fotos de la TIENDA selladas al período), pero la galería (`lib/marketing/galeria.ts`) y el PDF de «Ver todas las facturas» (`/api/marketing/facturas-pdf/[cliente]`) solo buscaban lo que colgaba de un PROYECTO del cliente. El gasto nuevo nace SIN proyecto: la factura 0000000014 de D-170 (`proyecto_id` NULL, `tienda_codigo` D-170) y su foto `foto_instalacion` pegada a la factura no existían para esas dos páginas. Defecto de origen (la galería no cambiaba desde #156); no tuvo que ver con el cambio de nombres de #966.
+
+**Medido en producción (solo lectura, 2-dic-2026)**:
+- Galería: 1 cliente quedaba en 0 teniendo fotos (D-170, 1 foto de instalación); D-118 tenía 7 fotos de la tienda (sin proyecto) que la galería no mostraba (sí sus fotos de proyecto). Las 4 fotos de instalación de «General» no usan galería (sin código, van con «Ver foto» una por una).
+- «Ver todas las facturas»: 44 de 116 facturas vivas con PDF no tienen proyecto; 10 de ellas tienen tienda y no salían en el PDF combinado de su cliente (6 clientes: D-108, D-118, D-139, D-170, D-25, D-71).
+- «Ver factura» (una por fila) NO tiene el defecto: es el enlace firmado del propio PDF (dura 30 días, decisión del 22-sep-2026).
+
+**Arreglo** (una sola puerta, `papelesDelCliente` en `galeria.ts`, la leen la galería y el PDF combinado):
+- El Excel arma los dos enlaces con `&m=<marca>&p=<período>` (`queryDelCobro`). Con eso la página llama `papelesDelClienteEnElCobro` (`zip-marca.ts`), que corre la MISMA `prepararDescarga` del ZIP y se queda con las fotos de la carpeta del cliente y las facturas de su hoja (`papelesDeLaPreparacion`, pura): abre exactamente lo que trae el ZIP.
+- Un enlace VIEJO (sin `m`) o un cobro que no se puede preparar cae a `papelesDelClienteSinCobro` (pura): todo lo del cliente, de todos los períodos, con las reglas del ZIP (la tienda del gasto es la de la factura y, sin ella, la de su proyecto — `codigoDeTiendaDelGasto`; nada anulado). Así los Excel ya enviados también se arreglan.
+- `m` y `p` no van firmados: el token ya ata el CLIENTE; con otra marca o período solo se verían otros papeles del mismo cliente.
+- Verificado contra producción: D-170 con `RBK` → 1 foto («MUBLE DE NOVA LUX») y 1 factura; sin marca → la misma foto y sus 8 facturas.
+- Candado `marketing-enlaces-como-el-zip`; la foto de `marketing-excel-del-zip-candado` cambió solo el final de esos enlaces.
+
+**En la misma tanda (Daniel, 2-dic-2026)**: cuando la unidad se llama igual que la empresa, la columna del Excel decía «No recuperable» · «A cobrar»; ahora dice el nombre de la empresa que paga («Active Shoes» · «A cobrar»). Solo el rótulo (`encabezadosC2`); ningún número cambia.
+
+⚠️ Sigue igual: «Ver todas las facturas (N)» cuenta los comprobantes con enlace de la hoja, y el PDF combinado une solo los `pdf_factura`; un comprobante que es FOTO cuenta en N y no sale en el PDF.
+
 ### Lo que decía CLAUDE.md hasta el 1-dic-2026 (podado por espacio, verbatim)
 
 - 🔴 **Gastos y Cobro (27-nov-2026, `lib/ui/marketing-gastos-2026-11.ts`)**: 🩸 editar ya no borra la tienda (al editar viaja SOLO lo que cambió, `soloLoQueCambio`) · sin tienda = «General»; filtro «General» sin impulsadoras · «Anular» en la lista · tocar un gasto en «Cobro · Marca» abre «Editar factura». 📄 Postmortem › «27-nov» y «30-nov-2026».

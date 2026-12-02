@@ -257,6 +257,12 @@ export interface OpcionesResumenGastos {
    */
   sinColumnasDeMarca?: boolean;
   /**
+   * 2-dic-2026: lo que va después de `?t=…` en «Ver todas las fotos» y «Ver
+   * todas las facturas» (`m=<marca>&p=<período>`), para que la página abra lo
+   * mismo que trae el ZIP. Sin esto, el enlace de siempre.
+   */
+  galeriaQuery?: string;
+  /**
    * Título y subtítulo arriba de la hoja Resumen ("FASHION GROUP — Tommy
    * Hilfiger" / "mid 2026 · cerrado el 12 ago 2026"). Es lo que el formato
    * nuevo hacía bien y se conserva: el archivo dice de qué marca y de qué
@@ -296,6 +302,7 @@ export function buildResumenGastosWorkbook(
   const etiquetaMonto = opciones.etiquetaMonto || COL_SUBTOTAL;
   /** false = descarga de UNA marca: sin columnas de marca (ver la opción). */
   const conMarcas = !opciones.sinColumnasDeMarca;
+  const extraQuery = opciones.galeriaQuery ? `&${opciones.galeriaQuery}` : "";
   /** Formato C2: Monto · empresa · marca (ver la opción). */
   const conEmpresa = !conMarcas && !!opciones.columnaEmpresa;
   const conItbms = conEmpresa && opciones.conItbms === true;
@@ -769,14 +776,14 @@ export function buildResumenGastosWorkbook(
 
     // Link "Ver todas las facturas (N)" → PDF combinado del cliente.
     if (verFacturas) {
-      const url = `${GALERIA_BASE}/api/marketing/facturas-pdf/${encodeURIComponent(codigo!)}?t=${signFacturasToken(codigo!)}`;
+      const url = `${GALERIA_BASE}/api/marketing/facturas-pdf/${encodeURIComponent(codigo!)}?t=${signFacturasToken(codigo!)}${extraQuery}`;
       setCell(ws, verFacturasRow, 0, { t: "s", v: `Ver todas las facturas (${nFacturasPdf})`, l: { Target: url, Tooltip: "Abrir PDF combinado de las facturas" } });
       styleCell(ws, verFacturasRow, 0, { font: linkFontX });
     }
 
     // Sección de fotos: galería (1 link) o links individuales.
     if (usarGaleria) {
-      const url = `${GALERIA_BASE}/marketing/galeria/${encodeURIComponent(codigo!)}?t=${signGalleryToken(codigo!)}`;
+      const url = `${GALERIA_BASE}/marketing/galeria/${encodeURIComponent(codigo!)}?t=${signGalleryToken(codigo!)}${extraQuery}`;
       setCell(ws, galeriaRow, 0, { t: "s", v: `Ver todas las fotos (${cli.fotos.length})`, l: { Target: url, Tooltip: "Abrir galería del cliente" } });
       styleCell(ws, galeriaRow, 0, { font: linkFontX });
     } else {

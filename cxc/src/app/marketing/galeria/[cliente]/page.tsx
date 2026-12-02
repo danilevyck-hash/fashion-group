@@ -20,16 +20,19 @@ export default async function GaleriaPage({
   searchParams,
 }: {
   params: Promise<{ cliente: string }>;
-  searchParams: Promise<{ t?: string }>;
+  searchParams: Promise<{ t?: string; m?: string; p?: string }>;
 }) {
   const { cliente } = await params;
-  const { t } = await searchParams;
+  const { t, m, p } = await searchParams;
   const codigo = decodeURIComponent(cliente);
 
   if (!verifyGalleryToken(codigo, t)) {
     return <Mensaje texto="Enlace inválido. Pídele al equipo un enlace nuevo." />;
   }
 
-  const data = await getGaleriaCliente(codigo);
+  // `m`/`p` (2-dic-2026): la marca y el período del Excel → las MISMAS fotos
+  // que trae el ZIP. No necesitan firma: el token ya ata el CLIENTE, y con
+  // otra marca o período solo se verían otras fotos de ese mismo cliente.
+  const data = await getGaleriaCliente(codigo, m ? { marcaCodigo: m, periodoId: p ?? null } : null);
   return <GaleriaView nombre={data.nombre} fotos={data.fotos} />;
 }

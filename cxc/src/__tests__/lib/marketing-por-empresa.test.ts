@@ -24,12 +24,14 @@ describe("Marketing por empresa", () => {
     expect(COBRA_SIN_ITBMS).toEqual({ TH: 50, FS: 50, CK: 50 });
   });
 
-  it("el Excel no dice «Fashion Wear · Fashion Wear»", () => {
+  it("el Excel no dice «Fashion Wear · Fashion Wear»: la empresa que paga · «A cobrar» (2-dic-2026)", () => {
     expect(encabezadosC2("Fashion Wear", "Fashion Wear")).toEqual({
-      columnaEmpresa: "No recuperable",
+      columnaEmpresa: "Fashion Wear",
       etiquetaMonto: "A cobrar",
     });
     expect(encabezadosC2("Active Wear", "Active Wear").etiquetaMonto).toBe("A cobrar");
+    expect(encabezadosC2("Active Shoes", "Active Shoes").columnaEmpresa).toBe("Active Shoes");
+    expect(encabezadosC2("Vistana", "Vistana").columnaEmpresa).not.toBe("No recuperable");
     // Una unidad con nombre distinto a su empresa conserva el formato C2.
     expect(encabezadosC2("Active Wear", "Otra")).toEqual({ columnaEmpresa: "Active Wear", etiquetaMonto: "Otra" });
   });
