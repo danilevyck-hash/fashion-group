@@ -12,6 +12,8 @@ import {
   type ReclamoDePapel,
 } from "@/lib/reclamos/papel";
 import { fmtDate } from "@/lib/format";
+import { urlFotosReclamo } from "@/lib/reclamos/fotos-publicas";
+import { RECLAMOS_EXCEL_LINK_FOTOS_2026_12 } from "@/lib/ui/reclamos-2026-12";
 import {
   buildReportSheet,
   workbookFromSheets,
@@ -131,6 +133,19 @@ function buildResumenSheet(reclamos: ReclamoFull[]): XLSX.WorkSheet {
     rows,
     totals: ["TOTAL GENERAL", null, null, grandSub, grandImp, grandItbms, grandTotal, grandFotos],
   });
+
+  // 2-dic-2026 (Daniel): «# Fotos» también es el enlace firmado de la hoja de
+  // cada reclamo (misma `urlFotosReclamo`). La celda sigue siendo el NÚMERO N
+  // (filtra y suma); sin fotos, 0 y sin enlace. Fila 1 = encabezados, datos desde la 2.
+  if (RECLAMOS_EXCEL_LINK_FOTOS_2026_12) {
+    reclamos.forEach((rec, i) => {
+      if (!(rec.reclamo_fotos || []).length || !rec.id) return;
+      const cell = ws[XLSX.utils.encode_cell({ r: i + 1, c: 7 })] as XLSX.CellObject | undefined;
+      if (!cell) return;
+      cell.l = { Target: urlFotosReclamo(rec.id), Tooltip: "Abrir las fotos del reclamo" };
+      cell.s = { ...(cell.s || {}), font: { ...((cell.s as { font?: object } | undefined)?.font || {}), color: { rgb: "0563C1" }, underline: true } };
+    });
+  }
 
   return ws;
 }

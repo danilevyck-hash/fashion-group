@@ -143,7 +143,7 @@ describe("(1) el Excel lleva SOLO el link firmado de fotos, ni el de la factura 
       null,
     );
     const http = httpDelLibro(buf);
-    expect(http).toHaveLength(2);
+    expect(http).toHaveLength(4); // 2-dic-2026: Resumen + hoja de cada reclamo
     for (const u of http) expect(u).toMatch(SOLO_FOTOS);
     expect(http.some((u) => u.includes(rec1.id))).toBe(true);
     expect(http.some((u) => u.includes(rec2.id))).toBe(true);
