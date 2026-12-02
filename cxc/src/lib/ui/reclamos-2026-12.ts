@@ -9,6 +9,12 @@
  *  · `RECLAMOS_CC_FIJO_2026_12` — todo correo al proveedor sale con copia a
  *    daniel@ e info@fashiongr.com, sin repetir si ya van en «Para» o «CC»
  *    (`ccConCopiaFija` en `lib/reclamos/correo-proveedor.ts`).
+ *
+ *  · `RECLAMOS_SALUDO_Y_FOTOS_2026_12` (2-dic-2026) — al enviar, el servidor
+ *    rehace el saludo con `reclamo_contactos` y solo habla de «evidencia
+ *    fotográfica» si viaja una foto; los que van sin foto se nombran
+ *    (`mensajeAlEnviar`).
  */
 export const RECLAMOS_ZIP_2026_12 = true;
 export const RECLAMOS_CC_FIJO_2026_12 = true;
+export const RECLAMOS_SALUDO_Y_FOTOS_2026_12 = true;

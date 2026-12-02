@@ -42,6 +42,31 @@ export function mensajePorDefecto(count: number, empresa: string, contactoNombre
 }
 
 /**
+ * 🔴 EL SERVIDOR DEJA EL MENSAJE COMO DEBE SALIR (2-dic-2026, Daniel,
+ * `RECLAMOS_SALUDO_Y_FOTOS_2026_12`). El texto lo arma el navegador y una
+ * pestaña abierta desde antes de publicar sigue mandando el saludo viejo
+ * (con la barra «/a», 1-dic-2026). Por eso, al enviar:
+ *  · el renglón del saludo se rehace con `saludo()` y el contacto de
+ *    `reclamo_contactos` (el mismo de la pantalla);
+ *  · «con su evidencia fotográfica» sale SOLO si viaja al menos una foto, y
+ *    los reclamos que van sin foto se nombran («Sin fotos: …»).
+ */
+const RENGLON_SALUDO = /^\s*Estimad[oa]s?\b[^\n]*,[ \t]*(?=\n|$)/i;
+const FRASE_FOTOS = / con su evidencia fotográfica y el detalle en Excel/;
+
+export function mensajeAlEnviar(
+  message: string,
+  p: { contactoNombre?: string | null; para: readonly string[]; reclamos: readonly string[]; conFoto: ReadonlySet<string> },
+): string {
+  const nombre = (p.contactoNombre || "").trim() || "equipo";
+  let m = message.replace(RENGLON_SALUDO, `${saludo(p.contactoNombre, p.para.join(","))} ${nombre},`);
+  if (p.conFoto.size === 0) m = m.replace(FRASE_FOTOS, " con el detalle en Excel");
+  const sinFoto = p.reclamos.filter((n) => n && !p.conFoto.has(n));
+  if (p.conFoto.size > 0 && sinFoto.length > 0) m += `\n\nSin fotos: ${sinFoto.join(", ")}.`;
+  return m;
+}
+
+/**
  * 🔴 LA COPIA FIJA (1-dic-2026, Daniel, `RECLAMOS_CC_FIJO_2026_12`): todo
  * correo al proveedor lleva en copia a daniel@ e info@. Se suman a lo que se
  * escribió en «CC» y no se repiten si ya van en «Para» o en «CC» (sin

@@ -17,8 +17,8 @@ import {
   repartirAdjuntos,
 } from "@/lib/reclamos/adjuntos-plan";
 import { hoyPanama } from "@/lib/fecha-panama";
-import { ccConCopiaFija } from "@/lib/reclamos/correo-proveedor";
-import { RECLAMOS_CC_FIJO_2026_12 } from "@/lib/ui/reclamos-2026-12";
+import { ccConCopiaFija, mensajeAlEnviar } from "@/lib/reclamos/correo-proveedor";
+import { RECLAMOS_CC_FIJO_2026_12, RECLAMOS_SALUDO_Y_FOTOS_2026_12 } from "@/lib/ui/reclamos-2026-12";
 
 export const dynamic = "force-dynamic";
 // Bajar y achicar las fotos de un lote de reclamos toma más que armar un Excel.
@@ -169,7 +169,16 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
       omitidosTexto ? ` ${esc(omitidosTexto)}` : ""
     }</p>`;
 
-    const messageHtml = esc(message).replace(/\n/g, "<br>");
+    // 🔴 Saludo y frase de fotos los decide el servidor (2-dic-2026).
+    const mensaje = RECLAMOS_SALUDO_Y_FOTOS_2026_12
+      ? mensajeAlEnviar(message, {
+          contactoNombre: contacto?.nombre_contacto,
+          para: recipients,
+          reclamos: reclamos.map((r) => String(r.nro_reclamo || "")),
+          conFoto: new Set(incluidos.filter((a) => a.clase === "foto").map((a) => a.nroReclamo)),
+        })
+      : message;
+    const messageHtml = esc(mensaje).replace(/\n/g, "<br>");
 
     const html = `
       <div style="font-family:Arial,sans-serif;max-width:700px;margin:0 auto;color:#1a1a1a">
