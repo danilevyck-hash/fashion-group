@@ -64,6 +64,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { buildReclamoSheet } from "@/lib/excel-reclamo";
+import { buildBulkReclamosExcel } from "@/lib/reclamos/excel-bulk";
 import { signReclamoFotosToken, signGalleryToken } from "@/lib/marketing/gallery-token";
 import FotosReclamoPage from "@/app/reclamos/fotos/[id]/page";
 
@@ -93,6 +94,21 @@ describe("1 · el Excel", () => {
     const ws = buildReclamoSheet(rec, [], []);
     expect(links(ws)).toEqual([]);
     expect(JSON.stringify(ws)).not.toContain("Ver fotos");
+  });
+});
+
+describe("1b · la hoja Resumen", () => {
+  it("«# Fotos» es el mismo enlace firmado: con fotos link al número N, sin fotos 0 sin link", async () => {
+    const A = { ...rec, reclamo_fotos: [{ storage_path: "a" }, { storage_path: "b" }] };
+    const B = { ...rec, id: OTRO, nro_reclamo: "REC-2", reclamo_fotos: [] };
+    const buf = await buildBulkReclamosExcel([A, B] as unknown as Parameters<typeof buildBulkReclamosExcel>[0], "Fashion Wear", null);
+    const wb = XLSX.read(buf, { type: "buffer", cellStyles: true });
+    const ws = wb.Sheets["Resumen"];
+    expect(ws["H1"].v).toBe("# Fotos");
+    expect(ws["H2"].v).toBe(2);
+    expect(ws["H2"].l.Target.endsWith(`/reclamos/fotos/${ID}?t=${signReclamoFotosToken(ID)}`)).toBe(true);
+    expect(ws["H3"].v).toBe(0);
+    expect(ws["H3"].l).toBeUndefined();
   });
 });
 

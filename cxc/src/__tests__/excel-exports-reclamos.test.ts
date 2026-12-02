@@ -158,7 +158,11 @@ describe("buildBulkReclamosExcel (Resumen + hojas por reclamo)", () => {
     expect(resumen.D2?.z).toBe(MONEY_FMT);
 
     // 🔄 11-sep-2026 (tarde): el Resumen tampoco lleva un solo hipervínculo.
-    expect(linkTargets(resumen)).toEqual([]);
+    // 🔄 2-dic-2026: solo «# Fotos» del reclamo CON fotos (rec1) lleva el enlace.
+    const t = linkTargets(resumen);
+    expect(t).toHaveLength(1);
+    expect(t[0]).toContain(`/reclamos/fotos/${rec1.id}?t=`);
+    expect(resumen.H2?.l?.Target).toBe(t[0]);
   });
 
   it("con 1 solo reclamo no genera hoja Resumen", async () => {
