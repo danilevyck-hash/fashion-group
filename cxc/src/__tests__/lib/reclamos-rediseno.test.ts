@@ -69,7 +69,7 @@ describe("🔴 «joystep quítalo» — y la lista se DERIVA, nunca se escribe a
   // de `EMPRESAS` menos una resta escrita con su cita, y que el rótulo de la
   // empresa sin historia siga existiendo.
   it("la lista se DERIVA de EMPRESAS menos los retirados", () => {
-    expect([...EMPRESAS_SIN_TARJETA].sort()).toEqual(["Active Wear", "Joystep"]);
+    expect([...EMPRESAS_SIN_TARJETA].sort()).toEqual(["Joystep"]);
     expect(EMPRESAS_CON_RECLAMOS).toEqual(EMPRESAS.filter((e) => !EMPRESAS_SIN_TARJETA.includes(e)));
     expect(EMPRESAS_CON_RECLAMOS).not.toContain("Joystep");
     expect(TODAVIA_SIN_RECLAMOS).toBe("Todavía sin reclamos");
@@ -177,9 +177,8 @@ describe("🔴 la portada: tres números, tarjetas por plata, el contacto real",
   // `components/reclamos-portada-al-frente.test.tsx`.
   it("las tarjetas van ORDENADAS POR PLATA, sin las empresas retiradas", () => {
     const t = tarjetasPorEmpresa(reclamos, contactos, HOY);
-    expect(t.map((x) => x.empresa)).toEqual(["Fashion Shoes", "Fashion Wear", "Vistana International", "Active Shoes"]);
+    expect(t.map((x) => x.empresa)).toEqual(["Fashion Shoes", "Fashion Wear", "Vistana International", "Active Shoes", "Active Wear"]);
     expect(t.find((x) => x.empresa === "Joystep")).toBeUndefined();
-    expect(t.find((x) => x.empresa === "Active Wear")).toBeUndefined();
   });
   it("🩸 el contacto sale de nombre_contacto (la tarjeta leía `nombre`, que no existe)", () => {
     const t = tarjetasPorEmpresa(reclamos, contactos, HOY);

@@ -214,7 +214,7 @@ Las reglas VIGENTES, en una o dos líneas cada una. 🔴 **Este archivo tiene qu
 - 🔴 **El papel (PDF y Excel) sale de UN solo módulo**, `papel.ts`: **Reclamo N° + fecha de la FACTURA** (sin ella, la del reclamo, **nunca «hoy»**) y **columnas vacías sin dibujar**. ⚠️ **El género viaja EN INGLÉS**, por el CHECK.
 - 🔴 **UN SOLO CORTE DE «VIEJO»: 120 días** (`DIAS_RECLAMO_VIEJO`), que leen la portada **y** el **aviso SEMANAL por 📊 NEGOCIO** (`/api/cron/reclamos-viejos`, **lunes 14:00 UTC**); sin ninguno **no manda nada**.
 - 🔴 **El cobro abre con el TOTAL puesto y editable** y el N° de nota de crédito **se pliega**; **el aire entre columnas sale de UNA constante** (`tabla-renglones.ts`) y **la talla se guarda RECORTADA**.
-- 🩸 **Active Wear y Joystep salieron de la portada Y del formulario** (`EMPRESAS_SIN_TARJETA`); `EMPRESAS_MAP` no se toca. 🩸 Retiradas `[id]/en-proceso` (el VALOR sigue en la base) y `/api/reclamos/motivos`.
+- 🩸 **Joystep salió de la portada Y del formulario** (`EMPRESAS_SIN_TARJETA`); Active Wear volvió el 2-dic-2026; `EMPRESAS_MAP` no se toca. 🩸 Retiradas `[id]/en-proceso` (el VALOR sigue en la base) y `/api/reclamos/motivos`.
 - 🔑 **LA FECHA DE LA FACTURA ES LA QUE HAY, SIN ASTERISCOS**: el backfill ya no tiene trabajo y casi ningún vivo tiene PDF. ⚠️ Al crear, la factura y la fecha son obligatorias.
 
 - 📄 **Lo del 24-sep-2026** («cobrado», la factura como foto, el celular): verbatim en el postmortem › «Lo que decía CLAUDE.md hasta el 8-oct-2026».

@@ -426,3 +426,8 @@ Deslizar a la izquierda elimina con «Deshacer» 5 s (admin; el mismo soft delet
 - 🔴 **Copia fija (`RECLAMOS_CC_FIJO_2026_12`, prendido)**: todo correo al proveedor (`send-zip`, la única ruta que le escribe) lleva en CC a daniel@ e info@fashiongr.com, sin repetir si ya van en «Para» o «CC» (`ccConCopiaFija`).
 - 🔴 **«Estimado», nunca «Estimado/a», «Estimado(a)» ni «Estimada»** en ningún texto del sistema (Daniel, 1-dic-2026). Candado `saludo-estimado.test.ts`.
 - Candados `reclamos-zip-y-copia.test.ts` · `saludo-estimado.test.ts`.
+
+
+## 2-dic-2026 — Active Wear vuelve a Reclamos
+
+- Daniel aprobó volver a poner Active Wear en la portada y el formulario (el reclamo AW-2026-0001, creado ese día, no se veía). Se sacó de `EMPRESAS_SIN_TARJETA`; queda solo Joystep. `EMPRESAS_MAP` no cambió. Candados: `reclamos-portada-al-frente` · `reclamos-rediseno`.
