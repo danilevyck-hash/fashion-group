@@ -3678,3 +3678,11 @@ Daniel (1-dic-2026) eligió la opción 1: reintento automático.
 - Lo manda el siguiente cron de Switch (`respuestaSiSwitchEnPausa` → `enviarPedidosEnEspera`), no antes de 2 min (`ESPERA_MIN_REINTENTO_MS`), por el MISMO motor y el MISMO at-most-once.
 - Tope `MAX_REINTENTOS_POR_SESION` = 3; después, `error` + 🔧 SISTEMA como siempre. Un `dry` no encola. Interruptor `REINTENTO_POR_SESION_2026_12` (prendido). Candado `catalogo-reintento-por-sesion`.
 
+## 2-dic-2026 · autoguardado
+
+🩸 **El detalle del pedido se guardaba solo al abrirlo.** El autoguardado (2 s) de `PedidoDetalleClient` miraba `[items, clientName]` y se saltaba solo la PRIMERA pasada (`changeCount <= 1`): los renglones que llegaban del servidor al cargar contaban como «cambio», y a los 2 s salía un PUT sin que nadie tocara nada. El servidor borraba y reinsertaba los renglones, movía `updated_at` y la pantalla mostraba en ámbar «Editado después de confirmar». Medido el 2-dic-2026: 5 de 105 pedidos en 60 días. Daniel lo aprobó el 2-dic-2026 («Si»). Rehecho sobre main: la PR #805 (16-nov) quedó en conflicto y se cerró.
+
+- **El arreglo, en la causa**: el componente guarda la **firma de lo que el servidor ya tiene** (`enServidor`: cliente + renglones, al cargar y tras cada guardado exitoso, con lo que se mandó) y el autoguardado solo corre si la pantalla difiere. Cargar o recargar nunca dispara un guardado; cantidad, precio, renglón o cliente sí. Un solo componente para las cuatro marcas.
+- **Interruptor** `PEDIDO_AUTOGUARDADO_SOLO_SI_CAMBIA_2026_12` (`src/lib/ui/pedido-autoguardado-2026-12.ts`, prendido; `false` = lo de antes). El servidor y lo que se guarda no cambian. No se corrigió ningún dato.
+- Candado: `src/__tests__/components/pedido-autoguardado-solo-si-cambia.test.tsx` (con el interruptor apagado falla: abrir y esperar 2,6 s mandaba un PUT).
+

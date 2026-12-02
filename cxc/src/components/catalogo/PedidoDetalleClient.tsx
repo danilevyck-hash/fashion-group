@@ -61,6 +61,7 @@ import { CATALOGOS_APPLE_2026_10_B } from "@/lib/catalogo/catalogos-2026-10-b";
 import { TECLADO_DECIMAL, TECLADO_ENTERO } from "@/lib/ui/iphone-2026-11";
 import { hoyPanama } from "@/lib/fecha-panama";
 import { COMPROBANTE_EXCEL_2026_11 } from "@/lib/ui/comprobante-excel-2026-11";
+import { PEDIDO_AUTOGUARDADO_SOLO_SI_CAMBIA_2026_12 } from "@/lib/ui/pedido-autoguardado-2026-12";
 
 interface OrderItem { id?: string; product_id: string; sku: string; name: string; image_url: string; quantity: number; unit_price: number; category?: string;
   /** Precio de lista del catálogo (`<marca>_products.price`, sincronizado de
@@ -203,6 +204,10 @@ export default function PedidoDetalleClient({ marca }: { marca: MarcaUiKey }) {
   // mande datos viejos por culpa de closures de un render anterior.
   const itemsRef = useRef<OrderItem[]>([]);
   const clientNameRef = useRef("");
+  // Firma de lo que el SERVIDOR ya tiene (cliente + renglones), al cargar y tras
+  // cada guardado. El autoguardado solo corre si la pantalla difiere (2-dic-2026).
+  const enServidor = useRef<string | null>(null);
+  const firmaEditable = (its: OrderItem[], nombre: string) => JSON.stringify({ client_name: nombre, items: its });
 
   // Escape cierra los dos modales de Switch igual que el clic fuera, con el
   // MISMO guard: mientras hay algo en vuelo no se puede cerrar. Escape nunca
@@ -232,7 +237,9 @@ export default function PedidoDetalleClient({ marca }: { marca: MarcaUiKey }) {
             router.push(theme.catalogoHref); return;
           }
         }
-        setOrder(d); setItems(sortItems((d[theme.itemsField] as OrderItem[]) || [])); setClientName(d.client_name || "");
+        const itemsCargados = sortItems((d[theme.itemsField] as OrderItem[]) || []);
+        enServidor.current = firmaEditable(itemsCargados, d.client_name || "");
+        setOrder(d); setItems(itemsCargados); setClientName(d.client_name || "");
         setReemplazadoPor(d.reemplazado_por || null); setPedidoOriginal(d.original || null);
         if (d.client_email) setClientEmail(d.client_email);
         // Estado del envío a Switch (quien arma pedidos — el vendedor también
@@ -382,7 +389,10 @@ export default function PedidoDetalleClient({ marca }: { marca: MarcaUiKey }) {
     changeCount.current++;
     // Editar funciona en cualquier estado (incluso confirmado). El PUT no
     // manda status, asi que el pedido NO cambia de estado al guardar.
-    if (changeCount.current <= 1 || !order || switchLockRef.current) return;
+    if (!order || switchLockRef.current) return;
+    if (PEDIDO_AUTOGUARDADO_SOLO_SI_CAMBIA_2026_12
+      ? firmaEditable(items, clientName) === enServidor.current
+      : changeCount.current <= 1) return;
     setAutoSaveStatus("dirty");
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = setTimeout(() => { performSave(); }, 2000);
@@ -405,10 +415,11 @@ export default function PedidoDetalleClient({ marca }: { marca: MarcaUiKey }) {
     saveInFlight.current = true;
     setAutoSaveStatus("saving");
     let guardado = false;
+    const enviado = firmaEditable(itemsRef.current, clientNameRef.current);
     try {
       const res = await fetch(`${theme.api}/orders/${id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client_name: clientNameRef.current, items: itemsRef.current }),
+        body: enviado,
       });
       // El server respondio pero con error (ej. 500): NO mostrar "Guardado".
       // Marcamos error visible para que el vendedor reintente y no crea que
@@ -424,6 +435,7 @@ export default function PedidoDetalleClient({ marca }: { marca: MarcaUiKey }) {
         showToast("No se pudo guardar. Revisa tu conexión e intenta de nuevo.");
       } else {
         const now = new Date().toISOString();
+        enServidor.current = enviado;
         setAutoSaveStatus("saved");
         setLastSavedAt(now);
         guardado = true;
