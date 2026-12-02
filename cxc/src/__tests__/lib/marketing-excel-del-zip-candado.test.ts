@@ -23,6 +23,10 @@
 // se llama «00 · Resumen de gastos · <Marca>.xlsx» (va primero). El cerrado
 // (antes del 1-dic) no movió un monto.
 //
+// 🔄 2-dic-2026 (`MKT_ENLACES_COMO_EL_ZIP_2026_12`): «Ver todas las fotos» y
+// «Ver todas las facturas» llevan `&m=<marca>&p=<período>` para abrir lo mismo
+// que trae el ZIP. Solo cambió el final de esos enlaces; ningún monto.
+//
 // Y el número: lo que dice la pantalla nueva (`resumenesDeCobro`) es el total
 // del Excel, al centavo.
 // ============================================================================

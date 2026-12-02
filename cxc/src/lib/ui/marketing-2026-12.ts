@@ -85,3 +85,23 @@ export function rutaComprobanteZip(carpeta: string, archivo: string): string {
 export function rutaFotoZip(carpeta: string, archivo: string): string {
   return MKT_ZIP_PLANO_2026_12 ? `${carpeta}/${archivo}` : `${carpeta}/fotos/${archivo}`;
 }
+
+/**
+ * 🔴 LOS ENLACES DEL EXCEL ABREN LO MISMO QUE TRAE EL ZIP (2-dic-2026). «Ver
+ * todas las fotos (1)» de Nova Lux (D-170) abría «0 fotos»: la galería y el PDF
+ * de «Ver todas las facturas» solo buscaban lo que cuelga de un PROYECTO, y el
+ * gasto nuevo nace sin proyecto (foto de instalación pegada a la factura, foto
+ * de la tienda). Ahora el enlace lleva la marca y el período (`&m=…&p=…`) y la
+ * página lee con la MISMA preparación del ZIP (`papelesDelClienteEnElCobro`);
+ * un enlace viejo, sin marca, lee todo lo del cliente con las reglas del ZIP.
+ * `false` = lo de antes.
+ */
+export const MKT_ENLACES_COMO_EL_ZIP_2026_12 = true;
+
+/**
+ * 🔴 LA COLUMNA DE LA EMPRESA DICE SU NOMBRE (2-dic-2026, Daniel). Cuando la
+ * unidad se llama igual que la empresa, el Excel decía «No recuperable» · «A
+ * cobrar»; ahora dice «Active Shoes» · «A cobrar». Solo el rótulo; ningún
+ * número cambia. `false` = «No recuperable».
+ */
+export const MKT_COLUMNA_CON_NOMBRE_DE_EMPRESA_2026_12 = true;

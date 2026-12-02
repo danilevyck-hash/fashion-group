@@ -89,7 +89,12 @@ import { MARKETING_FOTOS_CON_PERIODO } from "./fotos-periodo";
 import type { ResultadoPg } from "./columnas-opcionales";
 import { ZIP_E_IMPULSADORAS_NUEVO } from "./zip-e-impulsadoras";
 import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
-import { rutaComprobanteZip, rutaFotoZip } from "@/lib/ui/marketing-2026-12";
+import {
+  MKT_COLUMNA_CON_NOMBRE_DE_EMPRESA_2026_12,
+  MKT_ENLACES_COMO_EL_ZIP_2026_12,
+  rutaComprobanteZip,
+  rutaFotoZip,
+} from "@/lib/ui/marketing-2026-12";
 import { buildComprobantePagoPdf, nombreArchivoComprobantePago, numeroComprobantePago, type DatosComprobantePago } from "./comprobante-pago";
 import { cargarComprobantesPago } from "./comprobante-pago-server";
 import {
@@ -252,7 +257,7 @@ interface MarcaFila {
   codigo: string | null;
   empresa_codigo: string | null;
 }
-interface AdjuntoFila {
+export interface AdjuntoFila {
   id: string;
   tipo: string;
   factura_id: string | null;
@@ -562,7 +567,7 @@ function limpiarParaLaMarca(gastos: ReadonlyArray<GastoDeMarca>): GastoDeMarca[]
  * La precedencia es la MISMA que ya usa el reporte por tienda
  * (`reportes.ts`: `fila.tienda_codigo ?? p?.tienda_codigo`).
  */
-function codigoDeTiendaDelGasto(
+export function codigoDeTiendaDelGasto(
   fila: { tienda_codigo?: string | null },
   p: ProyectoFila | undefined,
 ): string | null {
@@ -1502,7 +1507,8 @@ function subtituloDescarga(prep: PrepDescarga): string {
 /**
  * Los encabezados de dinero del Excel C2. 🔴 Desde que la unidad se llama como
  * la empresa (1-dic-2026), «Fashion Wear · Fashion Wear» no dice nada: si los
- * dos nombres coinciden van «No recuperable» · «A cobrar».
+ * dos nombres coinciden van «<empresa>» · «A cobrar» (2-dic-2026, Daniel: la
+ * columna dice SIEMPRE quién paga; con el interruptor apagado, «No recuperable»).
  */
 export function encabezadosC2(
   empresaNombre: string | undefined,
@@ -1510,9 +1516,72 @@ export function encabezadosC2(
 ): { columnaEmpresa: string | undefined; etiquetaMonto: string } {
   if (!empresaNombre) return { columnaEmpresa: undefined, etiquetaMonto: COL_TOTAL_MARCA };
   if (norm(empresaNombre) === norm(marcaNombre)) {
-    return { columnaEmpresa: "No recuperable", etiquetaMonto: "A cobrar" };
+    return {
+      columnaEmpresa: MKT_COLUMNA_CON_NOMBRE_DE_EMPRESA_2026_12 ? empresaNombre : "No recuperable",
+      etiquetaMonto: "A cobrar",
+    };
   }
   return { columnaEmpresa: empresaNombre, etiquetaMonto: marcaNombre };
+}
+
+/**
+ * 🔴 2-dic-2026 (`MKT_ENLACES_COMO_EL_ZIP_2026_12`): la marca y el período que
+ * viajan en «Ver todas las fotos» y «Ver todas las facturas», para que la
+ * página abra lo MISMO que trae el ZIP. `undefined` = el enlace de antes.
+ */
+function queryDelCobro(prep: PrepDescarga): string | undefined {
+  if (!MKT_ENLACES_COMO_EL_ZIP_2026_12) return undefined;
+  const m = `m=${encodeURIComponent(prep.codigo)}`;
+  return prep.periodo ? `${m}&p=${encodeURIComponent(String(prep.periodo.id))}` : m;
+}
+
+/** Lo de UN cliente dentro de un cobro: sus fotos y sus facturas, como en el ZIP. */
+export interface PapelesDelCliente {
+  fotos: AdjuntoFila[];
+  /** Facturas del cliente en el orden del Excel (por fecha). */
+  facturaIds: string[];
+}
+
+/**
+ * PURA: de la preparación del ZIP, lo que es de `codigo` — las MISMAS fotos de
+ * su carpeta y las MISMAS facturas de su hoja.
+ */
+export function papelesDeLaPreparacion(
+  gastos: ReadonlyArray<Pick<GastoDeMarca, "tipo" | "documentoId" | "carpeta" | "clienteCodigo">>,
+  fotosPorCarpeta: ReadonlyMap<string, ReadonlyArray<AdjuntoFila>>,
+  codigo: string,
+): PapelesDelCliente {
+  const cod = txt(codigo).toUpperCase();
+  const mios = gastos.filter((g) => txt(g.clienteCodigo).toUpperCase() === cod);
+  const fotos: AdjuntoFila[] = [];
+  const vistas = new Set<string>();
+  for (const carpeta of new Set(mios.map((g) => g.carpeta))) {
+    for (const a of fotosPorCarpeta.get(carpeta) ?? []) {
+      if (vistas.has(a.id)) continue;
+      vistas.add(a.id);
+      fotos.push(a);
+    }
+  }
+  const facturaIds = mios.filter((g) => g.tipo === "factura" && g.documentoId).map((g) => g.documentoId!);
+  return { fotos, facturaIds };
+}
+
+/**
+ * Lo que el ZIP de ESE cobro trae del cliente, leído con la MISMA preparación.
+ * `null` = no se pudo preparar (marca sin gasto, período que no existe…): quien
+ * llama cae a lo de siempre.
+ */
+export async function papelesDelClienteEnElCobro(
+  op: ZipMarcaOpciones,
+  codigo: string,
+): Promise<PapelesDelCliente | null> {
+  try {
+    const prep = await prepararDescarga(op);
+    return papelesDeLaPreparacion(prep.gastos, prep.fotosPorCarpeta, codigo);
+  } catch (e) {
+    console.error("[zip-marca] papeles del cliente:", e instanceof Error ? e.message : String(e));
+    return null;
+  }
 }
 
 /**
@@ -1536,6 +1605,7 @@ function armarWorkbookDescarga(prep: PrepDescarga): Buffer {
     columnaEmpresa,
     conItbms: prep.sinItbms === true,
     sinColumnasDeMarca: true,
+    galeriaQuery: queryDelCobro(prep),
     titulo: `FASHION GROUP — ${prep.marcaNombre}`,
     subtitulo: subtituloDescarga(prep),
   });
