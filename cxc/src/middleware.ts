@@ -64,6 +64,10 @@ const PUBLIC_PREFIXES = [
   // 11-sep-2026 con el último link que la citaba (Daniel: *«sin links»*): las
   // fotos viajan adjuntas al correo y se miran en la página del reclamo, con
   // sesión. Nada la puede volver a abrir sin pasar por acá.
+  // 2-dic-2026 (Daniel: «prefiero link de foto como Marketing»): vuelve un
+  // enlace «Ver fotos (N)» en el Excel, por una ruta y una firma NUEVAS, así
+  // que los enlaces viejos de la galería siguen muertos.
+  "/reclamos/fotos/",               // fotos de UN reclamo para el proveedor (token HMAC)
   "/pedido-reebok/",                // public order view page (no auth)
   "/api/catalogo/reebok/pedido-publico", // public order API (no auth)
   "/pedido-joybees/",               // Joybees public order view page (no auth)

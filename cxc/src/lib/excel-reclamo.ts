@@ -24,6 +24,13 @@
 // y las fotos se bajan desde la página del reclamo —«Descargar › Factura del
 // proveedor» y las fotos ahí mismo— y viajan ADJUNTAS al correo del proveedor.
 // Con eso la galería pública se quedó sin un solo lector y se retiró.
+//
+// 🔄 2-dic-2026 — VUELVE UN SOLO LINK, EL DE LAS FOTOS. Daniel, textual:
+// *«prefiero link de foto como Marketing… no es que entran al sistema, es como
+// catálogo público»*. «Ver fotos (N)» abre `/reclamos/fotos/<id>` con firma
+// HMAC del reclamo, igual que «Ver todas las fotos» de Marketing; el bucket
+// sigue privado (la página firma 1 h en cada visita). La factura sigue sin
+// link. Interruptor `RECLAMOS_EXCEL_LINK_FOTOS_2026_12`.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import XLSX from "xlsx-js-style";
@@ -44,6 +51,8 @@ import {
   type ReclamoDePapel,
 } from "@/lib/reclamos/papel";
 import { addr, makeCellStyles, CASA_PALETTE, MONEY_FMT } from "@/lib/excel-export";
+import { urlFotosReclamo } from "@/lib/reclamos/fotos-publicas";
+import { RECLAMOS_EXCEL_LINK_FOTOS_2026_12 } from "@/lib/ui/reclamos-2026-12";
 
 interface ReclamoFoto {
   url?: string;
@@ -70,10 +79,8 @@ export interface OpcionesHojaReclamo {
 export function buildReclamoSheet(
   rec: Record<string, unknown>,
   items: Record<string, unknown>[],
-  // Las fotos ya NO se dibujan (no hay link que poner). Se conserva en la firma
-  // porque la pasan las tres rutas que arman este Excel, y sacarla del
-  // parámetro no compra nada.
-  _fotos: ReclamoFoto[] = [],
+  // Solo se cuentan: con fotos y con id, la hoja lleva «Ver fotos (N)».
+  fotos: ReclamoFoto[] = [],
   opts: OpcionesHojaReclamo = {},
 ): XLSX.WorkSheet {
   const nroReclamo = String(rec.nro_reclamo || "");
@@ -234,6 +241,20 @@ export function buildReclamoSheet(
   // firmada por un año y otro a la galería pública de fotos. Se retiró el
   // 11-sep-2026 (Daniel: *«sin links»*) y con ella la galería entera: no hay
   // una versión de este Excel que los lleve.
+  // 2-dic-2026: vuelve SOLO el de las fotos (ver la cabecera del archivo).
+  const reclamoId = String(rec.id || "");
+  if (RECLAMOS_EXCEL_LINK_FOTOS_2026_12 && fotos.length > 0 && reclamoId) {
+    ws[addr(r, 0)] = { v: "", t: "s", s: { fill: { fgColor: { rgb: "FFFFFF" } } } };
+    h[r] = 8; r++;
+    const texto = `Ver fotos (${fotos.length})`;
+    ws[addr(r, 0)] = mLbl("Fotos");
+    ws[addr(r, 1)] = {
+      v: texto, t: "s",
+      s: { font: { sz: 10, color: { rgb: "0563C1" }, underline: true, name: "Calibri" }, fill: { fgColor: { rgb: VAL_BG } }, alignment: { horizontal: "left" } },
+      l: { Target: urlFotosReclamo(reclamoId), Tooltip: "Abrir las fotos del reclamo" },
+    } as unknown as XLSX.CellObject;
+    h[r] = 18; r++;
+  }
 
   ws["!ref"] = `A1:${XLSX.utils.encode_col(CMAX)}${r}`;
   ws["!merges"] = merges;

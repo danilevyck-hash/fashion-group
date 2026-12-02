@@ -98,3 +98,19 @@ export function verifyComprobantePagoToken(
 ): boolean {
   return verificar("comprobante-pago", facturaId, token);
 }
+
+/**
+ * Fotos de UN reclamo para el proveedor (2-dic-2026). El sujeto es el ID DEL
+ * RECLAMO: el enlace de uno no abre los demás. Ruta nueva (`/reclamos/fotos/`)
+ * y namespace nuevo: los enlaces de la galería retirada el 11-sep siguen muertos.
+ */
+export function signReclamoFotosToken(reclamoId: string): string {
+  return firmar("reclamo-fotos", reclamoId, requireSecret());
+}
+
+export function verifyReclamoFotosToken(
+  reclamoId: string,
+  token: string | undefined | null,
+): boolean {
+  return verificar("reclamo-fotos", reclamoId, token);
+}

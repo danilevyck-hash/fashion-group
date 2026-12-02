@@ -461,3 +461,12 @@ Deslizar a la izquierda elimina con «Deshacer» 5 s (admin; el mismo soft delet
 - Las pantallas no cambian: siguen contando solo lo que nos deben, como arriba.
 - Medido (solo lectura, `scripts/_medir-sobrantes.ts`): Vistana TOTAL A ACREDITAR $970,11 (el código suma cada reclamo sin redondear y redondea al final) y sobrante $553,04 (REC-2026-0026 $443,32 · REC-2026-0020 $109,72); Fashion Wear $3.808,36 y sobrante $169,72 (REC-2026-0021).
 - Candado `reclamos-sin-sobrantes.test.ts`: mixto + 100 % sobrante en el correo (total exacto, tabla aparte, la línea, los dos «reclamados»), todo sobrante = $0 y se manda, Excel (Resumen, hoja «Sobrante», hoja del reclamo) y PDF. Falla con el interruptor apagado.
+
+## 2-dic-2026 · link de fotos
+
+- Daniel: *«prefiero link de foto como Marketing… no es que entran al sistema, es como catálogo público»*. REEMPLAZA, solo para las fotos, el *«sin links»* del 11-sep-2026: la factura sigue sin link.
+- 🔴 **`RECLAMOS_EXCEL_LINK_FOTOS_2026_12` (prendido, `lib/ui/reclamos-2026-12.ts`; `false` = el Excel sin links)**. La hoja de cada reclamo con fotos (Descargar Excel, el de un reclamo, el del ZIP y el adjunto al correo, individual y por empresa: todos pasan por `buildReclamoSheet`) lleva al pie «Fotos · Ver fotos (N)»; sin fotos, nada. El Resumen no cambia («# Fotos» sigue siendo un número).
+- El enlace (`urlFotosReclamo`, `lib/reclamos/fotos-publicas.ts`) va a `/reclamos/fotos/<id>?t=<HMAC>`: firma de `gallery-token.ts` (el mismo mecanismo que la galería de Marketing) con namespace propio `reclamo-fotos` atado al ID del reclamo. Ruta y namespace NUEVOS: los enlaces de la galería retirada (`/reclamos/galeria/`) siguen muertos y su candado se quedó.
+- La página es pública en el middleware (`/reclamos/fotos/`), solo lee y reusa la vista de Marketing (`GaleriaView`): título «Reclamo N.º · Empresa» y las fotos, nada de montos. Sin firma válida, o con un reclamo borrado, contesta **404**. El bucket `reclamo-fotos` sigue PRIVADO: cada visita firma las fotos con 1 h (`fotos-publicas-leer.ts`).
+- Medido en producción (solo lectura): 5 de 34 reclamos vivos tienen fotos (14 fotos); 4 de ellos siguen abiertos.
+- Candados: `reclamos-excel-link-fotos.test.ts` (enlace con fotos y nada sin fotos; firma mala, ajena o de Marketing → 404; firma buena → solo ese reclamo). `reclamos-correo-adjuntos`, `reclamos-papel` y `excel-exports-reclamos` pasaron de «ni un `http`» a «el único `http` es el de las fotos», con nota.
