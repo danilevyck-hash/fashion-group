@@ -92,6 +92,7 @@ import { MKT_IMPULSADORAS_2026_11 } from "@/lib/ui/mkt-impulsadoras-2026-11";
 import {
   MKT_COLUMNA_CON_NOMBRE_DE_EMPRESA_2026_12,
   MKT_ENLACES_COMO_EL_ZIP_2026_12,
+  aCobrarConProveedor,
   rutaComprobanteZip,
   rutaFotoZip,
 } from "@/lib/ui/marketing-2026-12";
@@ -704,6 +705,8 @@ interface PrepDescarga {
    * `mk_marcas.empresa_codigo`. `undefined` = Multifashion: una sola columna.
    */
   empresaNombre?: string;
+  /** `mk_marcas.empresa_codigo`: de aquí sale el proveedor al que se cobra. */
+  empresaCodigo?: string;
   /** `null` = Multifashion: tienda propia, sin períodos. */
   periodo: PeriodoDeMarca | null;
   usarCongelado: boolean;
@@ -1080,6 +1083,7 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
       codigo: marca,
       marcaNombre,
       empresaNombre: encabezadoDeLaEmpresa(marcaFila?.empresa_codigo),
+      empresaCodigo: marcaFila?.empresa_codigo ?? undefined,
       periodo,
       usarCongelado,
       lineasSinMarca: usarCongelado ? lineasSinMarca : 0,
@@ -1112,6 +1116,7 @@ async function prepararDescargaDeMarca(op: ZipMarcaOpciones, ctx: CtxPreparacion
     codigo: marca,
     marcaNombre,
     empresaNombre: encabezadoDeLaEmpresa(marcaFila?.empresa_codigo),
+    empresaCodigo: marcaFila?.empresa_codigo ?? undefined,
     periodo,
     usarCongelado,
     lineasSinMarca: usarCongelado ? lineasSinMarca : 0,
@@ -1513,12 +1518,13 @@ function subtituloDescarga(prep: PrepDescarga): string {
 export function encabezadosC2(
   empresaNombre: string | undefined,
   marcaNombre: string,
+  empresaCodigo?: string,
 ): { columnaEmpresa: string | undefined; etiquetaMonto: string } {
   if (!empresaNombre) return { columnaEmpresa: undefined, etiquetaMonto: COL_TOTAL_MARCA };
   if (norm(empresaNombre) === norm(marcaNombre)) {
     return {
       columnaEmpresa: MKT_COLUMNA_CON_NOMBRE_DE_EMPRESA_2026_12 ? empresaNombre : "No recuperable",
-      etiquetaMonto: "A cobrar",
+      etiquetaMonto: aCobrarConProveedor(empresaCodigo),
     };
   }
   return { columnaEmpresa: empresaNombre, etiquetaMonto: marcaNombre };
@@ -1598,7 +1604,7 @@ function armarWorkbookDescarga(prep: PrepDescarga): Buffer {
     marcaCodigo: prep.codigo,
     marcaNombre: prep.marcaNombre,
   });
-  const { columnaEmpresa, etiquetaMonto } = encabezadosC2(prep.empresaNombre, prep.marcaNombre);
+  const { columnaEmpresa, etiquetaMonto } = encabezadosC2(prep.empresaNombre, prep.marcaNombre, prep.empresaCodigo);
   const wb = buildResumenGastosWorkbook(clientes, {
     // 🔴 Formato C2 (Daniel, 8-oct-2026): Monto · <empresa> · <marca>.
     etiquetaMonto,

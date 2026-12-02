@@ -105,3 +105,27 @@ export const MKT_ENLACES_COMO_EL_ZIP_2026_12 = true;
  * número cambia. `false` = «No recuperable».
  */
 export const MKT_COLUMNA_CON_NOMBRE_DE_EMPRESA_2026_12 = true;
+
+/**
+ * 🔴 «A COBRAR» DICE A QUIÉN SE LE COBRA (2-dic-2026, Daniel): en el Excel del
+ * ZIP, la columna de al lado del nombre de la empresa lleva el PROVEEDOR de
+ * Switch al que se cobra, p. ej. «Active Shoes» · «Latin Fitness Group». Lista
+ * escrita a mano por `mk_marcas.empresa_codigo`; la empresa que no está se
+ * queda en «A cobrar». Solo el rótulo; ningún número cambia. `false` = «A cobrar».
+ */
+export const MKT_A_COBRAR_CON_PROVEEDOR_2026_12 = true;
+
+export const PROVEEDOR_A_COBRAR_POR_EMPRESA: Readonly<Record<string, string>> = {
+  fashion_wear: "American Fashion Wear, SA",
+  fashion_shoes: "American Fashion Wear, SA",
+  vistana: "American Designer Fashion",
+  active_shoes: "Latin Fitness Group",
+  active_wear: "American Unique Brands SA",
+  joystep: "JCBBRANDS",
+};
+
+/** El rótulo de la columna de lo que se le cobra a la marca. */
+export function aCobrarConProveedor(empresaCodigo: string | null | undefined): string {
+  if (!MKT_A_COBRAR_CON_PROVEEDOR_2026_12) return "A cobrar";
+  return PROVEEDOR_A_COBRAR_POR_EMPRESA[String(empresaCodigo ?? "").trim().toLowerCase()] ?? "A cobrar";
+}
