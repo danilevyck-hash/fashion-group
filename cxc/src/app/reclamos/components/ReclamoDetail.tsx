@@ -20,6 +20,7 @@ import { FALTA_FECHA_FACTURA } from "@/lib/reclamos/orden";
 import { filaRepetida } from "@/lib/reclamos/lineas-factura";
 import { AIRE_ENTRE_COLUMNAS } from "@/lib/reclamos/tabla-renglones";
 import { motivoEnPantalla, notaEnPantalla, seDiceCreadoEl } from "@/lib/reclamos/texto";
+import { esSobrante, separarMontos } from "@/lib/reclamos/sobrante";
 import { CHIP_COBRADO, MARCAR_COBRADO } from "@/lib/reclamos/rotulos";
 import EnviarProveedorModal from "./EnviarProveedorModal";
 import OverflowMenu from "@/components/ui/OverflowMenu";
@@ -203,6 +204,8 @@ export default function ReclamoDetail({
   const totalsSub = editMode ? calcSub(editItems) : sub;
   const totalsEmpresa = editMode ? editEmpresa : current.empresa;
   const totalsTax = reclamoTaxes(totalsEmpresa, totalsSub);
+  // El sobrante se ve aparte: lo debemos nosotros y no suma al total (2-dic-2026).
+  const totalsSobrante = separarMontos(editMode ? editItems : items).sobrante;
   const dias = diasDesde(current.fecha_factura, hoyPanama());
   const pendiente = esPendiente(current);
   // Las columnas vacías no se dibujan (Género, Factura y PO cuando ninguna fila las trae).
@@ -607,8 +610,8 @@ export default function ReclamoDetail({
                           {conGenero && <td className="py-2 text-gray-500">{generoLabel(item.genero) || "—"}</td>}
                           <td className="py-2 text-right tabular-nums">{Number(item.cantidad) || 0}</td>
                           <td className="py-2 text-right tabular-nums">${fmt(item.precio_unitario)}</td>
-                          <td className="py-2 text-right tabular-nums font-medium">${fmt((Number(item.cantidad) || 0) * (Number(item.precio_unitario) || 0))}</td>
-                          <td className="py-2 text-gray-500">{motivoEnPantalla(item.motivo)}</td>
+                          <td className={`py-2 text-right tabular-nums ${esSobrante(item) ? "text-gray-400" : "font-medium"}`}>${fmt((Number(item.cantidad) || 0) * (Number(item.precio_unitario) || 0))}</td>
+                          <td className={esSobrante(item) ? "py-2 text-gray-400" : "py-2 text-gray-500"}>{esSobrante(item) ? "Sobrante · lo debemos" : motivoEnPantalla(item.motivo)}</td>
                           {conFactura && <td className="py-2 text-gray-500">{item.nro_factura}</td>}
                           {conPO && <td className="py-2 text-gray-500">{item.nro_orden_compra}</td>}
                         </tr>
@@ -631,6 +634,7 @@ export default function ReclamoDetail({
               <tr><td className="text-gray-500 pr-6 py-0.5">Importación {impLabel(totalsEmpresa)}</td><td className="text-right tabular-nums py-0.5">{fmt(totalsTax.importacion)}</td></tr>
               {totalsTax.hasItbms && <tr><td className="text-gray-500 pr-6 py-0.5">ITBMS ({itbmsLabel(totalsEmpresa)})</td><td className="text-right tabular-nums py-0.5">{fmt(totalsTax.itbms)}</td></tr>}
               <tr className="border-t border-gray-300"><td className="font-semibold pr-6 pt-1.5">Total</td><td className="text-right tabular-nums font-semibold pt-1.5">${fmt(totalsTax.total)}</td></tr>
+              {totalsSobrante > 0 && <tr><td className="text-gray-400 pr-6 pt-1.5">Sobrante · lo debemos</td><td className="text-right tabular-nums text-gray-400 pt-1.5">${fmt(totalsSobrante)}</td></tr>}
             </tbody>
           </table>
         </div>

@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { supabaseServer } from "@/lib/supabase-server";
+import { soloLoQueNosDeben } from "./sobrante";
 
 export interface BulkSelector {
   reclamo_ids?: string[];
@@ -56,4 +57,15 @@ export async function fetchReclamosForEmpresa<T>(
   }
 
   return [];
+}
+
+/**
+ * Lo mismo, pero SOLO lo que nos deben (2-dic-2026): sin renglones sobrantes y
+ * sin el reclamo que es 100 % sobrante (`soloSobrante`). Es la lectura del
+ * correo, el Excel, el PDF y el ZIP que van al proveedor.
+ */
+export async function fetchReclamosParaProveedor<
+  T extends { nro_reclamo?: string | null; reclamo_items?: { motivo?: string | null; deleted?: boolean | null }[] | null },
+>(empresa: string, sel: BulkSelector): Promise<{ reclamos: T[]; soloSobrante: string[] }> {
+  return soloLoQueNosDeben(await fetchReclamosForEmpresa<T>(empresa, sel));
 }

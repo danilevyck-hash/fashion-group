@@ -28,6 +28,7 @@
 import { impLabel, itbmsLabel, ocultaPedido, reclamoTaxes } from "./tax";
 import { facturasEnPantalla } from "./facturas";
 import { motivoEnPantalla } from "./texto";
+import { itemsQueNosDeben } from "./sobrante";
 
 /** Pie de los papeles de la casa — el mismo del estado de cuenta del CXC. */
 export const PIE_PAPEL = "Confidencial · fashiongr.com";
@@ -106,9 +107,9 @@ const TODAS: ColumnaPapel[] = [
 /** Las tres columnas que solo salen si alguna fila las trae. */
 const CONDICIONALES: ClaveColumna[] = ["genero", "nro_factura", "nro_orden_compra"];
 
-/** Los renglones vigentes (los borrados no se dibujan ni se suman). */
+/** Los renglones vigentes (los borrados no se dibujan ni se suman; tampoco el sobrante, 2-dic-2026). */
 export function itemsDelPapel(rec: ReclamoDePapel): ItemDePapel[] {
-  return (rec.reclamo_items ?? []).filter((i) => !i?.deleted);
+  return itemsQueNosDeben((rec.reclamo_items ?? []).filter((i) => !i?.deleted));
 }
 
 /** Las columnas que de verdad se dibujan para este juego de renglones. */

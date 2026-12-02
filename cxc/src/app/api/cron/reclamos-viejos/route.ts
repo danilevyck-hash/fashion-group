@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
   // renglones, igual que en la portada.
   const { data, error } = await supabaseServer
     .from("reclamos")
-    .select("id, nro_reclamo, empresa, estado, fecha_factura, reclamo_items(cantidad, precio_unitario)")
+    .select("id, nro_reclamo, empresa, estado, fecha_factura, reclamo_items(cantidad, precio_unitario, motivo)")
     .eq("deleted", false);
 
   if (error) {

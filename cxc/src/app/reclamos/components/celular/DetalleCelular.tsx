@@ -38,6 +38,7 @@ import { fechaDeCobro } from "@/lib/reclamos/portada";
 import { textoReclamado } from "@/lib/reclamos/reclamado";
 import { FALTA_FECHA_FACTURA } from "@/lib/reclamos/orden";
 import { motivoEnPantalla } from "@/lib/reclamos/texto";
+import { esSobrante, separarMontos } from "@/lib/reclamos/sobrante";
 import { montoCel } from "@/lib/reclamos/celular";
 import { MARCAR_COBRADO } from "@/lib/reclamos/rotulos";
 import { calcSub, esPendiente, esActiveShoes, impLabel, itbmsLabel, reclamoTaxes } from "../constants";
@@ -110,6 +111,8 @@ export default function DetalleCelular({
   const seg = current.reclamo_seguimiento ?? [];
   const sub = calcSub(items);
   const tax = reclamoTaxes(current.empresa, sub);
+  // El sobrante se ve aparte y no suma (2-dic-2026).
+  const sobrante = separarMontos(items).sobrante;
   const pendiente = esPendiente(current);
   const dias = diasDesde(current.fecha_factura, hoyPanama());
   const settlements = (current.reclamo_settlements ?? []).filter((s) => !s.deleted);
@@ -264,7 +267,7 @@ export default function DetalleCelular({
             item.descripcion,
             `${cant} × $${fmt(precio)}`,
             item.talla ? `talla ${item.talla}` : "",
-            motivoEnPantalla(item.motivo),
+            esSobrante(item) ? "Sobrante · lo debemos" : motivoEnPantalla(item.motivo),
           ].filter(Boolean);
           return (
             <FilaCel
@@ -287,6 +290,7 @@ export default function DetalleCelular({
           monto={montoCel(tax.importacion + tax.itbms)}
         />
         <FilaCel titulo="Total" monto={montoCel(tax.total)} />
+        {sobrante > 0 && <FilaCel titulo="Sobrante · lo debemos" monto={montoCel(sobrante)} />}
       </ul>
 
       {/* 3e · dos renglones en vez de dos cajas siempre abiertas. */}

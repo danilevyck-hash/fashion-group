@@ -24,8 +24,9 @@ import { esPendiente, soloPendientes } from "./pendientes";
 import { estaReclamado } from "./reclamado";
 import { reclamoTaxes } from "./tax";
 import { diasDesde } from "./dias";
+import { separarMontos } from "./sobrante";
 
-export interface ItemDePortada { cantidad?: number | null; precio_unitario?: number | null }
+export interface ItemDePortada { cantidad?: number | null; precio_unitario?: number | null; motivo?: string | null }
 export interface SettlementDePortada { monto?: number | null; fecha?: string | null; deleted?: boolean | null }
 export interface ReclamoDePortada {
   id: string;
@@ -56,10 +57,7 @@ export interface TarjetaEmpresa {
 }
 
 export function totalDe(r: ReclamoDePortada): number {
-  const sub = (r.reclamo_items ?? []).reduce(
-    (s, i) => s + (Number(i.cantidad) || 0) * (Number(i.precio_unitario) || 0),
-    0,
-  );
+  const sub = separarMontos(r.reclamo_items).nosDeben;
   return reclamoTaxes(r.empresa, sub).total;
 }
 

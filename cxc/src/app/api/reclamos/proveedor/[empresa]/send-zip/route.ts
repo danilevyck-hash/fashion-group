@@ -3,7 +3,8 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { requireRole } from "@/lib/requireRole";
 import { Resend } from "resend";
 import { buildBulkReclamosExcel, type ReclamoFull } from "@/lib/reclamos/excel-bulk";
-import { fetchReclamosForEmpresa, type BulkSelector } from "@/lib/reclamos/fetch-empresa";
+import { fetchReclamosParaProveedor, type BulkSelector } from "@/lib/reclamos/fetch-empresa";
+import { avisoTodoSobrante, separarMontos } from "@/lib/reclamos/sobrante";
 import { reclamoTaxes } from "@/lib/reclamos/tax";
 import { facturasEnPantalla } from "@/lib/reclamos/facturas";
 import { marcarReclamados } from "@/lib/reclamos/marcar-reclamado";
@@ -96,8 +97,9 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
       return NextResponse.json({ error: "Falta el asunto." }, { status: 400 });
     }
 
-    const reclamos = await fetchReclamosForEmpresa<ReclamoFull>(empresa, { reclamo_ids: body.reclamo_ids });
+    const { reclamos, soloSobrante } = await fetchReclamosParaProveedor<ReclamoFull>(empresa, { reclamo_ids: body.reclamo_ids });
     if (!reclamos.length) {
+      if (soloSobrante.length) return NextResponse.json({ error: avisoTodoSobrante(soloSobrante) }, { status: 400 });
       return NextResponse.json({ error: "No hay reclamos para enviar." }, { status: 404 });
     }
 
@@ -138,10 +140,7 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
     let grandTotal = 0;
     const summaryRows = reclamos
       .map((r) => {
-        const sub = (r.reclamo_items || []).reduce(
-          (s, i) => s + (Number(i.cantidad) || 0) * (Number(i.precio_unitario) || 0),
-          0,
-        );
+        const sub = separarMontos(r.reclamo_items).nosDeben;
         const total = reclamoTaxes(empresa, sub).total;
         grandTotal += total;
         return `<tr>
@@ -244,6 +243,8 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
     return NextResponse.json({
       ok: true,
       sent: reclamos.length,
+      // Los 100 % sobrante no viajaron (2-dic-2026): lo debemos nosotros.
+      sinEnviarPorSobrante: soloSobrante,
       to: recipients,
       facturasAdjuntas: cuenta.factura,
       fotosAdjuntas: cuenta.foto,

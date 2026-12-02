@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 import { requireRole } from "@/lib/requireRole";
 import { buildBulkReclamosPdf, type ReclamoFull } from "@/lib/reclamos/pdf-bulk";
-import { fetchReclamosForEmpresa, type BulkSelector } from "@/lib/reclamos/fetch-empresa";
+import { fetchReclamosParaProveedor, type BulkSelector } from "@/lib/reclamos/fetch-empresa";
+import { avisoTodoSobrante } from "@/lib/reclamos/sobrante";
 import { marcarReclamados } from "@/lib/reclamos/marcar-reclamado";
 import { hoyPanama } from "@/lib/fecha-panama";
 
@@ -17,8 +18,9 @@ export async function POST(req: NextRequest, { params }: { params: { empresa: st
     if (!empresa) return NextResponse.json({ error: "Empresa requerida" }, { status: 400 });
 
     const body = (await req.json().catch(() => ({}))) as BulkSelector;
-    const reclamos = await fetchReclamosForEmpresa<ReclamoFull>(empresa, body);
+    const { reclamos, soloSobrante } = await fetchReclamosParaProveedor<ReclamoFull>(empresa, body);
     if (!reclamos.length) {
+      if (soloSobrante.length) return NextResponse.json({ error: avisoTodoSobrante(soloSobrante) }, { status: 400 });
       return NextResponse.json({ error: "No hay reclamos para los criterios indicados." }, { status: 404 });
     }
 

@@ -18,3 +18,10 @@
 export const RECLAMOS_ZIP_2026_12 = true;
 export const RECLAMOS_CC_FIJO_2026_12 = true;
 export const RECLAMOS_SALUDO_Y_FOTOS_2026_12 = true;
+
+/**
+ * `RECLAMOS_SIN_SOBRANTES_2026_12` (2-dic-2026, Daniel: «Lo que se manda por
+ * mail es solo lo que nos deben») — el renglón «Sobrante» no viaja al proveedor
+ * ni suma al monto del reclamo (`lib/reclamos/sobrante.ts`).
+ */
+export const RECLAMOS_SIN_SOBRANTES_2026_12 = true;

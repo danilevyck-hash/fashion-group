@@ -95,7 +95,8 @@ describe("🔴 no puede volver a haber dos", () => {
   it("los cuatro endpoints del proveedor la sacan del mismo módulo", () => {
     for (const ruta of ["export-excel", "export-pdf", "export-zip", "send-zip"]) {
       const codigo = leer("src", "app", "api", "reclamos", "proveedor", "[empresa]", ruta, "route.ts");
-      expect(codigo, ruta).toMatch(/fetchReclamosForEmpresa[\s\S]*?from "@\/lib\/reclamos\/fetch-empresa"/);
+      // 2-dic-2026: la puerta es `fetchReclamosParaProveedor` (la misma lectura, sin sobrantes).
+      expect(codigo, ruta).toMatch(/fetchReclamosParaProveedor[\s\S]*?from "@\/lib\/reclamos\/fetch-empresa"/);
     }
   });
 });
