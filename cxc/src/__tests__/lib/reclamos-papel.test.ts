@@ -78,12 +78,14 @@ beforeAll(() => {
 
 // REC-2026-0026 tal como vive en producción (medido el 11-sep-2026 con
 // scripts/_medir-reclamos-papel.mjs): 10 renglones, subtotal 376,65, y NINGUNA
-// fila con género, factura ni PO propios.
+// fila con género, factura ni PO propios. (2-dic-2026: el motivo pasó de
+// «sobrante» a «faltante»: el sobrante ya no sale en el papel, ver
+// `reclamos-sin-sobrantes.test.ts`.)
 const RENGLONES_0026 = [
-  { referencia: "QF8518433", descripcion: "PANTI PARA DAMA", talla: "S", cantidad: 1, precio_unitario: 7.0, motivo: "sobrante" },
-  { referencia: "4D5081G001", descripcion: "GORRA PARA HOMBRE", talla: "OS", cantidad: 2, precio_unitario: 12.8, motivo: "sobrante" },
-  { referencia: "4RF216G410", descripcion: "POLO PARA HOMBRE M/C", talla: "M", cantidad: 8, precio_unitario: 19.2, motivo: "SOBRANTE" },
-  { referencia: "RESTO", descripcion: "El resto de los renglones", talla: "U", cantidad: 1, precio_unitario: 190.45, motivo: "sobrante" },
+  { referencia: "QF8518433", descripcion: "PANTI PARA DAMA", talla: "S", cantidad: 1, precio_unitario: 7.0, motivo: "faltante" },
+  { referencia: "4D5081G001", descripcion: "GORRA PARA HOMBRE", talla: "OS", cantidad: 2, precio_unitario: 12.8, motivo: "faltante" },
+  { referencia: "4RF216G410", descripcion: "POLO PARA HOMBRE M/C", talla: "M", cantidad: 8, precio_unitario: 19.2, motivo: "FALTANTE" },
+  { referencia: "RESTO", descripcion: "El resto de los renglones", talla: "U", cantidad: 1, precio_unitario: 190.45, motivo: "faltante" },
 ];
 const REC_0026 = {
   id: "11111111-2222-3333-4444-555555555555",

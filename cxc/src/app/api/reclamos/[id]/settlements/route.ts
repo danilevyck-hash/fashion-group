@@ -19,6 +19,7 @@ import { getSession } from "@/lib/require-auth";
 import { logActivity } from "@/lib/log-activity";
 import { aCentavos, reclamoTaxes } from "@/lib/reclamos/tax";
 import { ESTADO_PAGADO } from "@/lib/reclamos/pendientes";
+import { separarMontos } from "@/lib/reclamos/sobrante";
 
 export const dynamic = "force-dynamic";
 
@@ -105,11 +106,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     // Snapshot del reclamado = Σ(items vivos) + impuestos por empresa
     // (Active Shoes: importación 15%, sin ITBMS).
     const items = (rec.reclamo_items ?? []).filter((i: { deleted?: boolean }) => !i.deleted);
-    const sub = items.reduce(
-      (acc: number, i: { cantidad?: number; precio_unitario?: number }) =>
-        acc + (Number(i.cantidad) || 0) * (Number(i.precio_unitario) || 0),
-      0,
-    );
+    // Solo lo que nos deben: el sobrante no se cobra (2-dic-2026).
+    const sub = separarMontos(items).nosDeben;
     const snapshot = aCentavos(reclamoTaxes(rec.empresa, sub).total);
 
     const { error: updErr } = await supabaseServer

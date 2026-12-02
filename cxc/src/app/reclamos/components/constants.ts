@@ -10,6 +10,7 @@ export { ESTADO_PAGADO, esPendiente, soloPendientes } from "@/lib/reclamos/pendi
 export { EMPRESAS_MAP, EMPRESAS, datosDeEmpresa, empresaKeyDeReclamo } from "@/lib/reclamos/empresas";
 import { EMPRESAS_MAP } from "@/lib/reclamos/empresas";
 import { empresaDesdeFacturada } from "@/lib/reclamos/empresas-con-reclamos";
+import { separarMontos } from "@/lib/reclamos/sobrante";
 
 /** Mapea lo que leyó la IA a la "empresa" del reclamo (que determina
  *  proveedor+marca al guardar). Primero la EMPRESA FACTURADA (el «Cliente» del
@@ -94,7 +95,8 @@ export function daysSince(d: string) {
   return Math.floor((Date.now() - new Date(d).getTime()) / 86400000);
 }
 
+/** Subtotal de lo que NOS DEBEN: el sobrante no suma (2-dic-2026, `lib/reclamos/sobrante.ts`). */
 export function calcSub(items: RItem[]) {
-  return items.reduce((s, i) => s + (Number(i.cantidad) || 0) * (Number(i.precio_unitario) || 0), 0);
+  return separarMontos(items).nosDeben;
 }
 

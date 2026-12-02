@@ -2,6 +2,7 @@ import XLSX from "xlsx-js-style";
 import { buildReclamoSheet, type OpcionesHojaReclamo } from "@/lib/excel-reclamo";
 import { reclamoTaxes, TASA_IMPORTACION, TASA_ITBMS, FACTOR_TOTAL } from "@/lib/reclamos/tax";
 import { facturasEnPantalla } from "@/lib/reclamos/facturas";
+import { separarMontos } from "@/lib/reclamos/sobrante";
 import { fechaDeLaCabecera } from "@/lib/reclamos/papel";
 import { fmtDate } from "@/lib/format";
 import {
@@ -86,11 +87,7 @@ function buildResumenSheet(reclamos: ReclamoFull[]): XLSX.WorkSheet {
   let grandFotos = 0;
 
   const rows: ReportCell[][] = reclamos.map((rec, idx) => {
-    const items = rec.reclamo_items || [];
-    const sub = items.reduce(
-      (s, i) => s + (Number(i.cantidad) || 0) * (Number(i.precio_unitario) || 0),
-      0,
-    );
+    const sub = separarMontos(rec.reclamo_items).nosDeben;
     // Impuestos por empresa (Active Shoes: importación 15%, sin ITBMS).
     const tx = reclamoTaxes(rec.empresa, sub);
     const nFotos = (rec.reclamo_fotos || []).length;
