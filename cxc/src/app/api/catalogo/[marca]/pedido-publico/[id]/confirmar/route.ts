@@ -16,6 +16,8 @@ import { disponibleVendible } from "@/lib/catalogos/disponible";
 import { shortError } from "@/lib/telegram";
 import { logoutAllSwitchSessions } from "@/lib/switch-api/client";
 import { enviarNegocio, enviarSistema } from "@/lib/alertas/canal";
+import { AVISO_PEDIDO_CLIENTE_2026_12 } from "@/lib/ui/aviso-pedido-cliente-2026-12";
+import { mensajeDelPedidoCliente } from "@/lib/catalogo/aviso-pedido-cliente";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -159,6 +161,9 @@ async function handleConfirmar(
       );
     }
 
+    // Cifras del comprobante, para el aviso al grupo (las deja `convertir`).
+    const cifras: { cliente: string | null; total: number; piezas: number }[] = [];
+
     const deps: ConfirmarDeps = {
       async getPedido(sid) {
         const { data, error } = await publicosDb
@@ -279,6 +284,7 @@ async function handleConfirmar(
           : pedido.items;
         const resumenLink = await resumenParaConvertir(cfg, db as never, itemsLink);
         const total = resumenLink.total;
+        cifras.push({ cliente: pedido.cliente_nombre, total, piezas: resumenLink.piezas });
 
         const { data, error } = await publicosDb.rpc(cfg.convertRpc, {
           p_short_id: pedido.short_id,
@@ -306,7 +312,15 @@ async function handleConfirmar(
     // Aviso a Telegram cuando el pedido entra con menos piezas de las pedidas:
     // ya no hay modal que frene al cliente, así que el aviso va al equipo.
     const cortas: StockLineaCorta[] = soloCortas(result.stock);
-    if (!result.ya_confirmado && cortas.length > 0) {
+    const c = cifras[0];
+    if (AVISO_PEDIDO_CLIENTE_2026_12) {
+      // Un mensaje por pedido: un reintento llega con ya_confirmado y no repite.
+      if (!result.ya_confirmado && c) {
+        await enviarNegocio(
+          mensajeDelPedidoCliente({ marca: cfg.label, cliente: c.cliente, numero: result.numero, total: c.total, piezas: c.piezas, cortas: cortas.length }),
+        );
+      }
+    } else if (!result.ya_confirmado && cortas.length > 0) {
       const detalle = cortas
         .slice(0, 5)
         .map(
