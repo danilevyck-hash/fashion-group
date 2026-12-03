@@ -3,12 +3,15 @@
  * cotización enviado a Switch y pedido del link confirmado YA NO SE MANDAN por
  * Telegram a ningún chat (26-oct-2026). Siguen igual: «guía despachada» en el
  * chat PRIVADO (`enviarNegocioPrivado`), «menos piezas de las pedidas» en el
- * grupo 📊 NEGOCIO (`enviarNegocio`) y los avisos de falla o ambiguo del envío
+ * grupo 📊 NEGOCIO (`enviarNegocio`; desde el 3-dic-2026 es el aviso 🛒 de cada
+ * pedido del cliente) y los avisos de falla o ambiguo del envío
  * a Switch en 🔧 SISTEMA.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { AVISO_PEDIDO_CLIENTE_2026_12 } from "@/lib/ui/aviso-pedido-cliente-2026-12";
+import { mensajeDelPedidoCliente } from "@/lib/catalogo/aviso-pedido-cliente";
 
 const src = (rel: string) => readFileSync(path.join(process.cwd(), "src", rel), "utf8");
 
@@ -32,7 +35,7 @@ describe("pedido nuevo, enviado a Switch y confirmado del link: sin Telegram", (
   it("confirmado del link: solo queda «menos piezas» (NEGOCIO) y el error (SISTEMA)", () => {
     const s = src(CONFIRMAR);
     expect(s).not.toMatch(/\benviarNegocioPrivado\s*\(|sendTelegramAlert/);
-    expect(s.match(/\benviarNegocio\s*\(/g)).toHaveLength(1);
+    expect(s.match(/\benviarNegocio\s*\(/g)).toHaveLength(2); // aviso 🛒 + el de antes (interruptor apagado)
   });
   it("el armador de esos tres avisos ya no existe", () => {
     expect(existsSync(path.join(process.cwd(), "src/lib/catalogo/telegram-pedido.ts"))).toBe(false);
@@ -77,7 +80,16 @@ describe("resumen del día (24-nov-2026)", () => {
   it("el aviso de guías pendientes de la mañana no se toca", () => {
     expect(src("app/api/cron/guias-pendientes/route.ts")).not.toMatch(/RESUMEN_DEL_DIA/);
   });
-  it("«menos piezas de las pedidas» sigue en el grupo NEGOCIO", () => {
+  it("«menos piezas de las pedidas» sigue en el código con el interruptor apagado", () => {
     expect(src(CONFIRMAR)).toMatch(/await enviarNegocio\(\s*`⚠️[^`]*menos piezas de las pedidas/);
+  });
+  it("pedido del cliente (3-dic-2026): un mensaje 🛒 al grupo NEGOCIO, prendido", () => {
+    expect(AVISO_PEDIDO_CLIENTE_2026_12).toBe(true);
+    expect(src(CONFIRMAR)).toMatch(/await enviarNegocio\(\s*mensajeDelPedidoCliente\(/);
+    const p = { marca: "Reebok", cliente: "Juan", numero: "RBK-001", total: 1234.5, piezas: 96, cortas: 0 };
+    expect(mensajeDelPedidoCliente(p)).toBe("🛒 Reebok · Juan · RBK-001\n$1,234.50 · 96 piezas");
+    expect(mensajeDelPedidoCliente({ ...p, cortas: 2 })).toBe(
+      "🛒 Reebok · Juan · RBK-001\n$1,234.50 · 96 piezas\n⚠️ 2 artículos con menos existencia",
+    );
   });
 });

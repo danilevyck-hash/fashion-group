@@ -209,10 +209,14 @@ describe("confirmar del link — NO sale solo a Switch (las 3 marcas)", () => {
       expect(mainDb.chainsFor("fg_catalogo_publico_switch")).toHaveLength(0);
     });
 
-    it(`${m.marca}: confirmar sin piezas cortas no manda Telegram (26-oct-2026)`, async () => {
+    it(`${m.marca}: confirmar sin piezas cortas manda UN aviso 🛒 sin «menos existencia» (3-dic-2026)`, async () => {
       seed(m);
       await confirmar(m.marca);
-      expect(mockTelegram).not.toHaveBeenCalled();
+      expect(mockTelegram).toHaveBeenCalledTimes(1);
+      const msg = String(mockTelegram.mock.calls[0][0]);
+      expect(msg).toContain("🛒");
+      expect(msg).toContain(" piezas");
+      expect(msg).not.toContain("menos existencia");
     });
 
     it(`${m.marca}: si el post-conversión falla, la confirmación igual responde 200`, async () => {

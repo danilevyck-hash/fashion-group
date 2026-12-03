@@ -382,7 +382,11 @@ describe("POST /pedido-publico/[id]/confirmar — auto-conversión del cliente",
     // 1 aviso: el de piezas faltantes al equipo. La confirmación ya no avisa
     // (26-oct-2026, Daniel).
     expect(mockTelegram).toHaveBeenCalledTimes(1);
-    expect(String(mockTelegram.mock.calls[0][0])).toContain("pidió 2 bultos, hay 8 u");
+    const msg = String(mockTelegram.mock.calls[0][0]);
+    expect(msg).toContain("🛒");
+    expect(msg).toContain("$240.00 · 24 piezas");
+    expect(msg).toContain("1 artículos con menos existencia");
+    expect(msg).not.toContain("pidió");
   });
 
   it("reebok: con stock suficiente confirma directo", async () => {
