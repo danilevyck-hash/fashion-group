@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { MessageSquareWarning } from "lucide-react";
 import { Modal } from "@/components/ui";
-import { useToastOpcional } from "@/components/ToastSystem";
+import { ToastProviderSiFalta, useToastOpcional } from "@/components/ToastSystem";
 import { capturarPantalla } from "@/lib/reportar-problema/captura";
 import { AVISO_TEXTO_VACIO, MAX_TEXTO, moduloDeRuta } from "@/lib/reportar-problema/reportar-problema";
 import { REPORTAR_PROBLEMA_2026_12 } from "@/lib/ui/reportar-problema-2026-12";
@@ -40,7 +40,7 @@ export function useReportarProblema() {
     setAbierta(true);
   }, []);
   const cerrar = useCallback(() => { setAbierta(false); setFoto(null); }, []);
-  return { abrir, tomando, ventana: <VentanaReportarProblema abierta={abierta} foto={foto} onCerrar={cerrar} /> };
+  return { abrir, tomando, ventana: <ToastProviderSiFalta><VentanaReportarProblema abierta={abierta} foto={foto} onCerrar={cerrar} /></ToastProviderSiFalta> };
 }
 
 export function VentanaReportarProblema({ abierta, foto, onCerrar }: { abierta: boolean; foto: Blob | null; onCerrar: () => void }) {
