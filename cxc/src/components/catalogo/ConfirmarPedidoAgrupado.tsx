@@ -25,7 +25,7 @@ import { fmt } from "@/lib/format";
 import { VIDRIO } from "@/lib/ui/vidrio";
 import { usePublicarAltoBarraFija } from "@/lib/navegacion/useBarraFijaAbajo";
 import { NOTA_COTIZACION, type DocumentoSwitch } from "@/lib/catalogo/documento-switch";
-import type { LineaEnPantalla } from "./LineasPedidoEditables";
+import { menosApagado, type LineaEnPantalla } from "./LineasPedidoEditables";
 
 interface Props {
   lineas: LineaEnPantalla[];
@@ -132,7 +132,7 @@ export default function ConfirmarPedidoAgrupado(p: Props) {
               <div className="mt-2 flex items-center gap-2">
                 <div className="shrink-0">{p.renderPrecio(l)}</div>
                 <div className="ml-auto flex items-center rounded-lg bg-gray-100">
-                  <button type="button" onClick={() => p.onQty(l.product_id, l.quantity - 1)} aria-label="Menos" className="h-11 w-11 text-lg leading-none">−</button>
+                  <button type="button" onClick={() => { if (!menosApagado(l.quantity)) p.onQty(l.product_id, l.quantity - 1); }} disabled={menosApagado(l.quantity)} aria-label="Menos" className="h-11 w-11 text-lg leading-none disabled:opacity-30">−</button>
                   <span className="min-w-[4.5rem] text-center text-sm tabular-nums">{l.quantity} {l.quantity === 1 ? "bulto" : "bultos"}</span>
                   <button type="button" onClick={() => p.onQty(l.product_id, l.quantity + 1)} aria-label="Más" className="h-11 w-11 text-lg leading-none">+</button>
                 </div>

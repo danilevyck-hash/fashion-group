@@ -28,6 +28,13 @@
 import type { ReactNode } from "react";
 import { supabaseThumb } from "@/lib/image-thumb";
 import { fmt } from "@/lib/format";
+import { LINEAS_MENOS_NO_BORRA_2026_12 } from "@/lib/ui/pedido-revisar-2026-12";
+
+/** 🔴 «−» nunca baja de 1 bulto (3-dic-2026): en 1 BORRABA el artículo sin
+ *  aviso y el de abajo subía a su lugar. Quitar es solo con «Quitar». */
+export function menosApagado(quantity: number): boolean {
+  return LINEAS_MENOS_NO_BORRA_2026_12 && quantity <= 1;
+}
 
 /** Una línea ya resuelta: piezas y subtotal vienen calculados de afuera. */
 export interface LineaEnPantalla {
@@ -85,7 +92,7 @@ export default function LineasPedidoEditables({
             </div>
             <div className="mt-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1">
-                <button onClick={() => onQty(l.product_id, l.quantity - 1)} aria-label="Menos" className="min-h-[44px] min-w-[44px] rounded-md border border-gray-200 text-lg leading-none hover:border-gray-300 transition">−</button>
+                <button onClick={() => { if (!menosApagado(l.quantity)) onQty(l.product_id, l.quantity - 1); }} disabled={menosApagado(l.quantity)} aria-label="Menos" className="min-h-[44px] min-w-[44px] rounded-md border border-gray-200 text-lg leading-none hover:border-gray-300 transition disabled:opacity-30 disabled:hover:border-gray-200">−</button>
                 <span className="w-14 text-center text-sm tabular-nums">{l.quantity} {l.quantity === 1 ? "bulto" : "bultos"}</span>
                 <button onClick={() => onQty(l.product_id, l.quantity + 1)} aria-label="Más" className="min-h-[44px] min-w-[44px] rounded-md border border-gray-200 text-lg leading-none hover:border-gray-300 transition">+</button>
                 <button onClick={() => onQty(l.product_id, 0)} className="ml-2 min-h-[44px] px-2 text-xs text-gray-400 hover:text-red-600 transition">Quitar</button>

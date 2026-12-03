@@ -31,7 +31,7 @@
 // antes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getMarcaTheme, type MarcaUiKey } from "@/lib/catalogo/marcas-ui";
@@ -46,6 +46,8 @@ import { CATALOGOS_APPLE_2026_10_B } from "@/lib/catalogo/catalogos-2026-10-b";
 import CatalogoStickyCartBar from "./CatalogoStickyCartBar";
 import LineasPedidoEditables, { type LineaEnPantalla } from "./LineasPedidoEditables";
 import type { CatalogoCartItem, CatalogoProducto } from "./types";
+import { useQuitarConDeshacer } from "./useQuitarConDeshacer";
+import { LINEAS_MENOS_NO_BORRA_2026_12, PEDIDO_PUBLICO_SIN_AVISO_AL_SALIR_2026_12 } from "@/lib/ui/pedido-revisar-2026-12";
 
 export default function RevisarPedidoPublico({ marca }: { marca: MarcaUiKey }) {
   const theme = getMarcaTheme(marca)!;
@@ -88,9 +90,18 @@ export default function RevisarPedidoPublico({ marca }: { marca: MarcaUiKey }) {
 
   // Confirmar hace DOS llamadas (crear + confirmar) y la segunda sale a Switch:
   // son ~5 s en los que cerrar la pestaña deja el pedido a medias.
+  // 🩸 3-dic-2026: el aviso seguía puesto cuando el pedido YA estaba confirmado
+  // y la pantalla saltaba a su página → Chrome preguntaba «¿Deseas abandonar el
+  // sitio?»; con «Cancelar» el cliente se quedaba con el carrito vacío (el
+  // pedido sí había entrado: Sport Fashion mandó 4 en 17 min ese día).
+  // `saliendoRef` lo apaga en el acto, antes de saltar.
+  const saliendoRef = useRef(false);
   useEffect(() => {
     if (!enviando) return;
-    const avisar = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    const avisar = (e: BeforeUnloadEvent) => {
+      if (PEDIDO_PUBLICO_SIN_AVISO_AL_SALIR_2026_12 && saliendoRef.current) return;
+      e.preventDefault(); e.returnValue = "";
+    };
     window.addEventListener("beforeunload", avisar);
     return () => window.removeEventListener("beforeunload", avisar);
   }, [enviando]);
@@ -101,13 +112,17 @@ export default function RevisarPedidoPublico({ marca }: { marca: MarcaUiKey }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const { quitar, aviso: avisoQuitado } = useQuitarConDeshacer(cart, guardar);
+
   // `qty <= 0` quita la línea — la misma regla que el checkout del vendedor.
   const cambiarQty = useCallback((productId: string, qty: number) => {
+    if (LINEAS_MENOS_NO_BORRA_2026_12 && qty <= 0) { quitar(productId); return; }
     guardar(
       qty <= 0
         ? cart.filter((i) => i.product_id !== productId)
         : cart.map((i) => (i.product_id === productId ? { ...i, quantity: qty } : i)),
     );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart, guardar]);
 
   // La barra pide `(productId, qty, product)`; acá el producto ya está en la
@@ -181,6 +196,7 @@ export default function RevisarPedidoPublico({ marca }: { marca: MarcaUiKey }) {
       // Confirmado → vaciar carrito y abrir su página permanente del pedido.
       setCart([]);
       limpiarCarrito(theme.publicCartKey);
+      saliendoRef.current = true;
       window.location.href = `${theme.pedidoPublicoBase}/${shortId}`;
     } catch {
       setToast("No pudimos guardar tu pedido. Revisa tu conexión e intenta de nuevo.");
@@ -291,6 +307,7 @@ export default function RevisarPedidoPublico({ marca }: { marca: MarcaUiKey }) {
         )}
 
         <Toast message={toast} type="error" onDismiss={() => setToast(null)} />
+        {avisoQuitado}
 
         {/* La MISMA barra del catálogo: el nombre obligatorio, el aviso de
             «no cierres esta pantalla» y el botón de confirmar ya viven ahí. */}
