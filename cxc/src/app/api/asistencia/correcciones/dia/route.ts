@@ -62,6 +62,10 @@ import {
   crearEntradaAutorizada,
   leerEntradaVivaDelDia,
 } from "@/lib/asistencia/entrada-autorizada-server";
+// 🔴 «+ AGREGAR DÍA» (3-dic-2026): el día no laborable sin marcas se agrega por
+// ESTA misma puerta, como 4 «Marcación agregada».
+import { AGREGAR_DIA_2026_12, validarDiaAgregado } from "@/lib/ui/asistencia-agregar-dia-2026-12";
+import { hoyPanama } from "@/lib/fecha-panama";
 
 export const dynamic = "force-dynamic";
 
@@ -217,6 +221,31 @@ export async function POST(req: NextRequest) {
       ...(entrada ? [codigoCuerpo] : []),
     ]);
     if (fuera) return fuera;
+
+    // ── 🔴 «+ AGREGAR DÍA» (3-dic-2026) ─────────────────────────────────────
+    // Un día ENTERO que hoy no tiene nada: exactamente 4 «agregar», ya pasado,
+    // y sin una sola marca efectiva (reloj, teléfono o corrección) ese día. Si
+    // ya tiene algo, se arregla en su fila: nunca se apilan marcas de más.
+    if (body?.agregarDia === true) {
+      if (!AGREGAR_DIA_2026_12) {
+        return NextResponse.json({ error: "Agregar un día no está activo." }, { status: 400 });
+      }
+      if (entrada || listos.some((c) => c.tipo !== "agregar" || c.marcacionId || c.reemplaza)) {
+        return NextResponse.json({ error: "Un día agregado lleva solo sus 4 horas." }, { status: 400 });
+      }
+      const v = validarDiaAgregado(fechaCuerpo, listos.map((c) => c.hora), hoyPanama());
+      if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
+      // Import tardío: solo esta rama lee las marcas del día.
+      const { leerMarcasEfectivas } = await import("@/lib/asistencia/quien-marco-server");
+      const yaTiene = await leerMarcasEfectivas(v.fecha, v.fecha, codigoCuerpo);
+      if (yaTiene.length > 0) {
+        return NextResponse.json(
+          { error: "Ese día ya tiene marcas. Actualiza la pantalla y arréglalo en su fila." },
+          { status: 409 },
+        );
+      }
+      listos.forEach((c, i) => { c.hora = v.horas[i]; });
+    }
 
     // ── ESCRIBIR ────────────────────────────────────────────────────────────
     const quien = firma(auth);
