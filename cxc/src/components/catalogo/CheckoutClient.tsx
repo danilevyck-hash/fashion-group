@@ -57,6 +57,8 @@ import {
   textoFaltaEnviar,
 } from "@/lib/catalogo/cliente-elegido";
 import { CATALOGO_ORDEN_CELULAR } from "@/lib/catalogo/orden-celular";
+import { useQuitarConDeshacer } from "./useQuitarConDeshacer";
+import { LINEAS_MENOS_NO_BORRA_2026_12 } from "@/lib/ui/pedido-revisar-2026-12";
 import { Aviso } from "@/components/ui/Aviso";
 import { PRECIO_CAPSULA_2026_11, listaSiCambio } from "@/lib/catalogo/reebok-catalogo-2026-11";
 
@@ -202,8 +204,11 @@ export default function CheckoutClient({ marca, tituloEnLaBarra = false, listaAg
   });
   const puedeConfirmar = loaded && falta.length === 0 && !sending;
 
+  // Quitar lleva «Deshacer» de 5 s (3-dic-2026, `LINEAS_MENOS_NO_BORRA_2026_12`).
+  const { quitar, aviso: avisoQuitado } = useQuitarConDeshacer(cart, persistCart);
   const setQty = (productId: string, qty: number) => {
-    if (qty <= 0) persistCart(cart.filter((i) => i.product_id !== productId));
+    if (LINEAS_MENOS_NO_BORRA_2026_12 && qty <= 0) quitar(productId);
+    else if (qty <= 0) persistCart(cart.filter((i) => i.product_id !== productId));
     else persistCart(cart.map((i) => (i.product_id === productId ? { ...i, quantity: qty } : i)));
   };
 
@@ -343,6 +348,7 @@ export default function CheckoutClient({ marca, tituloEnLaBarra = false, listaAg
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6">
+      {avisoQuitado}
       {tituloEnLaBarra ? <h1 className="sr-only">Confirmar pedido</h1> : (
       <div className="mb-5 flex items-center justify-between">
         <div>
