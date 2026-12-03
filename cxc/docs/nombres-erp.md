@@ -39,6 +39,7 @@ Cuando Daniel corrija un nombre («eso no se dice así»), para que quede atrapa
 | Quitar un registro | Eliminar (Anular: documentos con número y metas · «Anular / Sí, anular») | Borrar, Retirar |
 | Correo electrónico / URL | Correo · Enlace | email, link |
 | Relacionar dos registros | Vincular · Sin vincular | Atar, Sin atar |
+| Lo que escribe quien reporta un problema (Daniel aprobó el mockup «Reportar un problema», 3-dic-2026) | ¿Qué pasa? | Comentario, Describe el problema |
 | Apuntar un pago | Registrar abono | Anotar abono |
 | Estado de una persona/cliente | Activo · Inactivo | Trabaja aquí, Ya no trabaja, Dormidos |
 | Producto no visible | Oculto · Ocultar | Escondido, Esconder |

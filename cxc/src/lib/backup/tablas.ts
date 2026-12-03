@@ -407,6 +407,11 @@ export const TABLAS_BITACORA = [
   // `cleanup-sessions` borra lo de más de 180 días—. Respaldarla sería guardar
   // lo que ya decidimos tirar. Ver `src/lib/visitas/registro.ts`.
   "visitas_modulo",
+  // «Reportar un problema» (3-dic-2026). Es `bitacora` y no `personas`: cada
+  // reporte ya le llega a Daniel por Telegram con su captura y su texto, y lo
+  // guardado aquí es el rastro de operación de ese aviso. Si se perdiera, nadie
+  // pierde trabajo. Ver `src/lib/reportar-problema/`.
+  "reportes_problema",
 ] as const;
 
 // ─── `retirada` — tabla muerta ──────────────────────────────────────────────

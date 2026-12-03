@@ -28,6 +28,12 @@ import { CLASE_FILA_MENU, HojaMenu } from "@/components/celular/BarraDeControles
 import { etiquetaDeRol } from "@/lib/roles-etiquetas";
 import BotonComoSeUsa from "@/components/estructura/BotonComoSeUsa";
 import { OPCIONES_DEL_USUARIO } from "@/lib/navegacion/estructura-2026-10";
+import { ROTULO_REPORTAR, useReportarProblema } from "@/components/estructura/ReportarProblema";
+import { REPORTAR_PROBLEMA_2026_12 } from "@/lib/ui/reportar-problema-2026-12";
+import { MessageSquareWarning } from "lucide-react";
+
+/** Lo que tarda en bajar la hoja de la cuenta: la captura se toma sin ella encima. */
+const ESPERA_HOJA_MS = 350;
 
 /** La clase que avisa a la fila del título que el avatar está arriba a la derecha. */
 export const CLASE_BODY_CON_AVATAR = "fg-con-avatar";
@@ -48,6 +54,7 @@ export default function AvatarDelUsuario({
   const [abierta, setAbierta] = useState(false);
   const [contrasena, setContrasena] = useState(false);
   const cerrar = useCallback(() => setAbierta(false), []);
+  const reportar = useReportarProblema();
 
   useEffect(() => {
     if (!flotante || !nombre) return;
@@ -101,6 +108,14 @@ export default function AvatarDelUsuario({
             <div className="text-[13px] text-gray-500">{etiquetaDeRol(rol)}</div>
           </div>
         </div>
+        {/* «Reportar un problema» (3-dic-2026): la PRIMERA opción. Cierra la hoja y espera a que baje antes de la captura. */}
+        {REPORTAR_PROBLEMA_2026_12 && (
+          <button type="button" data-boton-reportar onClick={() => { setAbierta(false); void reportar.abrir(ESPERA_HOJA_MS); }}
+            className={CLASE_FILA_MENU}>
+            <MessageSquareWarning size={16} strokeWidth={1.75} aria-hidden="true" />
+            {ROTULO_REPORTAR}
+          </button>
+        )}
         {extra}
         {OPCIONES_DEL_USUARIO.map((op) => (
           <button
@@ -114,6 +129,7 @@ export default function AvatarDelUsuario({
         ))}
       </HojaMenu>
       <CambiarContrasenaModal open={contrasena} onClose={() => setContrasena(false)} />
+      {reportar.ventana}
     </>
   );
 }

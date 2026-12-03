@@ -151,3 +151,37 @@ export async function sendTelegramAlert(
   }
   return false;
 }
+
+/**
+ * Manda UNA FOTO con su pie de texto (3-dic-2026, «Reportar un problema»).
+ * Misma tolerancia que `sendTelegramAlert`: nunca lanza, devuelve false.
+ * Pie en texto plano y recortado a 1.024 (el tope de Telegram para `caption`).
+ * 🔴 Nadie la llama directo: la única puerta es `lib/alertas/canal.ts`.
+ */
+export async function sendTelegramPhoto(
+  foto: Uint8Array,
+  pie: string,
+  destino?: DestinoTelegram,
+): Promise<boolean> {
+  const elegido = destino ?? destinoPorDefecto();
+  if (!elegido) {
+    console.warn("[telegram] TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID no configurados; omito foto");
+    return false;
+  }
+  try {
+    const form = new FormData();
+    form.append("chat_id", elegido.chatId);
+    form.append("caption", pie.slice(0, 1024));
+    form.append("photo", new Blob([foto as BlobPart], { type: "image/jpeg" }), "captura.jpg");
+    const res = await fetch(`${TELEGRAM_API}/bot${elegido.token}/sendPhoto`, { method: "POST", body: form });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.error(`[telegram] sendPhoto HTTP ${res.status}: ${body.slice(0, 200)}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error(`[telegram] fallo al enviar foto: ${err instanceof Error ? err.message : String(err)}`);
+    return false;
+  }
+}
