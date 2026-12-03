@@ -100,7 +100,7 @@ describe("CatalogoStickyCartBar — el nombre se lee como obligatorio", () => {
   it("marca el campo como obligatorio (label + required + aria)", () => {
     expect(BAR).toContain("obligatorio");
     expect(BAR).toContain('aria-required="true"');
-    expect(BAR).toContain("aria-invalid={nombreInvalido}");
+    expect(BAR).toContain("aria-invalid={verRojo}");
   });
 
   it("muestra el motivo del bloqueo y lo repite en el botón", () => {
@@ -110,6 +110,18 @@ describe("CatalogoStickyCartBar — el nombre se lee como obligatorio", () => {
   });
 
   it("el botón sigue deshabilitado mientras el nombre no sea válido", () => {
-    expect(BAR).toContain("disabled={saving || nombreInvalido}");
+    expect(BAR).toContain("disabled={saving || (nombreInvalido && !NOMBRE_SIN_ROJO_2026_12)}");
+    expect(BAR).toContain("aria-disabled=");
+  });
+});
+
+describe("nombre sin rojo hasta intentar (3-dic-2026)", () => {
+  const BAR = readFileSync(path.join(process.cwd(), "src/components/catalogo/CatalogoStickyCartBar.tsx"), "utf8");
+  it("el interruptor está prendido y el rojo espera al intento", async () => {
+    const { NOMBRE_SIN_ROJO_2026_12, NOMBRE_BOTON_PENDIENTE } = await import("@/lib/ui/nombre-sin-rojo-2026-12");
+    expect(NOMBRE_SIN_ROJO_2026_12).toBe(true);
+    expect(NOMBRE_BOTON_PENDIENTE).toBe("Escribe tu nombre para confirmar");
+    expect(BAR).toContain("nombreInvalido && (!NOMBRE_SIN_ROJO_2026_12 || nombreIntentado)");
+    expect(BAR).toContain("onBlur=");
   });
 });
