@@ -168,3 +168,8 @@ Candados: `gestos-iphone.test.tsx` y `gestos-tarjetas-resumen.test.tsx`.
   2. Pantalla `bajo:` en `tailwind.config.ts` (≥ 1024 de ancho y ≤ 820 de alto). Ahí la factura de «＋ Gasto» va en dos columnas (datos a la izquierda; comprobante, marca, tienda y se cobra a la derecha), panel `max-w-5xl`, Concepto y Subtotal en una fila, y los campos de 44 px bajan a 36 px con mouse (`.fg-compacto-bajo` en `globals.css`). Las clases pasan por `enPantallaBaja()`. Medido: 563 px, cabe sin deslizar en 1093×600 y en 1366×640. En pantallas grandes y en el celular no cambia nada.
 - **Candado**: `modal-cabe-en-la-pantalla.test.ts` exige que el alto de las constantes lleve `var(--escala-pantalla`.
 - **Pendiente (Daniel: los otros modales todavía no)**: alto escrito a mano (`max-h-[90–92vh]`) y botones al final de lo que se desliza, sin pie fijo: Usuarios (`admin/usuarios/page.tsx`, ~12 campos, el peor), Reclamos (Enviar a proveedor, Cobro, Comprobante), Préstamos (Editar colaborador, Editar movimiento, Elegir persona), CxC › HojaCobrar, Marketing (Cerrar período, acciones de la ficha de tienda), Catálogos (los tres del detalle del pedido, Duplicar, Eliminar pedidos), Despachos › Atar cliente. Los que sí tienen pie fijo con 92vh (Recordatorios, Asistencia, Meta de Multifashion, Enviar correo de CxC) se cortan abajo desde 1600 px (zoom 1.1429).
+
+
+## Reportar un problema: el aviso (3-dic-2026)
+
+El toast de «Reporte enviado» y sus errores solo salía en los módulos que montan `ToastProvider`; ahora `ToastProviderSiFalta` lo pone solo si arriba no hay uno (`ReportarProblema.tsx`), así sale en toda pantalla y sin duplicarse. Candado `reportar-problema-aviso`.

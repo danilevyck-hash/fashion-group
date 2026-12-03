@@ -97,3 +97,12 @@ export function useToast() {
 export function useToastOpcional(): ToastContextType['toast'] {
   return useContext(ToastContext)?.toast ?? (() => {})
 }
+
+/**
+ * Pone un `ToastProvider` solo si arriba no hay uno: así lo que avisa por sí
+ * mismo (p. ej. «Reportar un problema») se ve en TODA pantalla sin duplicar el
+ * aviso en los módulos que ya lo montan.
+ */
+export function ToastProviderSiFalta({ children }: { children: ReactNode }) {
+  return useContext(ToastContext) ? <>{children}</> : <ToastProvider>{children}</ToastProvider>
+}
