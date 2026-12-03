@@ -43,16 +43,17 @@ describe("videos de ayuda — el manifiesto", () => {
         : [base];
       if (v.modulo !== VIDEOS_DEL_INICIO) expect(ALL_MODULE_KEYS).toContain(v.modulo);
       const carpeta = v.video.split("/")[0];
-      expect(carpetas, v.video).toContain(carpeta);
+      if (carpeta !== "ayuda-general") expect(carpetas, v.video).toContain(carpeta);
       expect(v.video.endsWith(".mp4")).toBe(true);
       expect(v.miniatura.startsWith(`${carpeta}/`) && v.miniatura.endsWith(".jpg")).toBe(true);
       expect(v.segundos).toBeGreaterThan(0);
     }
   });
 
-  it("Caja menuda: 11 videos en orden y el completo aparte", () => {
+  it("Caja menuda: 12 videos en orden y el completo aparte", () => {
     const { lista, completo } = videosDelModulo("caja");
-    expect(lista.map((v) => v.orden)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(lista.map((v) => v.orden)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(lista[11].titulo).toBe("Reportar un problema"); // al final de toda lista
     expect(completo?.segundos).toBe(568);
     expect(tituloEnLista(lista[0])).toBe("Introducción");
     expect(tituloEnLista(lista[2])).toBe("2. Registrar un gasto");
@@ -150,19 +151,19 @@ describe("GET /api/videos-ayuda", () => {
       expect(r.conFormatoCelular, m).toBe(CON_CELULAR.includes(m));
     }
     const caja = await (await GET(reqCel("caja"))).json();
-    expect(caja.lista).toHaveLength(11); // sin versión de teléfono: la misma lista
+    expect(caja.lista).toHaveLength(12); // sin versión de teléfono: la misma lista
   });
 
   it("la de teléfono es una LISTA aparte por módulo: Ventas 12 clips en 16:9 y 11 en celular", async () => {
     sesion.mockReturnValue({ role: "admin" });
     const pc = await (await GET(req("ventas"))).json();
     const cel = await (await GET(reqCel("ventas"))).json();
-    expect(pc.lista).toHaveLength(12);
+    expect(pc.lista).toHaveLength(13);
     expect(pc.lista[7].titulo).toBe("Utilidad por cliente");
     expect(pc.completo.url).toContain("ventas-16x9/00-completo.mp4");
-    expect(cel.lista).toHaveLength(11);
+    expect(cel.lista).toHaveLength(12);
     expect(cel.formato).toBe("celular");
-    expect(cel.lista.every((v: { vertical?: boolean; url: string }) => v.vertical && !v.url.includes("-16x9/"))).toBe(true);
+    expect(cel.lista.every((v: { vertical?: boolean; url: string }) => (v.vertical || v.url.includes("ayuda-general/")) && !v.url.includes("-16x9/"))).toBe(true);
   });
 
   it("el liviano de Compartir sale del completo 16:9; el de teléfono conserva el suyo", async () => {
@@ -177,13 +178,13 @@ describe("GET /api/videos-ayuda", () => {
     sesion.mockReturnValue({ role: "admin" });
     const r = await (await GET(new NextRequest("http://x/api/videos-ayuda?modulo=ventas&formato=raro", { headers: { cookie: "cxc_session=x" } }))).json();
     expect(r.formato).toBe("computadora");
-    expect(r.lista).toHaveLength(12);
+    expect(r.lista).toHaveLength(13);
   });
 
   it("Proveedores: contabilidad la abre; 6 clips en las dos versiones", async () => {
     sesion.mockReturnValue({ role: "contabilidad" });
-    expect((await (await GET(req("proveedores"))).json()).lista).toHaveLength(6);
-    expect((await (await GET(reqCel("proveedores"))).json()).lista).toHaveLength(6);
+    expect((await (await GET(req("proveedores"))).json()).lista).toHaveLength(7);
+    expect((await (await GET(reqCel("proveedores"))).json()).lista).toHaveLength(7);
   });
 
   it("Ventas: solo admin la abre", async () => {
@@ -195,28 +196,28 @@ describe("GET /api/videos-ayuda", () => {
   it("Multifashion la abre gerente_acs (su único módulo)", async () => {
     sesion.mockReturnValue({ role: "gerente_acs", modules: ["multifashion"] });
     const r = await (await GET(req("multifashion"))).json();
-    expect(r.lista).toHaveLength(10);
+    expect(r.lista).toHaveLength(11);
     expect(r.lista.some((v: { vertical?: boolean }) => v.vertical)).toBe(false);
   });
 
   it("Boston: la abre gerente_boston; vendedor no", async () => {
     sesion.mockReturnValue({ role: "gerente_boston" });
     const r = await (await GET(req("boston"))).json();
-    expect(r.lista).toHaveLength(5);
+    expect(r.lista).toHaveLength(6);
     sesion.mockReturnValue({ role: "vendedor" });
     expect((await GET(req("boston"))).status).toBe(403);
   });
 
   it("Consulta de artículos: bodega la abre, secretaria no", async () => {
     sesion.mockReturnValue({ role: "bodega" });
-    expect((await (await GET(req("referencia"))).json()).lista).toHaveLength(8);
+    expect((await (await GET(req("referencia"))).json()).lista).toHaveLength(9);
     sesion.mockReturnValue({ role: "secretaria" });
     expect((await GET(req("referencia"))).status).toBe(403);
   });
 
-  it("Usuarios: solo admin, 10 clips", async () => {
+  it("Usuarios: solo admin, 11 clips", async () => {
     sesion.mockReturnValue({ role: "admin" });
-    expect((await (await GET(req("usuarios"))).json()).lista).toHaveLength(10);
+    expect((await (await GET(req("usuarios"))).json()).lista).toHaveLength(11);
     sesion.mockReturnValue({ role: "secretaria" });
     expect((await GET(req("usuarios"))).status).toBe(403);
   });
@@ -224,19 +225,19 @@ describe("GET /api/videos-ayuda", () => {
   it("Inicio: toda sesión ve SOLO los clips del Inicio, sin el completo; la Vista general sigue de admin", async () => {
     sesion.mockReturnValue({ role: "bodega" });
     const r = await (await GET(req("inicio"))).json();
-    expect(r.lista.map((v: { orden: number }) => v.orden)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(r.lista.map((v: { orden: number }) => v.orden)).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(r.completo).toBeNull();
     expect((await GET(req("vista-general"))).status).toBe(403);
     sesion.mockReturnValue({ role: "admin" });
     const vg = await (await GET(req("vista-general"))).json();
-    expect(vg.lista).toHaveLength(11);
+    expect(vg.lista).toHaveLength(12);
     expect(vg.completo).not.toBeNull();
   });
 
   it("Plantilla Switch: la secretaria la abre, bodega no", async () => {
     sesion.mockReturnValue({ role: "secretaria" });
     const r = await (await GET(req("cargar"))).json();
-    expect(r.lista).toHaveLength(11);
+    expect(r.lista).toHaveLength(12);
     expect(r.completo).not.toBeNull();
     sesion.mockReturnValue({ role: "bodega" });
     expect((await GET(req("cargar"))).status).toBe(403);
@@ -245,7 +246,7 @@ describe("GET /api/videos-ayuda", () => {
   it("Gastos: contabilidad lo abre, secretaria no", async () => {
     sesion.mockReturnValue({ role: "contabilidad" });
     const r = await (await GET(req("gastos-contabilidad"))).json();
-    expect(r.lista).toHaveLength(9);
+    expect(r.lista).toHaveLength(10);
     sesion.mockReturnValue({ role: "secretaria" });
     expect((await GET(req("gastos-contabilidad"))).status).toBe(403);
   });
@@ -262,12 +263,12 @@ describe("GET /api/videos-ayuda", () => {
 
   it("Despachos, Multifashion y Cuentas por cobrar: la de teléfono es su lista aparte", async () => {
     sesion.mockReturnValue({ role: "admin" });
-    for (const [m, carpeta, n] of [["guias", "despachos-celular", 16], ["multifashion", "multifashion-celular", 10], ["cxc", "cxc-celular", 11]] as const) {
+    for (const [m, carpeta, n] of [["guias", "despachos-celular", 17], ["multifashion", "multifashion-celular", 11], ["cxc", "cxc-celular", 12]] as const) {
       const pc = await (await GET(req(m))).json();
       const cel = await (await GET(reqCel(m))).json();
       expect(pc.lista, m).toHaveLength(n);
       expect(cel.lista, m).toHaveLength(n);
-      expect(cel.lista.every((v: { vertical?: boolean; url: string }) => v.vertical && v.url.includes(`/${carpeta}/`)), m).toBe(true);
+      expect(cel.lista.every((v: { vertical?: boolean; url: string }) => v.url.includes("ayuda-general/") || (v.vertical && v.url.includes(`/${carpeta}/`))), m).toBe(true);
       expect(cel.completo.compartir).toBe(`https://firmada/${carpeta}/00-completo-liviano.mp4`);
     }
     expect((await (await GET(reqCel("multifashion"))).json()).lista[6].titulo).toBe("Mes cerrado: bonos");
@@ -280,8 +281,8 @@ describe("GET /api/videos-ayuda", () => {
     const j = await r.json();
     expect(j.formato).toBe("celular");
     expect(j.conFormatoCelular).toBe(false);
-    expect(j.lista).toHaveLength(6); // 5 de «Cómo se usa» + «Instalar la app en tu teléfono»
-    expect(j.lista.every((v: { vertical?: boolean }) => v.vertical)).toBe(true);
+    expect(j.lista).toHaveLength(7); // 5 de «Cómo se usa» + «Instalar la app en tu teléfono» + «Reportar un problema»
+    expect(j.lista.slice(0, 6).every((v: { vertical?: boolean }) => v.vertical)).toBe(true);
     expect(j.completo.compartir).toBe("https://firmada/marcacion-celular/00-completo-liviano.mp4");
     expect(videosDeLaRuta("/marcacion")).toBe("marcacion");
     sesion.mockReturnValue({ role: "bodega" });
@@ -304,7 +305,7 @@ describe("GET /api/videos-ayuda", () => {
     vi.doMock("@/lib/ui/video-instalar-app-2026-11", () => ({ VIDEO_INSTALAR_APP_2026_11: false }));
     const apagado = await import("@/lib/videos-ayuda/manifiesto");
     expect(apagado.videosDelModulo("marcacion").lista.map((v) => v.titulo)).not.toContain("Instalar la app en tu teléfono");
-    expect(apagado.videosDelModulo("marcacion").lista).toHaveLength(5);
+    expect(apagado.videosDelModulo("marcacion").lista).toHaveLength(6);
     vi.doUnmock("@/lib/ui/video-instalar-app-2026-11");
     vi.resetModules();
   });
@@ -320,7 +321,7 @@ describe("GET /api/videos-ayuda", () => {
     expect(r.status).toBe(200);
     const j = await r.json();
     expect(j.modulo).toBe("Caja menuda");
-    expect(j.lista).toHaveLength(11);
+    expect(j.lista).toHaveLength(12);
     expect(j.lista[0].url).toBe("https://firmada/caja/00-que-es-caja-menuda.mp4");
     expect(j.completo.miniatura).toBe("https://firmada/caja/00-completo.jpg");
     expect(signed.mock.calls[0][1]).toBe(3600);

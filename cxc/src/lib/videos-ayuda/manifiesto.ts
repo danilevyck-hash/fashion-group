@@ -444,6 +444,19 @@ export const VIDEOS_AYUDA: VideoAyuda[] = [
   vistaGeneral(10, "Alertas", 39, "10-alertas"),
 ];
 
+// 🔑 «Reportar un problema» (3-dic-2026): UN solo archivo (`ayuda-general/`) que cierra
+// la lista de todo módulo con videos, en cada formato que tenga; Inicio incluido.
+// `vertical` va como los otros renglones de esa lista (el archivo es 16:9).
+const REPORTAR_UN_PROBLEMA = { titulo: "Reportar un problema", segundos: 98, video: "ayuda-general/reportar-un-problema.mp4", miniatura: "ayuda-general/reportar-un-problema.jpg" };
+for (const modulo of new Set(VIDEOS_AYUDA.map((v) => v.modulo))) {
+  const delModulo = VIDEOS_AYUDA.filter((v) => v.modulo === modulo);
+  const formatos = new Set(delModulo.flatMap((v) => (v.formato ? [v.formato] : [])));
+  for (const formato of formatos.size ? formatos : [undefined]) {
+    const lista = delModulo.filter((v) => !v.completo && (!formato || !v.formato || v.formato === formato));
+    if (lista.length) VIDEOS_AYUDA.push({ modulo, ...(formato ? { formato } : {}), orden: Math.max(...lista.map((v) => v.orden)) + 1, ...REPORTAR_UN_PROBLEMA });
+  }
+}
+
 /** Los videos de un módulo: la lista en orden y el completo aparte. */
 export function videosDelModulo(
   modulo: string,
