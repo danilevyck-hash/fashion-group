@@ -48,6 +48,8 @@ import { ConfirmModal, ConfirmDeleteModal } from "@/components/ui";
 import BulkDeletePedidosModal from "@/components/catalogo/BulkDeletePedidosModal";
 import DuplicarPedidoModal from "@/components/catalogo/DuplicarPedidoModal";
 import ReenviarCorreoModal from "@/components/catalogo/comprobantes/ReenviarCorreoModal";
+import BarraSeleccion from "@/components/catalogo/comprobantes/BarraSeleccion";
+import { COMPROBANTES_LOTE_2026_12 } from "@/lib/ui/comprobantes-lote-2026-12";
 import FiltrosComprobantes from "@/components/catalogo/comprobantes/FiltrosComprobantes";
 import { FichaFila, FilaTabla, datosNumeros, type PropsFila } from "@/components/catalogo/comprobantes/FilaComprobante";
 import type { ClienteSwitchOpcion } from "@/components/catalogo/ClienteSwitchPicker";
@@ -672,7 +674,7 @@ export default function ComprobantesPanel({
           {/* Selección masiva: "todos" = filas visibles. Todo el bloque es de
               admin/secretaria — `bulk-delete` responde 403 al vendedor. */}
           {puedeAdministrar && (
-            <div className={`items-center justify-between gap-3 mb-3 min-h-[38px] ${filtrosCelular && selectedRows.length === 0 ? "hidden sm:flex" : "flex"}`}>
+            <div className={`flex-wrap items-center justify-between gap-3 mb-3 min-h-[38px] ${filtrosCelular && selectedRows.length === 0 ? "hidden sm:flex" : "flex"}`}>
               {/* 🔴 EL BLANCO QUE SE TOCA MIDE 44 (24-sep-2026): la casilla es
                   de 16 px y el rótulo entero es lo que se toca, así que el
                   mínimo se le pide a la etiqueta, no al cuadradito. */}
@@ -687,7 +689,16 @@ export default function ComprobantesPanel({
                 />
                 {textoSeleccionarTodos(seleccionables.length)}
               </label>
-              {selectedRows.length > 0 && (
+              {selectedRows.length > 0 && COMPROBANTES_LOTE_2026_12 ? (
+                <BarraSeleccion
+                  theme={theme}
+                  filas={selectedRows}
+                  puedeEditar={puedeEditar}
+                  onEliminar={() => setBulkOpen(true)}
+                  onTerminado={async () => { setSelected(new Set()); await onRefresh(); }}
+                  showToast={showToast}
+                />
+              ) : selectedRows.length > 0 && (
                 <button
                   onClick={() => setBulkOpen(true)}
                   className="inline-flex items-center gap-2 min-h-[44px] px-4 text-sm font-medium rounded-md bg-red-600 text-white hover:bg-red-700 active:scale-[0.97] transition"

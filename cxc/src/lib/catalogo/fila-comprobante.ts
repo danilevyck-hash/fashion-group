@@ -67,6 +67,9 @@ export interface FilaComprobante {
    * correo YA ESCRITO en vez de pedirlo otra vez.
    */
   client_email: string | null;
+  /** Cliente de Switch elegido (`<marca>_orders.cliente_switch_id`). Null/ausente
+   *  = nadie lo eligió: el envío en lote se apaga y lo dice (3-dic-2026). */
+  cliente_switch_id?: number | null;
 }
 
 /** Una fila cruda del GET /api/catalogo/<marca>/orders. */
@@ -86,6 +89,7 @@ export interface FilaDeOrders {
   switch_documento?: DocumentoSwitch | string | null;
   confirmado_cliente_at?: string | null;
   client_email?: string | null;
+  cliente_switch_id?: number | null;
 }
 
 const DOCS: readonly string[] = ["pedido", "cotizacion"];
@@ -132,6 +136,7 @@ export function filaDeOrders(o: FilaDeOrders): FilaComprobante {
     switch_documento: doc,
     status: o.status ?? null,
     client_email: (o.client_email ?? null) || null,
+    cliente_switch_id: typeof o.cliente_switch_id === "number" ? o.cliente_switch_id : null,
   };
 }
 

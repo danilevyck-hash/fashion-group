@@ -100,7 +100,7 @@ export async function GET(req: NextRequest, { params }: { params: { marca: strin
   // se reintenta sin él si la columna no existiera — el mismo escalón tolerante
   // que usa el GET del detalle.
   const extraOrigen = cfg.ordersSelectExtra.includes("origen_short_id") ? "" : ", origen_short_id";
-  const colsBase = `id, order_number, client_name, vendor_name, client_email, comment, total, created_at, updated_at, idempotency_key, status${cfg.ordersSelectExtra}`;
+  const colsBase = `id, order_number, client_name, vendor_name, client_email, comment, total, created_at, updated_at, idempotency_key, status, cliente_switch_id${cfg.ordersSelectExtra}`;
   let data: Record<string, unknown>[] | null = null;
   // Reebok: el bulto escrito en cada renglón (si la columna ya existe).
   const colsItem = colsConBulto("id, product_id, quantity, unit_price", await bultoEnRenglon(cfg));
