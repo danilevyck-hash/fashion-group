@@ -5,7 +5,8 @@
 // Daniel aprobó el mockup: «a»; `REPORTAR_PROBLEMA_2026_12`).
 //
 // Primero se toma la captura de la pantalla y después se abre la ventana (no
-// sale en la foto). Se pide la «Descripción del problema» y «Enviar reporte» la manda a
+// sale en la foto; el botón ni cambia de rótulo —solo late— para no correr nada
+// y se oculta en la foto). Se pide la «Descripción del problema» y «Enviar reporte» la manda a
 // `/api/reportar-problema`, que pone quién desde la SESIÓN. Si la captura no
 // sale, se envía igual sin foto y se dice.
 // En el celular la abre la primera opción del menú de la cuenta
@@ -126,9 +127,9 @@ export function BotonReportarProblema({ className = "flex" }: { className?: stri
   return (
     <>
       <button type="button" onClick={() => void abrir()} disabled={tomando} data-boton-reportar
-        className={`${className} min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-100 active:scale-[0.97]`}>
+        className={`${className} min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-100 active:scale-[0.97] ${tomando ? "animate-pulse" : ""}`}>
         <MessageSquareWarning size={15} strokeWidth={1.75} aria-hidden="true" />
-        {tomando ? "Tomando captura…" : ROTULO_REPORTAR}
+        {ROTULO_REPORTAR}
       </button>
       {ventana}
     </>
