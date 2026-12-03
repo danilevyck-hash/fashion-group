@@ -23,7 +23,7 @@ import Link from "next/link";
 import { getMarcaTheme, type MarcaUiKey } from "@/lib/catalogo/marcas-ui";
 import { disponibleVendible } from "@/lib/catalogos/disponible";
 import { compararCodigos } from "@/lib/catalogos/orden-codigo";
-import { esOrdenGeneroNombre, ordenAgrupa } from "@/lib/ui/catalogo-orden-genero-2026-12";
+import { esOrdenNombreGenero } from "@/lib/ui/catalogo-orden-genero-2026-12";
 import {
   cumpleBultosMinimos, precioEnFiltro, precioDeUrl, preciosDelCatalogo,
   PRECIO_VACIO, type FiltroPrecio,
@@ -392,15 +392,15 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
       if (sortBy === "precio-asc") return (a.price || 0) - (b.price || 0) || compararCodigos(a.sku, b.sku);
       if (sortBy === "precio-desc") return (b.price || 0) - (a.price || 0) || compararCodigos(a.sku, b.sku);
       if (sortBy === "nombre-az") return a.name.localeCompare(b.name) || compararCodigos(a.sku, b.sku);
-      const porGenero = esOrdenGeneroNombre(sortBy);
-      const ca = porGenero ? 0 : catOrder[a.category || ""] ?? 9, cb = porGenero ? 0 : catOrder[b.category || ""] ?? 9;
+      if (esOrdenNombreGenero(sortBy)) return a.name.localeCompare(b.name) || theme.genero.groupOrder(a.gender) - theme.genero.groupOrder(b.gender) || compararCodigos(a.sku, b.sku);
+      const ca = catOrder[a.category || ""] ?? 9, cb = catOrder[b.category || ""] ?? 9;
       if (ca !== cb) return ca - cb;
       const ga = theme.genero.groupOrder(a.gender), gb = theme.genero.groupOrder(b.gender);
       if (ga !== gb) return ga - gb;
       return a.name.localeCompare(b.name) || compararCodigos(a.sku, b.sku);
     });
 
-  const isGrouped = ordenAgrupa(sortBy);
+  const isGrouped = sortBy === "relevancia";
   // En modo pedido las tarjetas muestran lo que tiene EL PEDIDO y el +/− escribe
   // ahí; el carrito queda intacto y fuera de la pantalla.
   const cartMap = modo.activo ? modo.enPedido : new Map(cart.map(i => [i.product_id, i.quantity]));
@@ -411,10 +411,9 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
   if (!agrupado) {
     let lastKey = "";
     for (const p of filtered) {
-      const porGenero = esOrdenGeneroNombre(sortBy);
-      const key = porGenero ? theme.genero.groupKey(p.gender) : `${p.category}|${theme.genero.groupKey(p.gender)}`;
+      const key = `${p.category}|${theme.genero.groupKey(p.gender)}`;
       if (key !== lastKey) {
-        groups.push({ label: porGenero ? theme.genero.groupLabel(p.gender) : `${catLabel[p.category || ""] || p.category} — ${theme.genero.groupLabel(p.gender)}`, items: [] });
+        groups.push({ label: `${catLabel[p.category || ""] || p.category} — ${theme.genero.groupLabel(p.gender)}`, items: [] });
         lastKey = key;
       }
       groups[groups.length - 1].items.push(p);
@@ -443,6 +442,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
     if (sortBy === "precio-asc") return (a.group.price || 0) - (b.group.price || 0) || compararCodigos(a.group.baseSku, b.group.baseSku);
     if (sortBy === "precio-desc") return (b.group.price || 0) - (a.group.price || 0) || compararCodigos(a.group.baseSku, b.group.baseSku);
     if (sortBy === "nombre-az") return a.group.name.localeCompare(b.group.name) || compararCodigos(a.group.baseSku, b.group.baseSku);
+    if (esOrdenNombreGenero(sortBy)) return a.group.name.localeCompare(b.group.name) || (SECTION_ORDER[a.section] ?? 99) - (SECTION_ORDER[b.section] ?? 99) || compararCodigos(a.group.baseSku, b.group.baseSku);
     const sa = (SECTION_ORDER[a.section] ?? 99) - (SECTION_ORDER[b.section] ?? 99);
     if (sa !== 0) return sa;
     return a.group.name.localeCompare(b.group.name) || compararCodigos(a.group.baseSku, b.group.baseSku);

@@ -96,7 +96,7 @@ const ORDEN_CORTO: Record<string, string> = {
   "precio-asc": "Precio ↑",
   "precio-desc": "Precio ↓",
   "nombre-az": "A-Z",
-  "genero-nombre": "Género",
+  "nombre-genero": "Nombre y género",
 };
 export function textoOrdenCorto(sortBy: string): string {
   return ORDEN_CORTO[sortBy] ?? ORDEN_CORTO.relevancia;

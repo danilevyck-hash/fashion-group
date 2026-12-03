@@ -3678,8 +3678,8 @@ Daniel (1-dic-2026) eligió la opción 1: reintento automático.
 - Lo manda el siguiente cron de Switch (`respuestaSiSwitchEnPausa` → `enviarPedidosEnEspera`), no antes de 2 min (`ESPERA_MIN_REINTENTO_MS`), por el MISMO motor y el MISMO at-most-once.
 - Tope `MAX_REINTENTOS_POR_SESION` = 3; después, `error` + 🔧 SISTEMA como siempre. Un `dry` no encola. Interruptor `REINTENTO_POR_SESION_2026_12` (prendido). Candado `catalogo-reintento-por-sesion`.
 
-## 3-dic-2026 · orden «Género y nombre» (`CATALOGO_ORDEN_GENERO_2026_12`)
-Daniel (3-dic-2026): quiere poder ordenar el catálogo «Género → Nombre». El selector de orden suma «Género y nombre» (chip «Género» en el celular), en las 4 marcas, interno y público: género en el orden de los chips de la marca (`theme.genero.groupOrder`; Joybees, su sección calculada) → nombre → código, y los encabezados son solo por género, sin categoría. El orden vive en el estado de la página, como las demás opciones (ninguna va a la URL). PDF y «Seleccionar para PDF» no cambian; no toca la base. Interruptor en `lib/ui/catalogo-orden-genero-2026-12.ts` (`false` = lo de antes). Candado `catalogo-orden-genero-nombre`.
+## 3-dic-2026 · orden «Nombre y género» (`CATALOGO_ORDEN_GENERO_2026_12`)
+Daniel (3-dic-2026), primero «Género → Nombre» y luego corrigió: «nombre y después género». El selector de orden suma «Nombre y género», en las 4 marcas, interno y público: nombre A-Z → género en el orden de los chips de la marca (`theme.genero.groupOrder`; Joybees, su sección calculada) → código. Lista plana sin encabezados: si el mismo modelo existe en Hombre y Mujer, quedan juntos. El orden vive en el estado de la página, como las demás opciones (ninguna va a la URL). PDF y «Seleccionar para PDF» no cambian; no toca la base. Interruptor en `lib/ui/catalogo-orden-genero-2026-12.ts` (`false` = lo de antes). Candado `catalogo-orden-genero-nombre`.
 
 ## 2-dic-2026 · autoguardado
 

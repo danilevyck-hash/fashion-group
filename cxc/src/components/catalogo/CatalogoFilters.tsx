@@ -804,7 +804,7 @@ function CatalogoFiltrosDeHoy({
       <option value="precio-asc">Precio: menor a mayor</option>
       <option value="precio-desc">Precio: mayor a menor</option>
       <option value="nombre-az">Nombre A-Z</option>
-      {CATALOGO_ORDEN_GENERO_2026_12 && <option value="genero-nombre">Género y nombre</option>}
+      {CATALOGO_ORDEN_GENERO_2026_12 && <option value="nombre-genero">Nombre y género</option>}
     </select>
   );
   const cantidad = (
