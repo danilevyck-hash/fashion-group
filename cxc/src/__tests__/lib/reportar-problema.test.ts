@@ -9,7 +9,7 @@
 //      por persona; sin sesión 401; apagada 404.
 //   3. 🔴 La foto sale por UNA puerta (`enviarNegocioPrivadoConFoto`), al chat
 //      privado, y nadie más importa `sendTelegramPhoto`.
-//   4. 🔴 El interruptor queda APAGADO hasta aplicar la migración; html2canvas
+//   4. 🔴 El interruptor se prende con su migración aplicada; html2canvas
 //      declarado en 1.4.1 y cargado solo al tocar; el botón en su lugar.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -119,7 +119,7 @@ describe("1. Las reglas puras", () => {
     expect(rutaSegura(undefined)).toBe("/");
   });
 
-  it("«¿Qué pasa?» es obligatorio y tiene tope", () => {
+  it("la «Descripción del problema» es obligatoria y tiene tope", () => {
     expect(validarTexto("   ")).toEqual({ ok: false, error: AVISO_TEXTO_VACIO });
     expect(validarTexto(" no carga ")).toEqual({ ok: true, texto: "no carga" });
     expect(validarTexto("x".repeat(1001)).ok).toBe(false);
@@ -245,8 +245,8 @@ describe("3. La foto por UNA puerta", () => {
 });
 
 describe("4. Interruptor, librería y lugar del botón", () => {
-  it("🔴 el interruptor queda APAGADO hasta aplicar la migración", () => {
-    expect(leer("src/lib/ui/reportar-problema-2026-12.ts")).toMatch(/export const REPORTAR_PROBLEMA_2026_12 = false;/);
+  it("🔴 el interruptor se prendió junto con su migración", () => {
+    expect(leer("src/lib/ui/reportar-problema-2026-12.ts")).toMatch(/export const REPORTAR_PROBLEMA_2026_12 = true;/);
     expect(fs.existsSync(path.join(RAIZ, "supabase/migrations/20270216120000_reportes_problema.sql"))).toBe(true);
   });
 

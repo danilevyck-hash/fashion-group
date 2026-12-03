@@ -5,7 +5,7 @@
 // Daniel aprobó el mockup: «a»; `REPORTAR_PROBLEMA_2026_12`).
 //
 // Primero se toma la captura de la pantalla y después se abre la ventana (no
-// sale en la foto). Se pide «¿Qué pasa?» y «Enviar reporte» la manda a
+// sale en la foto). Se pide la «Descripción del problema» y «Enviar reporte» la manda a
 // `/api/reportar-problema`, que pone quién desde la SESIÓN. Si la captura no
 // sale, se envía igual sin foto y se dice.
 // En el celular la abre la primera opción del menú de la cuenta
@@ -108,7 +108,7 @@ export function VentanaReportarProblema({ abierta, foto, onCerrar }: { abierta: 
         </div>
         <p className="text-xs text-gray-500">{moduloDeRuta(pathname)} · se envía con tu nombre y el enlace</p>
         <label className="block">
-          <span className="mb-1 block text-sm text-gray-700">¿Qué pasa?</span>
+          <span className="mb-1 block text-sm text-gray-700">Descripción del problema</span>
           <textarea value={texto} onChange={(e) => { setTexto(e.target.value); setError(""); }} maxLength={MAX_TEXTO} rows={3}
             disabled={enviando}
             className="w-full rounded-md border border-gray-300 px-3 py-2 text-base focus:border-black focus:outline-none sm:text-sm" />

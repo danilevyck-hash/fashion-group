@@ -10,7 +10,7 @@
 
 import { ALL_MODULES } from "@/lib/modules";
 
-/** Largo máximo de «¿Qué pasa?». El CHECK de la tabla dice lo mismo. */
+/** Largo máximo de la «Descripción del problema». El CHECK de la tabla dice lo mismo. */
 export const MAX_TEXTO = 1000;
 /** La captura ya viene achicada (≤ 1600 px, JPEG): 2 MB sobra. Igual al bucket. */
 export const MAX_FOTO_BYTES = 2 * 1024 * 1024;
@@ -23,7 +23,7 @@ export const VENTANA_TOPE_MIN = 10;
 export const BUCKET_REPORTES = "reportes-problema";
 export const DOMINIO = "https://www.fashiongr.com";
 
-export const AVISO_TEXTO_VACIO = "Escribe qué pasa antes de enviar.";
+export const AVISO_TEXTO_VACIO = "Escribe la descripción del problema antes de enviar.";
 export const AVISO_TOPE = `Ya enviaste ${TOPE_REPORTES} reportes en ${VENTANA_TOPE_MIN} minutos. Espera un momento e intenta de nuevo.`;
 
 /** Solo rutas de la casa: empiezan con «/» y no con «//» (eso sería otro dominio). */
@@ -42,7 +42,7 @@ export function moduloDeRuta(ruta: string): string {
   return m ? m.label : `/${t}`;
 }
 
-/** Valida el texto: recortado, no vacío, con tope. */
+/** Valida la descripción: recortado, no vacío, con tope. */
 export function validarTexto(texto: unknown): { ok: true; texto: string } | { ok: false; error: string } {
   const t = typeof texto === "string" ? texto.trim() : "";
   if (!t) return { ok: false, error: AVISO_TEXTO_VACIO };

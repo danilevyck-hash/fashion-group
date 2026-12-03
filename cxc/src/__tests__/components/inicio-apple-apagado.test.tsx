@@ -24,6 +24,8 @@ vi.mock("next/navigation", () => ({
 }));
 // El «···» de «Cómo se usa» es nuevo a propósito: este candado compara contra la pantalla sin él.
 vi.mock("@/lib/ui/videos-ayuda-2026-11", () => ({ VIDEOS_AYUDA_2026_11: false }));
+// «Reportar un problema» (3-dic-2026) es otro interruptor: aquí se compara solo el del Inicio.
+vi.mock("@/lib/ui/reportar-problema-2026-12", () => ({ REPORTAR_PROBLEMA_2026_12: false }));
 vi.mock("@/components/AppHeader", () => ({ default: () => <div data-testid="encabezado" /> }));
 vi.mock("@/components/SearchBar", () => ({
   SEARCH_ROLES: ["admin", "secretaria", "contabilidad", "vendedor", "bodega"],
