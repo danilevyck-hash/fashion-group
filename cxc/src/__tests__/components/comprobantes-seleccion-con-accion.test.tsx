@@ -91,10 +91,15 @@ function pintar(pedidos: UnifiedPedido[], puedeAdministrar = true) {
 
 const casillaTodos = () =>
   screen.getAllByText(new RegExp("^Seleccionar todos")).at(-1)!.closest("label")!.querySelector("input")!;
-const botonBorrar = () =>
-  [...document.querySelectorAll("button")].find((b) =>
+// Desde el 3-dic-2026 (`COMPROBANTES_LOTE_2026_12`) «Eliminar seleccionados»
+// vive en el «···» de la barra de selección: se abre y se busca ahí.
+const botonBorrar = () => {
+  const menu = document.querySelector('[aria-label="Más acciones de la selección"]');
+  if (menu && menu.getAttribute("aria-expanded") !== "true") fireEvent.click(menu);
+  return [...document.querySelectorAll("button")].find((b) =>
     (b.textContent || "").startsWith("Eliminar seleccionados"),
   );
+};
 const casillasDeFila = () =>
   [...document.querySelectorAll('tbody input[type="checkbox"]')] as HTMLInputElement[];
 

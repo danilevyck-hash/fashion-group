@@ -27,30 +27,12 @@
 
 import { useRef, useState } from "react";
 import OverflowMenu, { type OverflowMenuItem } from "@/components/ui/OverflowMenu";
-import { nombreArchivoPapel, palabraDelPapelDeFila } from "@/lib/catalogo/papel-de-la-fila";
+import { nombreArchivoPapel } from "@/lib/catalogo/papel-de-la-fila";
+import { opcionesDelPapel as opcionesDe, type PedidoConItems } from "@/lib/catalogo/opciones-papel";
 import { hoyPanama } from "@/lib/fecha-panama";
 import { COMPROBANTE_EXCEL_2026_11 } from "@/lib/ui/comprobante-excel-2026-11";
 import type { FilaComprobante } from "@/lib/catalogo/fila-comprobante";
 import type { MarcaTheme } from "@/lib/catalogo/marcas-ui";
-
-/** Lo que hace falta del pedido completo para dibujar su papel. */
-interface PedidoConItems {
-  order_number?: string | null;
-  client_name?: string | null;
-  created_at?: string | null;
-  client_email?: string | null;
-  [k: string]: unknown;
-}
-
-interface ItemDelPedido {
-  sku?: string | null;
-  name?: string | null;
-  quantity?: number | null;
-  unit_price?: number | null;
-  image_url?: string | null;
-  category?: string | null;
-  bulto_pzas?: number | null;
-}
 
 export default function AccionesComprobante({
   pedido,
@@ -93,24 +75,7 @@ export default function AccionesComprobante({
 
   /** Lo que el PDF y el Excel leen del pedido: UNA sola fuente para los dos. */
   function opcionesDelPapel(full: PedidoConItems) {
-    const items = ((full[theme.itemsField] as ItemDelPedido[] | null) || []).map((i) => ({
-      sku: i.sku || "",
-      name: i.name || "",
-      quantity: Number(i.quantity) || 0,
-      unit_price: Number(i.unit_price) || 0,
-      image_url: i.image_url || "",
-      category: i.category || theme.pdfFallbackCategory,
-      bulto_pzas: i.bulto_pzas ?? null,
-    }));
-    return {
-      marca: theme.marca,
-      orderNumber: String(full.order_number ?? pedido.numero_pedido ?? ""),
-      clientName: String(full.client_name ?? pedido.cliente ?? ""),
-      createdAt: String(full.created_at ?? pedido.created_at),
-      items,
-      bultoSize: (c: string | null | undefined, bultoPzas?: number | null) => theme.bulto(c || theme.pdfFallbackCategory, bultoPzas),
-      documentoLabel: palabraDelPapelDeFila(pedido),
-    };
+    return opcionesDe(theme, pedido, full);
   }
 
   /** «Descargar Excel» (`COMPROBANTE_EXCEL_2026_11`): lo MISMO que el PDF. */
