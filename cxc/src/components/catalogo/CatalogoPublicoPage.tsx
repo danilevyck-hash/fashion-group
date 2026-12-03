@@ -14,6 +14,7 @@ import { WHATSAPP_CONTACTOS } from "@/lib/catalogo/whatsapp-msg";
 import { useDescargarCatalogoPdf } from "./useDescargarCatalogoPdf";
 import { disponibleVendible } from "@/lib/catalogos/disponible";
 import { compararCodigos } from "@/lib/catalogos/orden-codigo";
+import { esOrdenGeneroNombre, ordenAgrupa } from "@/lib/ui/catalogo-orden-genero-2026-12";
 import {
   cumpleBultosMinimos, precioEnFiltro, precioDeUrl, preciosDelCatalogo,
   PRECIO_VACIO, type FiltroPrecio,
@@ -268,14 +269,15 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
       if (sortBy === "precio-asc") return (a.price || 0) - (b.price || 0) || compararCodigos(a.sku, b.sku);
       if (sortBy === "precio-desc") return (b.price || 0) - (a.price || 0) || compararCodigos(a.sku, b.sku);
       if (sortBy === "nombre-az") return a.name.localeCompare(b.name) || compararCodigos(a.sku, b.sku);
-      const ca = catOrder[a.category || ""] ?? 9, cb = catOrder[b.category || ""] ?? 9;
+      const porGenero = esOrdenGeneroNombre(sortBy);
+      const ca = porGenero ? 0 : catOrder[a.category || ""] ?? 9, cb = porGenero ? 0 : catOrder[b.category || ""] ?? 9;
       if (ca !== cb) return ca - cb;
       const ga = theme.genero.groupOrder(a.gender), gb = theme.genero.groupOrder(b.gender);
       if (ga !== gb) return ga - gb;
       return a.name.localeCompare(b.name) || compararCodigos(a.sku, b.sku);
     });
 
-  const isGrouped = sortBy === "relevancia";
+  const isGrouped = ordenAgrupa(sortBy);
   const cartMap = new Map(cart.map(i => [i.product_id, i.quantity]));
 
   type Group = { label: string; items: typeof filtered };
@@ -283,9 +285,10 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
   if (!agrupado) {
     let lastKey = "";
     for (const p of filtered) {
-      const key = `${p.category}|${theme.genero.groupKey(p.gender)}`;
+      const porGenero = esOrdenGeneroNombre(sortBy);
+      const key = porGenero ? theme.genero.groupKey(p.gender) : `${p.category}|${theme.genero.groupKey(p.gender)}`;
       if (key !== lastKey) {
-        groups.push({ label: `${catLabel[p.category || ""] || p.category} — ${theme.genero.groupLabel(p.gender)}`, items: [] });
+        groups.push({ label: porGenero ? theme.genero.groupLabel(p.gender) : `${catLabel[p.category || ""] || p.category} — ${theme.genero.groupLabel(p.gender)}`, items: [] });
         lastKey = key;
       }
       groups[groups.length - 1].items.push(p);
