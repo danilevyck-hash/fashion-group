@@ -64,6 +64,7 @@
 //
 // El candado de todo esto es `src/__tests__/lib/asistencia-pestanas.test.ts`.
 
+import { claseContenedorAsistencia } from "@/lib/ui/planilla-ancho-completo-2026-12";
 import { PestanaVisible } from "@/lib/hooks/useReleerAlVolver";
 import { FILTRO_A_2026_11 } from "@/lib/ui/revision-110-2026-11";
 import { FILTRO_6_ASISTENCIA_CONFIG, FILTRO_7_ASISTENCIA_APROBACIONES } from "@/lib/ui/revision-110-filtros";
@@ -380,7 +381,8 @@ function AsistenciaInner() {
       <AppHeader module="Asistencia y planilla" tituloEnLaPantalla={enLaPortada || barra} />
       {/* filtro-6: con ⚙ abierta, la barra es de Configuración (no de la pestaña escondida). */}
       <ProveedorBarraCelular activo={barra} activa={FILTRO_6_ASISTENCIA_CONFIG && config && !ayuda ? "configuracion" : tab}>
-      <div className="mx-auto max-w-6xl px-4 py-6">
+      {/* Planilla a todo el ancho en la computadora (`PLANILLA_ANCHO_COMPLETO_2026_12`). */}
+      <div className={claseContenedorAsistencia(tab === "planilla" && !ayuda && !config)}>
         {/* Sin título grande: "Asistencia" ya lo dicen la barra sticky
             (celular) y el breadcrumb (escritorio). Queda sr-only para no dejar
             la página sin encabezado; el `mt-4` de las pestañas se fue con él
