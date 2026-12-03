@@ -9,8 +9,8 @@
 //      por persona; sin sesión 401; apagada 404.
 //   3. 🔴 La foto sale por UNA puerta (`enviarNegocioPrivadoConFoto`), al chat
 //      privado, y nadie más importa `sendTelegramPhoto`.
-//   4. 🔴 El interruptor se prende con su migración aplicada; html2canvas
-//      declarado en 1.4.1 y cargado solo al tocar; el botón en su lugar.
+//   4. 🔴 El interruptor se prende con su migración aplicada; la captura
+//      (modern-screenshot 4.7.0) se carga solo al tocar y no sale el botón.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
@@ -259,10 +259,16 @@ describe("4. Interruptor, librería y lugar del botón", () => {
     expect(sql).toMatch(/'reportes-problema', 'reportes-problema', false/);
   });
 
-  it("html2canvas declarado en 1.4.1 y cargado SOLO al tocar (import dinámico)", () => {
-    expect(JSON.parse(leer("package.json")).dependencies.html2canvas).toBe("1.4.1");
-    expect(leer("src/lib/reportar-problema/captura.ts")).toContain('await import("html2canvas")');
-    expect(leer("src/lib/reportar-problema/captura.ts")).not.toMatch(/^import .*html2canvas/m);
+  it("la captura usa modern-screenshot (no html2canvas: no entiende `zoom`), cargado SOLO al tocar, sin el propio botón", () => {
+    expect(JSON.parse(leer("package.json")).dependencies["modern-screenshot"]).toBe("4.7.0");
+    const c = leer("src/lib/reportar-problema/captura.ts");
+    expect(c).toContain('await import("modern-screenshot")');
+    expect(c).not.toMatch(/^import .*(modern-screenshot|html2canvas)/m);
+    expect(c.replace(/^\s*\/\/.*$/gm, "")).not.toContain("html2canvas");
+    expect(c).toContain("data-boton-reportar");
+    expect(c).toContain("data-modal-overlay");
+    expect(c).toContain("document.fonts");
+    expect(leer("src/components/estructura/ReportarProblema.tsx")).not.toContain("Tomando captura");
   });
 
   it("computadora: entre ⌘K y «?»; celular: primera opción de la cuenta", () => {
