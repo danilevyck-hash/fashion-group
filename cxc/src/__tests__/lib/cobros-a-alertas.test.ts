@@ -19,7 +19,7 @@ import path from "node:path";
 const sinComentarios = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ");
 
-const ENVIOS = /\benviar(?:NegocioPrivado|Negocio|Sistema)\s*\(/g;
+const ENVIOS = /\benviar(?:NegocioPrivadoConFoto|NegocioPrivado|Negocio|Sistema)\s*\(/g;
 
 function enviosUsados(rel: string): string[] {
   const codigo = sinComentarios(fs.readFileSync(path.join(process.cwd(), rel), "utf8"));
@@ -28,6 +28,7 @@ function enviosUsados(rel: string): string[] {
 
 const N = "enviarNegocio"; // 📊 NEGOCIO — el grupo con el celular de la empresa
 const A = "enviarNegocioPrivado"; // ALERTAS — privado de Daniel, sin prefijo
+const F = "enviarNegocioPrivadoConFoto"; // ALERTAS con foto — privado de Daniel (3-dic-2026)
 const S = "enviarSistema"; // ALERTAS — privado de Daniel, con "🔧 SISTEMA · "
 
 /** Los mensajes de cobro. Todos a Alertas, ninguno al grupo. */
@@ -51,6 +52,7 @@ const MAPA: Record<string, string[]> = {
   "src/app/api/cron/switch-reconciliacion/route.ts": [N, A, S],
   "src/app/api/guias/[id]/route.ts": [A], // 25-oct-2026: guía despachada → privado
   "src/app/api/prestamos/movimientos/route.ts": [A],
+  "src/app/api/reportar-problema/route.ts": [A, F], // 3-dic-2026: «Reportar un problema», con o sin captura
   "src/lib/alertas/crons-que-avisan-io.ts": [S],
   "src/lib/alertas/cuadre-costo-io.ts": [S],
   "src/lib/alertas/lector-facturas-io.ts": [S],

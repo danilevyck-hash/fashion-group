@@ -117,7 +117,7 @@
  * se manda.
  */
 
-import { sendTelegramAlert, destinoPorDefecto, type DestinoTelegram } from "@/lib/telegram";
+import { sendTelegramAlert, sendTelegramPhoto, destinoPorDefecto, type DestinoTelegram } from "@/lib/telegram";
 
 /** Marca de agua del canal de sistema. Va al PRINCIPIO para que se lea en la
  *  notificación del celular sin abrirla. */
@@ -199,6 +199,19 @@ export async function enviarNegocioPrivado(
   parseMode?: "HTML" | "MarkdownV2",
 ): Promise<boolean> {
   return sendTelegramAlert(texto, parseMode, destinoSistema());
+}
+
+/**
+ * NEGOCIO PRIVADO CON FOTO (3-dic-2026, «Reportar un problema»). El par de
+ * `enviarNegocioPrivado`: mismo destino (el chat privado de Daniel), mismo
+ * trato (sin prefijo, sin filtro alguno) y una foto con el texto como pie.
+ * 🔴 La ÚNICA puerta para mandar fotos: nadie llama `sendTelegramPhoto` directo.
+ */
+export async function enviarNegocioPrivadoConFoto(
+  foto: Uint8Array,
+  texto: string,
+): Promise<boolean> {
+  return sendTelegramPhoto(foto, texto, destinoSistema());
 }
 
 /**

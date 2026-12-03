@@ -13,6 +13,7 @@ import { fmtDate } from "@/lib/format";
 import { hoyPanama } from "@/lib/fecha-panama";
 import { ESTRUCTURA_APPLE_2026_10 } from "@/lib/navegacion/estructura-2026-10";
 import MenuDelUsuario from "@/components/estructura/MenuDelUsuario";
+import { BotonReportarProblema } from "@/components/estructura/ReportarProblema";
 import AvatarDelUsuario from "@/components/estructura/AvatarDelUsuario";
 import AppHeader from "@/components/AppHeader";
 import BotonComoSeUsa, { videosDeLaRuta } from "@/components/estructura/BotonComoSeUsa";
@@ -136,6 +137,8 @@ export default function HomePage() {
   // El bloque del usuario; con videos lleva el «?» de «Cómo se usa» a su izquierda.
   const usuario = (
     <>
+          {/* «Reportar un problema» (3-dic-2026), en la computadora. */}
+          <BotonReportarProblema className="hidden sm:flex" />
           {apple && (TAB_BAR_2026_10
             ? <div className="hidden sm:block"><MenuDelUsuario nombre={capitalizarNombre(displayName)} rol={role} /></div>
             : <MenuDelUsuario nombre={capitalizarNombre(displayName)} rol={role} />)}

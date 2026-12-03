@@ -53,6 +53,7 @@ import type { ModuleGroup } from "@/lib/modules";
 import { ESTRUCTURA_APPLE_2026_10 } from "@/lib/navegacion/estructura-2026-10";
 import BotonComoSeUsa from "@/components/estructura/BotonComoSeUsa";
 import MenuDelUsuario from "@/components/estructura/MenuDelUsuario";
+import { BotonReportarProblema } from "@/components/estructura/ReportarProblema";
 import AvatarDelUsuario from "@/components/estructura/AvatarDelUsuario";
 import HojaMas from "@/components/estructura/HojaMas";
 import { useNombreVisible } from "@/lib/hooks/useNombreVisible";
@@ -361,6 +362,8 @@ export default function AppHeader({ module, breadcrumbs, hideBreadcrumbBar, acci
           <div className="hidden sm:block">
             <SearchBar compact />
           </div>
+          {/* «Reportar un problema» (3-dic-2026): entre ⌘K y «?», todos los roles. */}
+          <BotonReportarProblema className="hidden sm:flex" />
           {!soloMarca && !apple && <div className="hidden sm:block"><NotificationCenter /></div>}
           {/* «Cómo se usa»: el «?» junto al usuario (en el celular lo pinta el avatar flotante). */}
           <div className="hidden sm:block"><BotonComoSeUsa /></div>
