@@ -13,6 +13,7 @@ import { getMarcaTheme, type MarcaUiKey } from "@/lib/catalogo/marcas-ui";
 import { useEscapeClose } from "@/lib/hooks/useModalDismiss";
 import { ConfirmDeleteModal } from "@/components/ui";
 import { validarNombreCliente } from "@/lib/catalogo/nombre-cliente";
+import { NOMBRE_SIN_ROJO_2026_12, NOMBRE_BOTON_PENDIENTE } from "@/lib/ui/nombre-sin-rojo-2026-12";
 import type { CatalogoCartItem, CatalogoProducto } from "./types";
 import { fmtPrecio } from "@/lib/catalogo/precio";
 import { usePublicarAltoBarraFija } from "@/lib/navegacion/useBarraFijaAbajo";
@@ -80,6 +81,8 @@ export default function CatalogoStickyCartBar({
   // toque. El botón queda donde estaba; lo único que cambia es que hay que
   // confirmar.
   const [confirmarVaciar, setConfirmarVaciar] = useState(false);
+  // Rojo solo tras tocar confirmar o salir del campo con menos de 3 letras.
+  const [nombreIntentado, setNombreIntentado] = useState(false);
 
   // Escape cierra el mini-carrito igual que el clic en el backdrop. El hook va
   // ANTES del early return de cartCount (reglas de hooks).
@@ -124,7 +127,8 @@ export default function CatalogoStickyCartBar({
   const pideNombre = variant === "public" && onClientNameChange !== undefined;
   const nombreCheck = validarNombreCliente(clientName || "");
   const nombreInvalido = pideNombre && !nombreCheck.ok;
-  const motivoBloqueo = nombreInvalido && !nombreCheck.ok ? nombreCheck.error : null;
+  const verRojo = nombreInvalido && (!NOMBRE_SIN_ROJO_2026_12 || nombreIntentado);
+  const motivoBloqueo = verRojo && !nombreCheck.ok ? nombreCheck.error : null;
 
   const defaultActionColor = variant === "public" ? c.actionPublic : c.actionVendor;
   const defaultActionLabel = variant === "public" ? "Confirmar pedido" : "Crear pedido";
@@ -134,6 +138,7 @@ export default function CatalogoStickyCartBar({
   const showArrow = c.vendorArrow && variant === "vendor";
 
   function handleAction() {
+    if (NOMBRE_SIN_ROJO_2026_12 && nombreInvalido) { setNombreIntentado(true); return; }
     if (variant === "public" && onSubmitOrder) {
       onSubmitOrder();
     } else if (onCreateOrder) {
@@ -253,27 +258,31 @@ export default function CatalogoStickyCartBar({
       {pideNombre && onClientNameChange && (
         <div
           className={`px-3 pt-3 pb-2 border-t ${
-            nombreInvalido ? "bg-red-50 border-red-200" : "bg-white border-gray-100"
+            verRojo ? "bg-red-50 border-red-200" : "bg-white border-gray-100"
           }`}
         >
           <label htmlFor="catalogo-cliente-nombre" className={c.nameLabel}>
-            Tu nombre <span className="text-red-600">*</span>
-            <span className="ml-1 font-normal normal-case tracking-normal text-red-600">
-              obligatorio
-            </span>
+            Tu nombre
+            {!NOMBRE_SIN_ROJO_2026_12 && <span className="text-red-600"> *</span>}
+            {!NOMBRE_SIN_ROJO_2026_12 && (
+              <span className="ml-1 font-normal normal-case tracking-normal text-red-600">
+                obligatorio
+              </span>
+            )}
           </label>
           <input
             id="catalogo-cliente-nombre"
             type="text"
             value={clientName || ""}
             onChange={(e) => onClientNameChange(e.target.value)}
+            onBlur={() => { if (NOMBRE_SIN_ROJO_2026_12 && nombreInvalido) setNombreIntentado(true); }}
             autoComplete="name"
             required
             aria-required="true"
-            aria-invalid={nombreInvalido}
-            aria-describedby={nombreInvalido ? "catalogo-cliente-nombre-error" : undefined}
+            aria-invalid={verRojo}
+            aria-describedby={verRojo ? "catalogo-cliente-nombre-error" : undefined}
             className={
-              nombreInvalido
+              verRojo
                 ? "w-full rounded-lg border-2 border-red-400 bg-white px-3 py-2 min-h-[44px] text-base sm:text-sm text-gray-900 placeholder:text-gray-400 focus:border-red-500 focus:outline-none transition"
                 : c.nameInput
             }
@@ -379,9 +388,10 @@ export default function CatalogoStickyCartBar({
         {/* Main action button */}
         <button
           onClick={handleAction}
-          disabled={saving || nombreInvalido}
+          disabled={saving || (nombreInvalido && !NOMBRE_SIN_ROJO_2026_12)}
+          aria-disabled={NOMBRE_SIN_ROJO_2026_12 && nombreInvalido ? true : undefined}
           title={motivoBloqueo || undefined}
-          className={`flex-1 py-3.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition min-h-[56px] disabled:opacity-50 text-white ${btnColor} active:scale-[0.98]`}
+          className={`flex-1 py-3.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition min-h-[56px] disabled:opacity-50 ${NOMBRE_SIN_ROJO_2026_12 && nombreInvalido ? "opacity-50" : ""} text-white ${btnColor} active:scale-[0.98]`}
         >
           {showCheck && !nombreInvalido && (
             <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -391,7 +401,7 @@ export default function CatalogoStickyCartBar({
           {/* El botón nunca queda "muerto" sin explicación: si falta el nombre
               lo dice el propio botón (y el detalle está arriba, en rojo). */}
           <span className="truncate">
-            {saving ? "Guardando..." : nombreInvalido ? "Falta tu nombre" : btnLabel}
+            {saving ? "Guardando..." : nombreInvalido ? (NOMBRE_SIN_ROJO_2026_12 ? NOMBRE_BOTON_PENDIENTE : "Falta tu nombre") : btnLabel}
           </span>
           {showArrow && <span>&rarr;</span>}
         </button>

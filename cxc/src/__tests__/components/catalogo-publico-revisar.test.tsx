@@ -202,10 +202,12 @@ describe("🔴 4. sin nombre no se confirma, y el botón dice por qué", () => {
   it("el botón está apagado y escribe qué falta; no sale ninguna llamada", async () => {
     pintar();
     await esperarLista();
-    const boton = screen.getByRole("button", { name: /Falta tu nombre/ }) as HTMLButtonElement;
-    expect(boton.disabled).toBe(true);
+    const boton = screen.getByRole("button", { name: /Escribe tu nombre para confirmar/ }) as HTMLButtonElement;
+    expect(boton.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByRole("alert")).toBeNull();
     await act(async () => { fireEvent.click(boton); });
     expect(llamadas).toHaveLength(0);
+    expect(screen.getByRole("alert")).toBeTruthy();
   });
 
   it("⚠️ el nombre se ESCRIBE — la cartera de clientes no aparece", async () => {
