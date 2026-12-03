@@ -3678,6 +3678,9 @@ Daniel (1-dic-2026) eligió la opción 1: reintento automático.
 - Lo manda el siguiente cron de Switch (`respuestaSiSwitchEnPausa` → `enviarPedidosEnEspera`), no antes de 2 min (`ESPERA_MIN_REINTENTO_MS`), por el MISMO motor y el MISMO at-most-once.
 - Tope `MAX_REINTENTOS_POR_SESION` = 3; después, `error` + 🔧 SISTEMA como siempre. Un `dry` no encola. Interruptor `REINTENTO_POR_SESION_2026_12` (prendido). Candado `catalogo-reintento-por-sesion`.
 
+## 3-dic-2026 · orden «Nombre y género» (`CATALOGO_ORDEN_GENERO_2026_12`)
+Daniel (3-dic-2026), primero «Género → Nombre» y luego corrigió: «nombre y después género». El selector de orden suma «Nombre y género», en las 4 marcas, interno y público: nombre A-Z → género en el orden de los chips de la marca (`theme.genero.groupOrder`; Joybees, su sección calculada) → código. Lista plana sin encabezados: si el mismo modelo existe en Hombre y Mujer, quedan juntos. El orden vive en el estado de la página, como las demás opciones (ninguna va a la URL). PDF y «Seleccionar para PDF» no cambian; no toca la base. Interruptor en `lib/ui/catalogo-orden-genero-2026-12.ts` (`false` = lo de antes). Candado `catalogo-orden-genero-nombre`.
+
 ## 2-dic-2026 · autoguardado
 
 🩸 **El detalle del pedido se guardaba solo al abrirlo.** El autoguardado (2 s) de `PedidoDetalleClient` miraba `[items, clientName]` y se saltaba solo la PRIMERA pasada (`changeCount <= 1`): los renglones que llegaban del servidor al cargar contaban como «cambio», y a los 2 s salía un PUT sin que nadie tocara nada. El servidor borraba y reinsertaba los renglones, movía `updated_at` y la pantalla mostraba en ámbar «Editado después de confirmar». Medido el 2-dic-2026: 5 de 105 pedidos en 60 días. Daniel lo aprobó el 2-dic-2026 («Si»). Rehecho sobre main: la PR #805 (16-nov) quedó en conflicto y se cerró.

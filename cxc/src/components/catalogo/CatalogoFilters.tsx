@@ -110,6 +110,7 @@
 // pone el build rojo si alguien escribe uno nuevo.
 
 import { ArrowUpDown } from "lucide-react";
+import { CATALOGO_ORDEN_GENERO_2026_12, opcionesDeOrden } from "@/lib/ui/catalogo-orden-genero-2026-12";
 import { ORDEN_ICONO_DE_LINEA } from "@/lib/ui/revision-110-vivo";
 import { BuscadorConFiltros, RenglonInterruptor, SeccionHoja, filtrosPuestos, type FiltroDeLaHoja, type FiltroPuesto } from "@/components/filtros/FiltroA";
 import FiltrarCelular from "./FiltrarCelular";
@@ -472,7 +473,7 @@ function CatalogoFiltroACelular({
         onBuscar={onSearchChange}
         categoria={categoria && grupo(categoria)}
         genero={genero && grupo(genero)}
-        orden={{ opciones: ORDEN_CORTO, valor: sortBy || "relevancia", onCambiar: onSortByChange }}
+        orden={{ opciones: opcionesDeOrden(ORDEN_CORTO, true), valor: sortBy || "relevancia", onCambiar: onSortByChange }}
         precio={conPrecio ? <PrecioDesdeHasta precio={precio} onChange={onPrecioChange!} precios={preciosDisponibles} /> : undefined}
         bultos={conBultos ? { activo: bultosFilter, onCambiar: v => onBultosFilterChange!(v) } : undefined}
         nuevo={onNuevoFilterChange ? { activo: nuevoFilter, onCambiar: onNuevoFilterChange } : undefined}
@@ -488,7 +489,7 @@ function CatalogoFiltroACelular({
         busqueda={searchInput}
         onBuscar={onSearchChange}
         placeholder="Buscar nombre o código"
-        orden={{ opciones: ORDEN_CATALOGO, valor: sortBy || "relevancia", onCambiar: onSortByChange }}
+        orden={{ opciones: opcionesDeOrden(ORDEN_CATALOGO), valor: sortBy || "relevancia", onCambiar: onSortByChange }}
         filtros={filtros}
         puestosExtra={puestosExtra}
         onRestablecer={() => { onClearAll(); onSortByChange("relevancia"); }}
@@ -803,6 +804,7 @@ function CatalogoFiltrosDeHoy({
       <option value="precio-asc">Precio: menor a mayor</option>
       <option value="precio-desc">Precio: mayor a menor</option>
       <option value="nombre-az">Nombre A-Z</option>
+      {CATALOGO_ORDEN_GENERO_2026_12 && <option value="nombre-genero">Nombre y género</option>}
     </select>
   );
   const cantidad = (

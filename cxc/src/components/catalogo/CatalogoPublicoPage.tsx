@@ -14,6 +14,7 @@ import { WHATSAPP_CONTACTOS } from "@/lib/catalogo/whatsapp-msg";
 import { useDescargarCatalogoPdf } from "./useDescargarCatalogoPdf";
 import { disponibleVendible } from "@/lib/catalogos/disponible";
 import { compararCodigos } from "@/lib/catalogos/orden-codigo";
+import { esOrdenNombreGenero } from "@/lib/ui/catalogo-orden-genero-2026-12";
 import {
   cumpleBultosMinimos, precioEnFiltro, precioDeUrl, preciosDelCatalogo,
   PRECIO_VACIO, type FiltroPrecio,
@@ -268,6 +269,7 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
       if (sortBy === "precio-asc") return (a.price || 0) - (b.price || 0) || compararCodigos(a.sku, b.sku);
       if (sortBy === "precio-desc") return (b.price || 0) - (a.price || 0) || compararCodigos(a.sku, b.sku);
       if (sortBy === "nombre-az") return a.name.localeCompare(b.name) || compararCodigos(a.sku, b.sku);
+      if (esOrdenNombreGenero(sortBy)) return a.name.localeCompare(b.name) || theme.genero.groupOrder(a.gender) - theme.genero.groupOrder(b.gender) || compararCodigos(a.sku, b.sku);
       const ca = catOrder[a.category || ""] ?? 9, cb = catOrder[b.category || ""] ?? 9;
       if (ca !== cb) return ca - cb;
       const ga = theme.genero.groupOrder(a.gender), gb = theme.genero.groupOrder(b.gender);
@@ -310,6 +312,7 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
     if (sortBy === "precio-asc") return (a.group.price || 0) - (b.group.price || 0) || compararCodigos(a.group.baseSku, b.group.baseSku);
     if (sortBy === "precio-desc") return (b.group.price || 0) - (a.group.price || 0) || compararCodigos(a.group.baseSku, b.group.baseSku);
     if (sortBy === "nombre-az") return a.group.name.localeCompare(b.group.name) || compararCodigos(a.group.baseSku, b.group.baseSku);
+    if (esOrdenNombreGenero(sortBy)) return a.group.name.localeCompare(b.group.name) || (SECTION_ORDER[a.section] ?? 99) - (SECTION_ORDER[b.section] ?? 99) || compararCodigos(a.group.baseSku, b.group.baseSku);
     const sa = (SECTION_ORDER[a.section] ?? 99) - (SECTION_ORDER[b.section] ?? 99);
     if (sa !== 0) return sa;
     return a.group.name.localeCompare(b.group.name) || compararCodigos(a.group.baseSku, b.group.baseSku);
