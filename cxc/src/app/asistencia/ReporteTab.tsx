@@ -138,6 +138,12 @@ import {
 // capa de ARRIBA: el motor no sabe nada de esto y sus minutos no cambian.
 import FotosDeLaMarcaModal, { type FotoParaVer } from "./FotosDeLaMarcaModal";
 import { llaveDelDia, type MarcaTelefonoUI } from "@/lib/marcacion/en-el-reporte";
+// 🔴 «+ AGREGAR DÍA» (3-dic-2026): el día sin marcas que no se ve. Regla PURA.
+import {
+  AGREGAR_DIA_2026_12, GUARDAR_DIA, NOMBRES_DE_LAS_HORAS, ROTULO_AGREGAR_DIA,
+  cambiosDelDiaAgregado, diasQueSePuedenAgregar, validarDiaAgregado,
+} from "@/lib/ui/asistencia-agregar-dia-2026-12";
+import { diaCortoConSemana } from "@/lib/asistencia/correcciones";
 import { rotuloDeLaMarca } from "@/lib/marcacion/marcacion";
 // 🔴 GUARDAR UNA HORA NO BORRA LA TABLA NI SALTA ARRIBA (24-sep-2026), y la
 // fila recién corregida no se va sola. Las reglas viven en el módulo PURO.
@@ -1347,6 +1353,9 @@ function FilaPersona({ p, abierta, soloDiasARevisar, rango, onVerDiasARevisar, o
               </tbody>
             </table>
           </div>
+          {AGREGAR_DIA_2026_12 && puedeCorregir && !soloDiasARevisar && (
+            <AgregarDia codigo={p.codigo} rango={rango} dias={p.dias} onGuardado={onGuardadoElDia} />
+          )}
         </td></tr>
   );
   // 🔴 EL CÓDIGO A LA IZQUIERDA, alineado entre sí (24-sep-2026). Los códigos
@@ -2772,4 +2781,90 @@ function fechaCortaISO(iso: string): string {
   if (!Number.isFinite(t)) return "";
   const d = new Date(t - 5 * 3600_000);
   return `${d.getUTCDate()} ${MESES[d.getUTCMonth()]}`;
+}
+
+/**
+ * 🔴 «+ AGREGAR DÍA» (3-dic-2026). Un día del período que hoy no se ve (sábado,
+ * domingo o feriado sin marcas) con sus 4 horas. Se guarda por la MISMA ruta
+ * del día como 4 «Marcación agregada»; la validación de verdad es del servidor.
+ */
+function AgregarDia({ codigo, rango, dias, onGuardado }: {
+  codigo: string;
+  rango: { desde: string; hasta: string };
+  dias: DiaReporte[];
+  onGuardado: () => void;
+}) {
+  const { toast } = useToast();
+  const opciones = useMemo(
+    () => diasQueSePuedenAgregar(rango.desde, rango.hasta, hoyPanama(), dias),
+    [rango.desde, rango.hasta, dias],
+  );
+  const [abierto, setAbierto] = useState(false);
+  const [fecha, setFecha] = useState("");
+  const [horas, setHoras] = useState(["", "", "", ""]);
+  const [guardando, setGuardando] = useState(false);
+  if (opciones.length === 0) return null;
+  const elegida = opciones.includes(fecha) ? fecha : opciones[0];
+  const v = validarDiaAgregado(elegida, horas, hoyPanama());
+
+  async function guardar() {
+    if (!v.ok || guardando) return;
+    setGuardando(true);
+    try {
+      const res = await fetch("/api/asistencia/correcciones/dia", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codigo, fecha: v.fecha, agregarDia: true, cambios: cambiosDelDiaAgregado(v.horas) }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? "No se pudo guardar");
+      toast(`${diaCortoConSemana(v.fecha)} agregado con sus 4 horas.`, "success");
+      setAbierto(false);
+      setHoras(["", "", "", ""]);
+      onGuardado();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo guardar. Intenta de nuevo.", "error");
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  if (!abierto) {
+    return (
+      <button type="button" onClick={() => setAbierto(true)}
+        className="mt-3 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-[13px] font-medium text-gray-800 active:scale-[0.97]">
+        {ROTULO_AGREGAR_DIA}
+      </button>
+    );
+  }
+  return (
+    <div className="mt-3 w-full max-w-sm rounded-lg border border-gray-200 bg-white p-3 text-[13px]">
+      <p className="mb-2 font-semibold text-gray-900">Agregar día</p>
+      <label className="mb-1 block text-xs text-gray-600" htmlFor={`agregar-dia-${codigo}`}>Fecha</label>
+      <select id={`agregar-dia-${codigo}`} value={elegida} onChange={(e) => setFecha(e.target.value)}
+        className="w-full rounded-md border border-gray-300 px-2 py-1.5">
+        {opciones.map((f) => <option key={f} value={f}>{diaCortoConSemana(f)}</option>)}
+      </select>
+      <p className="mt-1 text-xs text-gray-500">Solo los días del período que no se ven y ya pasaron.</p>
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
+        {NOMBRES_DE_LAS_HORAS.map((nombre, i) => (
+          <label key={nombre} className="block">
+            <input type="time" value={horas[i]} aria-label={nombre}
+              onChange={(e) => setHoras((h) => h.map((x, j) => (j === i ? e.target.value : x)))}
+              className="w-full rounded-md border border-gray-300 px-1 py-1.5 text-center tabular-nums" />
+            <span className="mt-0.5 block text-xs text-gray-500">{nombre}</span>
+          </label>
+        ))}
+      </div>
+      {!v.ok && horas.every(Boolean) && <p className="mt-2 text-xs text-red-700">{v.error}</p>}
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={() => setAbierto(false)}
+          className="rounded-md border border-gray-300 px-3 py-2 font-medium text-gray-700">Cancelar</button>
+        <button type="button" onClick={guardar} disabled={!v.ok || guardando}
+          className="flex-1 rounded-md bg-black px-3 py-2 font-semibold text-white active:scale-[0.97] disabled:opacity-40">
+          {guardando ? "Guardando…" : GUARDAR_DIA}
+        </button>
+      </div>
+    </div>
+  );
 }
