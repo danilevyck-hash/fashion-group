@@ -100,6 +100,7 @@ import {
   type DiaLibreEnLinea,
 } from "@/lib/asistencia/dia-libre-empresa";
 import { COLUMNAS_DINERO_PLANILLA, ROTULOS_DINERO_PLANILLA, montosDePlanilla, type CampoDineroPlanilla, type ColumnaDineroPlanilla } from "@/lib/asistencia/columnas-dinero-planilla";
+import { PLANILLA_ANCHO_COMPLETO_2026_12 } from "@/lib/ui/planilla-ancho-completo-2026-12";
 import { PLANILLA_UN_PANTALLAZO_2026_12, ROTULO_CORTO, columnasDeLaPantalla, selloDiaLibreCorto, textoColumnasOcultas } from "@/lib/ui/planilla-un-pantallazo-2026-12";
 import { ROTULO_DOMINGOS_DETALLE } from "@/lib/asistencia/sabado-trabajado";
 import { antesDeCerrarDelCuadro } from "@/lib/asistencia/antes-de-cerrar-del-cuadro";
@@ -2238,13 +2239,15 @@ function deudaDe(l: LineaPlanilla, campo: keyof ManualesLinea): string | null {
 
 /** Una celda de dinero que se escribe a mano. Guarda al salir del campo. */
 function CeldaManual({
-  codigo, campo, valor, onGuardar, ancho = "w-20", bloqueo, automatico = false, sinDescontar = false, recorte = null,
+  codigo, campo, valor, onGuardar, ancho = "w-20", baja = false, bloqueo, automatico = false, sinDescontar = false, recorte = null,
   avisoNeto, deuda = null,
 }: {
   codigo: string; campo: keyof ManualesLinea;
   /** `null` = se ve vacía. `0` solo llega con `sinDescontar`. */
   valor: number | null; onGuardar: OnGuardar;
   ancho?: string;
+  /** Del alto de una línea (`PLANILLA_ANCHO_COMPLETO_2026_12`). */
+  baja?: boolean;
   /** 🔴 Por qué está apagada. `null` = se puede escribir. */
   bloqueo?: Bloqueo;
   /** El número lo puso el módulo de Préstamos: se ve igual, y el `title` lo dice. */
@@ -2303,7 +2306,7 @@ function CeldaManual({
         onChange={(e) => setTexto(e.target.value)}
         onBlur={() => onGuardar(codigo, campo, texto)}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-        className={`${ancho} min-h-[44px] rounded border ${aviso ? "border-red-400 bg-red-50 focus:border-red-600" : "border-gray-200 bg-white focus:border-black"} px-1.5 text-right text-sm tabular-nums outline-none transition disabled:bg-gray-100 disabled:text-gray-400 disabled:placeholder:text-[10px]`}
+        className={`${ancho} ${baja ? "h-7" : "min-h-[44px]"} rounded border ${aviso ? "border-red-400 bg-red-50 focus:border-red-600" : "border-gray-200 bg-white focus:border-black"} px-1.5 text-right text-sm tabular-nums outline-none transition disabled:bg-gray-100 disabled:text-gray-400 disabled:placeholder:text-[10px]`}
       />
       {/* 🔴 EL NETO QUEDARÍA EN NEGATIVO: se dice al escribir, visible y en
           rojo, con el máximo que cabe. NUNCA bloquea (14-sep-2026). */}
@@ -2354,6 +2357,8 @@ function Fila({
   /** El monto sobre el que se calcularon los seguros, si no fue el bruto. */
   const sobreQueBase = baseSeguros(d.baseSeguros);
   const pad = compacta ? "px-1" : "px-2";
+  /** Cada colaborador en UN renglón (`PLANILLA_ANCHO_COMPLETO_2026_12`). */
+  const unRenglon = compacta && PLANILLA_ANCHO_COMPLETO_2026_12;
   const num = (v: number, extra = "", title?: string | null) => (
     <td className={`${pad} py-1.5 text-right tabular-nums ${extra}`} title={title ?? undefined}>
       {v === 0 ? <span className="text-gray-300">—</span> : $(v)}
@@ -2438,7 +2443,7 @@ function Fila({
           extra pagaron la deuda del día libre, y cuánto le queda. */}
       {selloDiaLibre && (
         <span
-          className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800"
+          className={`ml-1.5 rounded bg-amber-50 px-1.5 ${unRenglon ? "whitespace-nowrap py-0 leading-4" : "py-0.5"} text-[11px] text-amber-800`}
           title={compacta ? `${textoDiaLibreCelda(l.diaLibre)} ${TITULO_DIA_LIBRE}` : TITULO_DIA_LIBRE}
           data-testid="dia-libre-celda"
         >
@@ -2490,7 +2495,7 @@ function Fila({
           <CeldaManual codigo={l.codigo} campo={campo} valor={valorCasilla(l, campo)}
             onGuardar={onGuardar} bloqueo={bloqueo} automatico={esAutomatica(l, campo)}
             sinDescontar={esSinDescontar(l, campo)} recorte={recorteDe(l, campo)}
-            deuda={deudaDe(l, campo)} ancho={compacta ? "w-14" : undefined}
+            deuda={deudaDe(l, campo)} ancho={compacta ? "w-14" : undefined} baja={unRenglon}
             avisoNeto={(t) => avisoCeldaNeto(l, campo, t)} />
         </td>
       );
@@ -2499,7 +2504,7 @@ function Fila({
     case "otrosServicios": return (
       <td className={`${compacta ? "px-0.5" : "px-1"} py-1.5 text-right`}>
         <CeldaManual codigo={l.codigo} campo="otrosServicios" valor={l.manuales.otrosServicios}
-          onGuardar={onGuardar} bloqueo={bloqueo} ancho={compacta ? "w-14" : undefined}
+          onGuardar={onGuardar} bloqueo={bloqueo} ancho={compacta ? "w-14" : undefined} baja={unRenglon}
           avisoNeto={(t) => avisoCeldaNeto(l, "otrosServicios", t)} />
       </td>
     );
@@ -2524,7 +2529,8 @@ function Fila({
             ══════════════════════════════════════════════════════════════════ */}
         {/* Con el pantallazo el nombre no ensancha la columna: se corta con
             «…» y el nombre completo queda en el `title`. */}
-        <div className={compacta ? "max-w-[8rem] truncate" : "contents"} title={compacta ? `${capitalizarNombre(l.etiqueta)} · ${l.codigo}` : undefined}>
+        <div className={unRenglon ? "flex items-center gap-1.5" : "contents"} data-testid={unRenglon ? "nombre-un-renglon" : undefined}>
+        <div className={unRenglon ? "max-w-[14rem] truncate" : compacta ? "max-w-[8rem] truncate" : "contents"} title={compacta ? `${capitalizarNombre(l.etiqueta)} · ${l.codigo}` : undefined}>
           {verAsistencia ? (
             <Link href={verAsistencia} className="underline decoration-dotted underline-offset-2 hover:decoration-solid">
               {capitalizarNombre(l.etiqueta)}
@@ -2539,7 +2545,9 @@ function Fila({
             {VER_SU_ASISTENCIA}
           </span>
         )}
-        {compacta ? (
+        {unRenglon && hayChips && <span className="flex shrink-0 items-center gap-1 whitespace-nowrap [&>span]:ml-0">{sellos}</span>}
+        </div>
+        {unRenglon ? null : compacta ? (
           hayChips && (
             <div className="mt-0.5 flex max-w-[8rem] flex-wrap gap-x-1 gap-y-0.5 whitespace-normal [&>span]:ml-0">{sellos}</div>
           )

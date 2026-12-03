@@ -68,3 +68,28 @@ it("la tabla en un pantallazo: sin palabras de más y con el neto", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Ver todas" }));
   expect(tabla.querySelectorAll("thead th")).toHaveLength(21);
 });
+
+// Candado de `PLANILLA_ANCHO_COMPLETO_2026_12` (3-dic-2026, Contabilidad: «la
+// pantalla debe estar reducida que se pueda ver todo»): la Planilla usa todo el
+// ancho en la computadora y cada colaborador cabe en UN renglón.
+it("planilla a todo el ancho: un renglón por colaborador", async () => {
+  const { claseContenedorAsistencia } = await import("@/lib/ui/planilla-ancho-completo-2026-12");
+  expect(claseContenedorAsistencia(true)).toContain("md:max-w-none");
+  expect(claseContenedorAsistencia(false)).not.toContain("md:max-w-none");
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => respuesta }) as Response));
+  render(<ToastProvider><PlanillaTab empresa="fashion_wear" /></ToastProvider>);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Generar$/ })[0]);
+  await screen.findAllByText(/Esmer/i);
+  const tabla = document.querySelector("table")!;
+  // El sello va en la MISMA línea que el nombre, sin partirse.
+  const nombres = tabla.querySelectorAll('[data-testid="nombre-un-renglon"]');
+  expect(nombres).toHaveLength(2);
+  const sello = nombres[1].querySelector('[data-testid="dia-libre-celda"]')!;
+  expect(sello.textContent).toBe("Día libre: debe $14.16");
+  expect(sello.className).toContain("whitespace-nowrap");
+  // Las casillas, del alto de una línea.
+  fireEvent.click(screen.getByRole("button", { name: "Ver todas" }));
+  const casillas = tabla.querySelectorAll("tbody input");
+  expect(casillas.length).toBeGreaterThan(0);
+  casillas.forEach((c) => { expect(c.className).toContain("h-7"); expect(c.className).not.toContain("min-h-[44px]"); });
+});
