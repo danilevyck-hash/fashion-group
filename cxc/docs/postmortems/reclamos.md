@@ -475,3 +475,7 @@ Deslizar a la izquierda elimina con «Deshacer» 5 s (admin; el mismo soft delet
 ## Buscar por referencia sin espacios (2-dic-2026)
 
 Daniel, sobre el mockup: «aprobado». Las referencias se guardan pegadas («AM0AM14280AEP») y él copia la etiqueta con espacio («AM0AM14155 BDS»): no encontraba nada. Con `RECLAMOS_BUSCAR_REFERENCIA_2026_12` (`lib/ui/reclamos-2026-12.ts`, prendido; `false` = lo de antes) la referencia se compara sin espacios, guiones ni mayúsculas (`referenciaPlana` en `components/search.ts`) en la portada del celular y de la computadora (las dos pasan por `matchReclamo`), y ⌘K busca además en `reclamo_items.referencia` con el mismo criterio (regex `imatch` con espacios o guiones opcionales entre cada carácter, `lib/search/reclamos-por-referencia.ts`): renglones y reclamos vivos, tope explícito de 200 renglones, solo admin y secretaria (los que ya reciben la sección); el resultado lleva al reclamo como siempre. N.º de reclamo y factura no cambian. Medido: 144 renglones, 10 con guion y 7 con espacio. Candado `reclamos-buscar-referencia.test.ts`.
+
+## REC-2026-0016: sobrante que era faltante (3-dic-2026)
+
+Sus 6 renglones estaban como «sobrante», pero American Fashion Wear lo acreditó ($196,79, 11-sep-2026): era faltante mal rotulado; con la separación de sobrantes (#974) salía mal. Con el «sí» de Daniel se pasaron a «Faltante de Mercancía» (6 filas, ya aplicado); archivo `20270215120000_reclamos_0016_sobrante_a_faltante.sql`.
