@@ -536,7 +536,7 @@ describe("pg_cron — lo que se mudó sigue en el registro y no está en los dos
       "20270219120000_crons_catalogo_vivo.sql",
     ]);
     expect(PG_CRON_JOBS.length).toBe(mudadas.length);
-    expect(mudadas.length).toBe(15 + 24 + 16);
+    expect(mudadas.length).toBe(15 + 24 + 14);
   });
 
   it("se mudaron ENTEROS el grupo tipo=facturas y los 4 catálogos, y nada más", () => {
@@ -549,8 +549,8 @@ describe("pg_cron — lo que se mudó sigue en el registro y no está en los dos
     }
     for (const j of facturas) expect(j.path).toMatch(/^\/api\/cron\/switch-sync\?tipo=facturas&/);
     for (const j of catalogos) expect([...CATALOGOS, ...VIVOS].map((c) => `/api/cron/${c}`)).toContain(j.path);
-    // 4-dic-2026: la disponibilidad viva en los huecos libres, 4 · 5 · 4 · 3 (`20270219120000`).
-    expect(VIVOS.map((c) => SWITCH_CRON_ENTRADAS.filter((e) => e.cron === c && e.origen === "pg_cron").length)).toEqual([4, 5, 4, 3]);
+    // 4-dic-2026: la disponibilidad viva en los huecos libres, 4 · 5 · 4 · 1 (`20270219120000`; Joybees solo 12:55, Daniel).
+    expect(VIVOS.map((c) => SWITCH_CRON_ENTRADAS.filter((e) => e.cron === c && e.origen === "pg_cron").length)).toEqual([4, 5, 4, 1]);
   });
 
   it("cada job de catálogo se llama fg-<ruta>-<hhmm UTC>", () => {

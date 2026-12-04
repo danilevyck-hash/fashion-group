@@ -486,8 +486,8 @@ export const PENDING_RECOVERY_MAX_HOURS = 30;
  * health-crons si se quiere la garantía dura.
  */
 export const SEED_TOLERANT_CRONS = [
-  // Disponibilidad viva en los huecos de pg_cron (4-dic-2026): migración
-  // 20270219120000 sin aplicar hasta el «sí» de Daniel; siembra en su 1.ª corrida.
+  // Disponibilidad viva en los huecos de pg_cron (4-dic-2026, migración
+  // 20270219120000): siembra en su 1.ª corrida.
   "catalogo-vivo-tommy",
   "catalogo-vivo-calvin",
   "catalogo-vivo-reebok",
@@ -876,8 +876,6 @@ export const SWITCH_CRON_ENTRADAS: SwitchCronEntrada[] = [
   { cron: "catalogo-vivo-reebok", hhmmUtc: "2100", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
   { cron: "catalogo-vivo-reebok", hhmmUtc: "2214", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
   { cron: "catalogo-vivo-joybees", hhmmUtc: "1255", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
-  { cron: "catalogo-vivo-joybees", hhmmUtc: "1700", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
-  { cron: "catalogo-vivo-joybees", hhmmUtc: "2100", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
   { cron: "switch-sync facturas", hhmmUtc: "1500", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "sync-recibos", hhmmUtc: "1515", empresas: CRON_EMPRESAS_RECIBOS },
   { cron: "switch-sync estadocuenta", hhmmUtc: "1600", empresas: ["active_shoes", "joystep"] },

@@ -67,7 +67,7 @@ describe("🔴 la disponibilidad se refresca con las corridas", () => {
     const empresas = (["tommy", "calvin", "reebok", "joybees"] as const).map((m) => MARCAS_CONFIG[m].empresaKey);
     expect(empresas.sort()).toEqual(["active_shoes", "fashion_shoes", "joystep", "vistana"]);
     const vivos = SWITCH_CRON_ENTRADAS.filter((e) => e.cron.startsWith("catalogo-vivo-"));
-    expect(vivos.length).toBe(16);
+    expect(vivos.length).toBe(14);
     expect(vivos.every((e) => e.empresas.length === 1 && empresas.includes(e.empresas[0]))).toBe(true);
   });
 });
