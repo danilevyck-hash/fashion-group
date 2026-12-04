@@ -81,8 +81,9 @@ export const PAGINAS_VIVO_A_LA_VEZ = 12;
  */
 export const DISPONIBILIDAD_POR_REPORTE_2026_12 = true;
 /** Marcas que van por el reporte y su filtro de marcas de Switch (vacío = entero). */
+// 4-dic-2026, medido EN VIVO con #997: Reebok por el reporte tardó 14,2 s (con la
+// lista de a 12, 9,3 s): vuelve a la lista. Calvin 38,3 → 10,9 s: se queda.
 export const MARCAS_POR_REPORTE: Readonly<Record<string, readonly number[]>> = {
   calvin: [8, 69],
-  reebok: [],
 };
 export const MARCAS_POR_LISTA: readonly string[] = ["tommy", "reebok", "joybees"];

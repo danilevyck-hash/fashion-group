@@ -9,6 +9,7 @@ import { createSwitchClient, logoutSwitchSessions } from "@/lib/switch-api/clien
 import { cutoffAtascado } from "@/lib/switch-api/sync-log";
 import { leerPausaSwitch } from "@/lib/switch-api/pausa-io";
 import { recordCronHeartbeat } from "@/lib/cron-telemetry";
+import type { SyncLogType } from "@/lib/switch-api/sync-log-tipos";
 import { invalidarCatalogoPublico } from "@/lib/catalogo/cache";
 import { barrerPaginasArticulos, cantidadInventario } from "@/lib/switch-api/sync-catalogo";
 import { cerrarSesionWeb, fetchExistenciaInventario, loginSwitchWeb } from "@/lib/switch-api/web-client";
@@ -81,6 +82,49 @@ export interface RespuestaVivo {
   lastSync: string | null;
   /** Cuánto tardó lo que se esperó, para medir en vivo. */
   ms?: number;
+  /** En qué se fue ese tiempo (4-dic-2026): ms por paso y cuántos. */
+  fases?: Fases;
+}
+
+/**
+ * Las FASES de una actualización (4-dic-2026): ms de cada paso (`estado`,
+ * `productos`, `login_panel`, `reporte`, `cerrar_panel`, `lista`, `stock`,
+ * `escritura`, `logout`, `total`), cuántos (`stock_articulos`, `cambios`) y el
+ * `camino`. Viajan en la respuesta de `/refrescar` y quedan en
+ * `switch_sync_log` (`catalogo_vivo`, en `skip_details`).
+ */
+export type Fases = Record<string, number | string>;
+
+async function medir<T>(f: Fases, paso: string, fn: () => Promise<T>): Promise<T> {
+  const t = Date.now();
+  try {
+    return await fn();
+  } finally {
+    f[paso] = (Number(f[paso]) || 0) + Date.now() - t;
+  }
+}
+
+/** Una fila TERMINADA por corrida. Nunca lanza: medir no puede tumbar la actualización. */
+async function guardarFases(empresaKey: string, marca: MarcaViva, inicio: number, ok: boolean, f: Fases, error?: string) {
+  try {
+    const tipo: SyncLogType = "catalogo_vivo";
+    const { error: e } = await supabaseServer.from("switch_sync_log").insert({
+      empresa_key: empresaKey,
+      sync_type: tipo,
+      status: ok ? "success" : "error",
+      started_at: new Date(inicio).toISOString(),
+      finished_at: new Date().toISOString(),
+      triggered_by: "manual",
+      records_inserted: 0,
+      records_updated: Number(f.cambios) || 0,
+      records_skipped: 0,
+      skip_details: [{ campo: "fases", marca, ...f }],
+      error_message: error ? error.slice(0, 2000) : null,
+    });
+    if (e) console.error(`[catalogo-vivo ${marca}] no se guardaron las fases: ${e.message}`);
+  } catch (e) {
+    console.error(`[catalogo-vivo ${marca}] no se guardaron las fases: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 /**
@@ -90,7 +134,7 @@ export interface RespuestaVivo {
 export async function abrirCatalogoVivo(
   marca: MarcaViva,
   opts: { soloEstado?: boolean } = {},
-): Promise<{ respuesta: RespuestaVivo; tarea: (() => Promise<void>) | null }> {
+): Promise<{ respuesta: RespuestaVivo; tarea: (() => Promise<Fases>) | null }> {
   const [estado, pausa] = await Promise.all([leerEstadoVivo(marca), leerPausaSwitch().catch(() => null)]);
   const lastSync = ultimaActualizacion(estado);
   const decision = decidir(estado, { pausa: !!pausa });
@@ -141,10 +185,13 @@ async function leerPorLista(
   client: Client,
   empresaKey: string,
   productos: ProductoVivo[],
+  f: Fases,
 ): Promise<{ conId: ProductoVivo[]; leidos: Leido[] }> {
-  const lista = await barrerPaginasArticulos(
-    async (pagina) => (await client.getArticulos({ porPagina: 50, paginaActual: pagina }))?.articulos ?? [],
-    { empresaKey, concurrencia: PAGINAS_VIVO_A_LA_VEZ },
+  const lista = await medir(f, "lista", () =>
+    barrerPaginasArticulos(
+      async (pagina) => (await client.getArticulos({ porPagina: 50, paginaActual: pagina }))?.articulos ?? [],
+      { empresaKey, concurrencia: PAGINAS_VIVO_A_LA_VEZ },
+    ),
   );
   const disp = new Map(
     lista.map((a) => [
@@ -171,13 +218,14 @@ async function leerPorReporte(
   empresaKey: string,
   productos: ProductoVivo[],
   marcas: readonly number[],
+  f: Fases,
 ): Promise<{ conId: ProductoVivo[]; leidos: Leido[] }> {
-  const sesion = await loginSwitchWeb(empresaKey);
+  const sesion = await medir(f, "login_panel", () => loginSwitchWeb(empresaKey));
   let filas;
   try {
-    filas = await fetchExistenciaInventario(sesion, { marcas });
+    filas = await medir(f, "reporte", () => fetchExistenciaInventario(sesion, { marcas }));
   } finally {
-    await cerrarSesionWeb(sesion);
+    await medir(f, "cerrar_panel", () => cerrarSesionWeb(sesion));
   }
   const disp = new Map<string, Leido>();
   for (const f of filas) {
@@ -190,7 +238,7 @@ async function leerPorReporte(
   const leidos: Leido[] = enReporte.map((p) => disp.get(String(p.sku).trim())!);
   if (resto.length === 0) return { conId: enReporte, leidos };
   const skusResto = [...new Set(resto.map((p) => String(p.sku ?? "").trim()).filter(Boolean))];
-  const extra = await leerPorStock(client, empresaKey, resto, skusResto);
+  const extra = await leerPorStock(client, empresaKey, resto, skusResto, f);
   return { conId: [...enReporte, ...extra.conId], leidos: [...leidos, ...extra.leidos] };
 }
 
@@ -200,6 +248,7 @@ async function leerPorStock(
   empresaKey: string,
   productos: ProductoVivo[],
   skus: string[],
+  f: Fases,
 ): Promise<{ conId: ProductoVivo[]; leidos: Leido[] }> {
   // El `articulo_id` de Switch ya está en la base: no hace falta barrer `/lista`.
   const idPorCodigo = new Map<string, number>();
@@ -216,14 +265,15 @@ async function leerPorStock(
   }
   const conId = productos.filter((p) => idPorCodigo.has(String(p.sku ?? "").trim()));
   // Read-all-then-write, como el sync: si UNA llamada falla, no se escribe nada.
-  const leidos = await enParalelo(conId, CONCURRENCIA, async (p) => {
+  f.stock_articulos = (Number(f.stock_articulos) || 0) + conId.length;
+  const leidos = await medir(f, "stock", () => enParalelo(conId, CONCURRENCIA, async (p) => {
     const sd = await client.getStock(idPorCodigo.get(String(p.sku).trim())!);
     const filas = sd?.stock ?? [];
     return {
       disponibilidad: Math.trunc(filas.reduce((s, r) => s + (Number(r.disponible) || 0), 0)),
       existencia: Math.trunc(filas.reduce((s, r) => s + (Number(r.saldo) || 0), 0)),
     };
-  });
+  }));
   return { conId, leidos };
 }
 
@@ -231,68 +281,106 @@ async function leerPorStock(
  * Trae de Switch SOLO la disponibilidad de los productos ACTIVOS de la marca y
  * escribe donde cambió. Nunca lanza.
  */
-export async function refrescarDisponibilidad(marca: MarcaViva): Promise<void> {
+export async function refrescarDisponibilidad(marca: MarcaViva): Promise<Fases> {
   const cfg = MARCAS_CONFIG[marca];
+  const inicio = Date.now();
+  const f: Fases = {};
+  let ok = false;
+  let error: string | undefined;
   try {
     // Segunda mirada justo antes de entrar: si arrancó el sync completo de la
     // marca mientras tanto, él ya trae la disponibilidad.
-    const ahora = await leerEstadoVivo(marca);
-    if (ahora.syncCompletoCorriendo) return;
+    const ahora = await medir(f, "estado", () => leerEstadoVivo(marca));
+    if (ahora.syncCompletoCorriendo) {
+      f.camino = "sync_completo_corriendo";
+      ok = true;
+      return f;
+    }
 
     const db = await cfg.db();
-    const productos = await leerTodoPaginado<{ id: string; sku: string | null; disponibilidad: number | null }>(
-      `${cfg.productsTable} (catálogo vivo)`,
-      (pedirCount, desde, hasta) =>
-        db
-          .from(cfg.productsTable)
-          .select("id, sku, disponibilidad", pedirCount ? { count: "exact" } : {})
-          .eq("active", true)
-          .order("id", { ascending: true })
-          .range(desde, hasta),
+    const productos = await medir(f, "productos", () =>
+      leerTodoPaginado<{ id: string; sku: string | null; disponibilidad: number | null }>(
+        `${cfg.productsTable} (catálogo vivo)`,
+        (pedirCount, desde, hasta) =>
+          db
+            .from(cfg.productsTable)
+            .select("id, sku, disponibilidad", pedirCount ? { count: "exact" } : {})
+            .eq("active", true)
+            .order("id", { ascending: true })
+            .range(desde, hasta),
+      ),
     );
     const skus = [...new Set(productos.map((p) => String(p.sku ?? "").trim()).filter(Boolean))];
-    if (skus.length === 0) return;
+    f.productos_activos = productos.length;
+    if (skus.length === 0) {
+      f.camino = "sin_productos";
+      ok = true;
+      return f;
+    }
 
     const client = createSwitchClient(cfg.empresaKey);
     // 🩸 3-dic-2026: si la lista se corta (p. ej. 401 «TOKEN INVALIDO» porque otro
     // entró con el mismo usuario y el cliente ya agotó sus re-entradas), no se
     // escribe nada de ella y se cae a la consulta por artículo.
-    const { conId, leidos } = usaReporte(marca)
-      ? await leerPorReporte(client, cfg.empresaKey, productos, MARCAS_POR_REPORTE[marca]).catch((e) => {
-          console.warn(`[catalogo-vivo ${marca}] reporte de inventario falló, camino de antes: ${e instanceof Error ? e.message : String(e)}`);
-          return usaListaGeneral(marca)
-            ? leerPorLista(client, cfg.empresaKey, productos)
-            : leerPorStock(client, cfg.empresaKey, productos, skus);
-        })
-      : usaListaGeneral(marca)
-      ? await leerPorLista(client, cfg.empresaKey, productos).catch((e) => {
-          console.warn(`[catalogo-vivo ${marca}] lista general falló, por artículo: ${e instanceof Error ? e.message : String(e)}`);
-          return leerPorStock(client, cfg.empresaKey, productos, skus);
-        })
-      : await leerPorStock(client, cfg.empresaKey, productos, skus);
-
-    for (let i = 0; i < conId.length; i++) {
-      const p = conId[i];
-      const { disponibilidad, existencia } = leidos[i];
-      if (p.disponibilidad === disponibilidad) continue;
-      const { error } = await db.from(cfg.productsTable).update({ disponibilidad }).eq("id", p.id);
-      if (error) throw new Error(`update ${cfg.productsTable}: ${error.message}`);
-      if (marca === "reebok") {
-        const { error: invErr } = await db.from("inventory").upsert(
-          { product_id: p.id, size: "UNICA", quantity: cantidadInventario(existencia, disponibilidad) },
-          { onConflict: "product_id,size" },
-        );
-        if (invErr) throw new Error(`upsert inventory: ${invErr.message}`);
+    const porListaOStock = () => {
+      if (!usaListaGeneral(marca)) {
+        f.camino = `${f.camino ? `${f.camino}→` : ""}stock`;
+        return leerPorStock(client, cfg.empresaKey, productos, skus, f);
       }
+      f.camino = `${f.camino ? `${f.camino}→` : ""}lista`;
+      return leerPorLista(client, cfg.empresaKey, productos, f).catch((e) => {
+        console.warn(`[catalogo-vivo ${marca}] lista general falló, por artículo: ${e instanceof Error ? e.message : String(e)}`);
+        f.camino += "→stock";
+        return leerPorStock(client, cfg.empresaKey, productos, skus, f);
+      });
+    };
+    let leido;
+    if (usaReporte(marca)) {
+      f.camino = "reporte";
+      leido = await leerPorReporte(client, cfg.empresaKey, productos, MARCAS_POR_REPORTE[marca], f).catch((e) => {
+        console.warn(`[catalogo-vivo ${marca}] reporte de inventario falló, camino de antes: ${e instanceof Error ? e.message : String(e)}`);
+        f.error_reporte = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+        return porListaOStock();
+      });
+    } else {
+      leido = await porListaOStock();
     }
+    const { conId, leidos } = leido;
+
+    let cambios = 0;
+    await medir(f, "escritura", async () => {
+      for (let i = 0; i < conId.length; i++) {
+        const p = conId[i];
+        const { disponibilidad, existencia } = leidos[i];
+        if (p.disponibilidad === disponibilidad) continue;
+        cambios++;
+        const { error } = await db.from(cfg.productsTable).update({ disponibilidad }).eq("id", p.id);
+        if (error) throw new Error(`update ${cfg.productsTable}: ${error.message}`);
+        if (marca === "reebok") {
+          const { error: invErr } = await db.from("inventory").upsert(
+            { product_id: p.id, size: "UNICA", quantity: cantidadInventario(existencia, disponibilidad) },
+            { onConflict: "product_id,size" },
+          );
+          if (invErr) throw new Error(`upsert inventory: ${invErr.message}`);
+        }
+      }
+    });
+    f.cambios = cambios;
     await recordCronHeartbeat(marcaOk(marca));
     invalidarCatalogoPublico(marca);
+    ok = true;
+    return f;
   } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
     // La pantalla deja de decir «Actualizando…» y ofrece «Reintentar» (4-dic-2026).
     await recordCronHeartbeat(marcaFallo(marca)).catch(() => {});
     // Sin Telegram: el cron de 4 al día sigue siendo el que avisa si Switch falla.
-    console.error(`[catalogo-vivo ${marca}] no se pudo traer la disponibilidad: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`[catalogo-vivo ${marca}] no se pudo traer la disponibilidad: ${error}`);
+    return f;
   } finally {
-    await logoutSwitchSessions([cfg.empresaKey]).catch(() => {});
+    await medir(f, "logout", () => logoutSwitchSessions([cfg.empresaKey]).catch(() => {}));
+    f.total = Date.now() - inicio;
+    console.log(`[catalogo-vivo ${marca}] fases ${JSON.stringify(f)}`);
+    await guardarFases(cfg.empresaKey, marca, inicio, ok, f, error);
   }
 }
