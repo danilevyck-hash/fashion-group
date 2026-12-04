@@ -631,6 +631,24 @@ html[data-deslizar] body {
   animation: fg-ruedita-gira 0.8s steps(8) infinite;
 }
 
+/* LA BARRA FINA DE «ACTUALIZANDO…» (4-dic-2026, catálogo vivo): una franja que
+   corre de izquierda a derecha en bucle — indeterminada, no hay % real. Con
+   «reducir movimiento», la franja queda quieta y llena la barra. */
+@keyframes fg-barra-corre {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.fg-barra-corre {
+  animation: fg-barra-corre 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fg-barra-corre {
+    animation: none !important;
+    transform: none;
+    width: 100%;
+  }
+}
+
 /* PANTALLA BAJA (30-nov-2026, modal-cabe-2026-11.ts): en la laptop de 1366×768
    al 125 % los campos de 44 px (tamaño de dedo) bajan a 36 px con mouse,
    solo dentro del panel marcado `fg-compacto-bajo`. */
