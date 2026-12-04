@@ -211,13 +211,20 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
   // Catálogo vivo (3-dic-2026, `CATALOGO_VIVO_2026_12`): al abrir se trae la
   // disponibilidad de Switch y, cuando llega, se relee en silencio — sin la
   // pantalla de carga y sin tocar el carrito. Si falla, se queda lo que se ve.
-  const horaViva = useCatalogoVivo(theme.api, () => {
+  const { lastSync: horaViva, estado: estadoVivo, reintentar: reintentarVivo } = useCatalogoVivo(theme.api, () => {
     fetch(`${theme.api}/public`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("fetch failed"))))
       .then((data) => setProducts(productosDelPaquete(marca, data)))
       .catch(() => {});
   });
-  const frescuraViva = horaViva ? <LineaDeFrescura actualizado={horaViva} forma="celular" conHace /> : undefined;
+  // 4-dic-2026: mientras se actualiza, «Actualizando…» con barra fina (nada se
+  // bloquea); si falla, «No se pudo actualizar · Reintentar».
+  const frescuraViva =
+    estadoVivo === "fallo" ? (
+      <LineaDeFrescura actualizado={horaViva} forma="celular" conHace fallo onActualizar={reintentarVivo} />
+    ) : horaViva || estadoVivo ? (
+      <LineaDeFrescura actualizado={horaViva} forma="celular" conHace cargando={estadoVivo === "actualizando"} />
+    ) : undefined;
 
   // ── Derived state — pipeline FLAT ──
   // Orden y label de categoría desde el theme (chips de la marca): Reebok

@@ -1244,6 +1244,11 @@ export const HEARTBEATS_NO_CRON = [
   "catalogo-vivo-ok:tommy",
   "catalogo-vivo:calvin",
   "catalogo-vivo-ok:calvin",
+  // La falla (4-dic-2026): la pantalla deja de decir «Actualizando…» y ofrece «Reintentar».
+  "catalogo-vivo-fallo:reebok",
+  "catalogo-vivo-fallo:joybees",
+  "catalogo-vivo-fallo:tommy",
+  "catalogo-vivo-fallo:calvin",
 ] as const;
 
 /** Heartbeat que escribe el VIGÍA EXTERNO cada vez que llama a

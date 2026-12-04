@@ -49,6 +49,9 @@ interface Comun {
   conHace?: boolean;
   /** La última actualización falló: dice «No se pudo actualizar · Reintentar» (3-dic-2026). */
   fallo?: boolean;
+  /** Se está actualizando solo (el catálogo al abrir, 4-dic-2026): «Actualizando…»
+   *  con una barra fina debajo, sin bloquear nada. */
+  cargando?: boolean;
 }
 
 type Fuente =
@@ -123,16 +126,18 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
   }
 
   const cuando = iso ? (forma === "celular" && !props.conHace ? horaDeFrescura(iso, ahora) : haceCuantoFrescura(iso, ahora)) : null;
-  const texto = props.fallo ? TEXTO_FALLO : cuando ? `Actualizado ${cuando}` : null;
-  const accion = props.fallo ? "Reintentar" : props.accion ?? "Actualizar";
   const ocupado = props.ocupado ?? TEXTO_ACTUALIZANDO;
+  const cargando = !!props.cargando && !props.fallo;
+  const texto = props.fallo ? TEXTO_FALLO : cargando ? TEXTO_ACTUALIZANDO : cuando ? `Actualizado ${cuando}` : null;
+  const accion = props.fallo ? "Reintentar" : props.accion ?? "Actualizar";
+  const barra = cargando ? <BarraFina /> : null;
 
   // Lo que dice el toque, en reposo y mientras corre.
   const rotulo = (corriendo: boolean, progreso: string = ""): ReactNode =>
     forma === "celular" && props.soloHora ? (
       <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13px]">
         <span aria-label={accion} className="text-blue-600"><Giro girando={corriendo} /></span>
-        <span className="tabular-nums text-gray-500">{corriendo ? "…" : props.fallo ? accion : cuando ?? ""}</span>
+        <span className="tabular-nums text-gray-500">{corriendo || cargando ? "…" : props.fallo ? accion : cuando ?? ""}</span>
       </span>
     ) : forma === "celular" ? (
       <>
@@ -201,18 +206,27 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
 
   if (forma === "celular") {
     return (
-      <span data-frescura className={`inline-flex items-center text-sm ${nota ? "flex-wrap" : ""} ${className ?? ""}`}>
+      <span data-frescura className={`inline-flex items-center text-sm ${nota || barra ? "flex-wrap" : ""} ${className ?? ""}`}>
         {toque}
         {nota}
+        {barra}
       </span>
     );
   }
   return (
-    <span data-frescura className={`inline-flex items-center gap-1.5 text-sm text-gray-500 ${className ?? ""}`}>
+    <span data-frescura className={`inline-flex items-center gap-1.5 text-sm text-gray-500 ${barra ? "flex-wrap" : ""} ${className ?? ""}`}>
       {texto && <span>{texto}</span>}
-      {toque}
+      {!cargando && toque}
       {nota}
+      {barra}
     </span>
+  );
+}
+
+/** La barra fina de «se está actualizando»: no bloquea nada (4-dic-2026). */
+function BarraFina() {
+  return (
+    <span data-barra-actualizando aria-hidden className="block basis-full h-0.5 mt-1 rounded-full bg-blue-500/70 animate-pulse" />
   );
 }
 

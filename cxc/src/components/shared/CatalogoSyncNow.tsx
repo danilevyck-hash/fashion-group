@@ -39,6 +39,8 @@ interface CatalogoSyncNowProps {
   forma?: "celular" | "computadora";
   /** La hora del catálogo vivo (3-dic-2026): se muestra la más nueva de las dos. */
   vivo?: string | null;
+  /** El estado del catálogo vivo (4-dic-2026): «Actualizando…» con barra fina o la falla. */
+  vivoEstado?: "actualizando" | "fallo" | null;
 }
 
 const MODULO_POR_CATALOGO = {
@@ -48,13 +50,15 @@ const MODULO_POR_CATALOGO = {
   calvin: "catalogo-calvin",
 } as const;
 
-export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma, vivo }: CatalogoSyncNowProps) {
+export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma, vivo, vivoEstado }: CatalogoSyncNowProps) {
   const modulo = MODULO_POR_CATALOGO[catalogo];
   const [visible, setVisible] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   /** La última actualización falló: la línea lo dice hasta el próximo intento (3-dic-2026). */
   const [fallo, setFallo] = useState(false);
+  /** Tras tocar «Actualizar», manda ese resultado y no el del catálogo vivo. */
+  const [tocado, setTocado] = useState(false);
   const [toast, setToast] = useState<{ msg: string; error: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -100,6 +104,7 @@ export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma,
     if (running) return;
     setRunning(true);
     setFallo(false);
+    setTocado(true);
     try {
       // syncConEnganche absorbe el 409 running (sync corriendo YA): el botón
       // queda en "Actualizando…" y se resuelve solo cuando el sync terminó.
@@ -128,7 +133,8 @@ export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma,
         actualizado={masNueva(lastSync, vivo ?? null)}
         onActualizar={disparar}
         actualizando={running}
-        fallo={fallo && !running}
+        fallo={!running && (fallo || (!tocado && vivoEstado === "fallo"))}
+        cargando={!running && !tocado && vivoEstado === "actualizando"}
         // Reebok es el sync más pesado (~3 min): se dice mientras corre.
         ocupado={catalogo === "reebok" ? "Actualizando… (~3 min)" : undefined}
       />
