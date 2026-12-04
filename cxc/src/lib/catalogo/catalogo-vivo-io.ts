@@ -12,10 +12,13 @@ import { recordCronHeartbeat } from "@/lib/cron-telemetry";
 import type { SyncLogType } from "@/lib/switch-api/sync-log-tipos";
 import { invalidarCatalogoPublico } from "@/lib/catalogo/cache";
 import { barrerPaginasArticulos, cantidadInventario } from "@/lib/switch-api/sync-catalogo";
-import { cerrarSesionWeb, fetchExistenciaInventario, loginSwitchWeb } from "@/lib/switch-api/web-client";
+import { cerrarSesionWeb, fetchExistenciaInventario, loginSwitchWeb, type WebSession } from "@/lib/switch-api/web-client";
+import { entregarAWaitUntil } from "@/lib/catalogo/envio-en-segundo-plano";
 import {
   DISPONIBILIDAD_POR_LISTA_2026_12,
   DISPONIBILIDAD_POR_REPORTE_2026_12,
+  LOGIN_PANEL_RAPIDO_2026_12,
+  SESION_PANEL_VIVA_MS,
   MARCAS_POR_LISTA,
   MARCAS_POR_REPORTE,
   PAGINAS_VIVO_A_LA_VEZ,
@@ -220,13 +223,7 @@ async function leerPorReporte(
   marcas: readonly number[],
   f: Fases,
 ): Promise<{ conId: ProductoVivo[]; leidos: Leido[] }> {
-  const sesion = await medir(f, "login_panel", () => loginSwitchWeb(empresaKey));
-  let filas;
-  try {
-    filas = await medir(f, "reporte", () => fetchExistenciaInventario(sesion, { marcas }));
-  } finally {
-    await medir(f, "cerrar_panel", () => cerrarSesionWeb(sesion));
-  }
+  const filas = await leerReporteConSesion(empresaKey, marcas, f);
   const disp = new Map<string, Leido>();
   for (const f of filas) {
     if (f.disponible == null) continue;
@@ -240,6 +237,42 @@ async function leerPorReporte(
   const skusResto = [...new Set(resto.map((p) => String(p.sku ?? "").trim()).filter(Boolean))];
   const extra = await leerPorStock(client, empresaKey, resto, skusResto, f);
   return { conId: [...enReporte, ...extra.conId], leidos: [...leidos, ...extra.leidos] };
+}
+
+/**
+ * La sesión del panel que se reutiliza (`SESION_PANEL_VIVA_MS`), por empresa y
+ * por instancia. ponytail: en memoria; otra instancia entra por su cuenta.
+ */
+const sesionesPanel = new Map<string, { sesion: WebSession; hasta: number }>();
+
+/** Solo para las pruebas. */
+export function olvidarSesionesPanel() {
+  sesionesPanel.clear();
+}
+
+async function leerReporteConSesion(empresaKey: string, marcas: readonly number[], f: Fases) {
+  const guardar = SESION_PANEL_VIVA_MS > 0;
+  const guardada = guardar ? sesionesPanel.get(empresaKey) : undefined;
+  if (guardada && guardada.hasta > Date.now()) {
+    f.sesion_reusada = 1;
+    try {
+      return await medir(f, "reporte", () => fetchExistenciaInventario(guardada.sesion, { marcas, pasos: f }));
+    } catch (e) {
+      // Otro entró con el mismo usuario (o venció): se olvida y se entra de nuevo, UNA vez.
+      sesionesPanel.delete(empresaKey);
+      f.sesion_reusada = `falló: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`;
+    }
+  }
+  const sesion = await medir(f, "login_panel", () =>
+    loginSwitchWeb(empresaKey, { pasos: f, rapido: LOGIN_PANEL_RAPIDO_2026_12 }),
+  );
+  try {
+    const filas = await medir(f, "reporte", () => fetchExistenciaInventario(sesion, { marcas, pasos: f }));
+    if (guardar) sesionesPanel.set(empresaKey, { sesion, hasta: Date.now() + SESION_PANEL_VIVA_MS });
+    return filas;
+  } finally {
+    if (!guardar) await medir(f, "cerrar_panel", () => cerrarSesionWeb(sesion));
+  }
 }
 
 /** Por artículo: un `/stock` por producto activo, de a 8. */
@@ -378,7 +411,9 @@ export async function refrescarDisponibilidad(marca: MarcaViva): Promise<Fases> 
     console.error(`[catalogo-vivo ${marca}] no se pudo traer la disponibilidad: ${error}`);
     return f;
   } finally {
-    await medir(f, "logout", () => logoutSwitchSessions([cfg.empresaKey]).catch(() => {}));
+    // Salir del API no le cambia nada a la pantalla: va en segundo plano si se puede.
+    const salir = logoutSwitchSessions([cfg.empresaKey]).catch(() => {});
+    if (!entregarAWaitUntil(salir)) await medir(f, "logout", () => salir);
     f.total = Date.now() - inicio;
     console.log(`[catalogo-vivo ${marca}] fases ${JSON.stringify(f)}`);
     await guardarFases(cfg.empresaKey, marca, inicio, ok, f, error);
