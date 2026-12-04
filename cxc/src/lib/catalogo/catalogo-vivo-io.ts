@@ -10,7 +10,12 @@ import { cutoffAtascado } from "@/lib/switch-api/sync-log";
 import { leerPausaSwitch } from "@/lib/switch-api/pausa-io";
 import { recordCronHeartbeat } from "@/lib/cron-telemetry";
 import { invalidarCatalogoPublico } from "@/lib/catalogo/cache";
-import { cantidadInventario } from "@/lib/switch-api/sync-catalogo";
+import { barrerPaginasArticulos, cantidadInventario } from "@/lib/switch-api/sync-catalogo";
+import {
+  DISPONIBILIDAD_POR_LISTA_2026_12,
+  MARCAS_POR_LISTA,
+  SOLO_DISPONIBILIDAD_2026_12,
+} from "@/lib/ui/disponibilidad-2026-12";
 import {
   decidir,
   marcaIntento,
@@ -91,6 +96,82 @@ export async function abrirCatalogoVivo(
 }
 
 /**
+ * ¿La disponibilidad de esta marca sale de la lista general? (`DISPONIBILIDAD_POR_LISTA_2026_12`).
+ * La lista no trae existencia: Reebok la necesitaría para `inventory` con
+ * SOLO_DISPONIBILIDAD apagado, y entonces vuelve a `/stock`.
+ */
+export function usaListaGeneral(marca: MarcaViva): boolean {
+  if (!DISPONIBILIDAD_POR_LISTA_2026_12 || !MARCAS_POR_LISTA.includes(marca)) return false;
+  return marca !== "reebok" || SOLO_DISPONIBILIDAD_2026_12;
+}
+
+type ProductoVivo = { id: string; sku: string | null; disponibilidad: number | null };
+type Leido = { disponibilidad: number; existencia: number };
+type Client = ReturnType<typeof createSwitchClient>;
+
+/**
+ * Por la lista general (`/apiarticulos/lista`, páginas de 50): trae el MISMO
+ * `disponible` que `/stock` (medido 3-dic-2026). `barrerPaginasArticulos` lanza
+ * si no vio la última página: nada se escribe a medias. Sin existencia en la
+ * lista: solo se usa con SOLO_DISPONIBILIDAD (ver `usaListaGeneral`).
+ */
+async function leerPorLista(
+  client: Client,
+  empresaKey: string,
+  productos: ProductoVivo[],
+): Promise<{ conId: ProductoVivo[]; leidos: Leido[] }> {
+  const lista = await barrerPaginasArticulos(
+    async (pagina) => (await client.getArticulos({ porPagina: 50, paginaActual: pagina }))?.articulos ?? [],
+    { empresaKey },
+  );
+  const disp = new Map(
+    lista.map((a) => [
+      String(a.codigo ?? "").trim(),
+      Math.trunc(parseFloat(String(a.disponible ?? "").replace(/,/g, "")) || 0),
+    ]),
+  );
+  const conId = productos.filter((p) => disp.has(String(p.sku ?? "").trim()));
+  const leidos = conId.map((p) => {
+    const d = disp.get(String(p.sku).trim())!;
+    return { disponibilidad: d, existencia: d };
+  });
+  return { conId, leidos };
+}
+
+/** Por artículo: un `/stock` por producto activo, de a 8. */
+async function leerPorStock(
+  client: Client,
+  empresaKey: string,
+  productos: ProductoVivo[],
+  skus: string[],
+): Promise<{ conId: ProductoVivo[]; leidos: Leido[] }> {
+  // El `articulo_id` de Switch ya está en la base: no hace falta barrer `/lista`.
+  const idPorCodigo = new Map<string, number>();
+  for (let i = 0; i < skus.length; i += 200) {
+    const { data, error } = await supabaseServer
+      .from("switch_articulo_info")
+      .select("codigo, articulo_id")
+      .eq("empresa_key", empresaKey)
+      .in("codigo", skus.slice(i, i + 200));
+    if (error) throw new Error(`switch_articulo_info: ${error.message}`);
+    for (const r of (data ?? []) as { codigo: string; articulo_id: number | null }[]) {
+      if (r.articulo_id != null) idPorCodigo.set(String(r.codigo), Number(r.articulo_id));
+    }
+  }
+  const conId = productos.filter((p) => idPorCodigo.has(String(p.sku ?? "").trim()));
+  // Read-all-then-write, como el sync: si UNA llamada falla, no se escribe nada.
+  const leidos = await enParalelo(conId, CONCURRENCIA, async (p) => {
+    const sd = await client.getStock(idPorCodigo.get(String(p.sku).trim())!);
+    const filas = sd?.stock ?? [];
+    return {
+      disponibilidad: Math.trunc(filas.reduce((s, r) => s + (Number(r.disponible) || 0), 0)),
+      existencia: Math.trunc(filas.reduce((s, r) => s + (Number(r.saldo) || 0), 0)),
+    };
+  });
+  return { conId, leidos };
+}
+
+/**
  * Trae de Switch SOLO la disponibilidad de los productos ACTIVOS de la marca y
  * escribe donde cambió. Nunca lanza.
  */
@@ -116,31 +197,10 @@ export async function refrescarDisponibilidad(marca: MarcaViva): Promise<void> {
     const skus = [...new Set(productos.map((p) => String(p.sku ?? "").trim()).filter(Boolean))];
     if (skus.length === 0) return;
 
-    // El `articulo_id` de Switch ya está en la base: no hace falta barrer `/lista`.
-    const idPorCodigo = new Map<string, number>();
-    for (let i = 0; i < skus.length; i += 200) {
-      const { data, error } = await supabaseServer
-        .from("switch_articulo_info")
-        .select("codigo, articulo_id")
-        .eq("empresa_key", cfg.empresaKey)
-        .in("codigo", skus.slice(i, i + 200));
-      if (error) throw new Error(`switch_articulo_info: ${error.message}`);
-      for (const r of (data ?? []) as { codigo: string; articulo_id: number | null }[]) {
-        if (r.articulo_id != null) idPorCodigo.set(String(r.codigo), Number(r.articulo_id));
-      }
-    }
-
     const client = createSwitchClient(cfg.empresaKey);
-    const conId = productos.filter((p) => idPorCodigo.has(String(p.sku ?? "").trim()));
-    // Read-all-then-write, como el sync: si UNA llamada falla, no se escribe nada.
-    const leidos = await enParalelo(conId, CONCURRENCIA, async (p) => {
-      const sd = await client.getStock(idPorCodigo.get(String(p.sku).trim())!);
-      const filas = sd?.stock ?? [];
-      return {
-        disponibilidad: Math.trunc(filas.reduce((s, r) => s + (Number(r.disponible) || 0), 0)),
-        existencia: Math.trunc(filas.reduce((s, r) => s + (Number(r.saldo) || 0), 0)),
-      };
-    });
+    const { conId, leidos } = usaListaGeneral(marca)
+      ? await leerPorLista(client, cfg.empresaKey, productos)
+      : await leerPorStock(client, cfg.empresaKey, productos, skus);
 
     for (let i = 0; i < conId.length; i++) {
       const p = conId[i];
