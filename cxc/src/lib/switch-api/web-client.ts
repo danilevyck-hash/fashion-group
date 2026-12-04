@@ -184,13 +184,32 @@ function extractToken(html: string): string | null {
 
 // ─── Login ───────────────────────────────────────────────────────────────────
 
-async function attemptLogin(empresaKey: string, cfg: WebConfig): Promise<WebSession> {
+/**
+ * Opciones del login (4-dic-2026, catálogo vivo):
+ *  · `pasos`: anota los ms de cada pedido (`login_get`, `login_post`,
+ *    `login_verify`) y cuántos intentos hubo — para medir en producción.
+ *  · `rapido`: NO sigue la redirección al tablero ni verifica con otra página:
+ *    2 pedidos en vez de 4. Quien llama verifica con su propio primer pedido
+ *    (si la sesión no quedó, el panel contesta 302 al login y eso falla).
+ */
+export interface OpcionesLoginWeb {
+  pasos?: Record<string, number | string>;
+  rapido?: boolean;
+}
+
+function anotar(pasos: OpcionesLoginWeb["pasos"], paso: string, desde: number) {
+  if (pasos) pasos[paso] = (Number(pasos[paso]) || 0) + Date.now() - desde;
+}
+
+async function attemptLogin(empresaKey: string, cfg: WebConfig, opts: OpcionesLoginWeb = {}): Promise<WebSession> {
   const jar = new Map<string, string>();
 
   // 1) GET login → cookies + _token
+  let t = Date.now();
   const { text: loginHtml } = await webFetch(`${cfg.baseUrl}/users/login`, jar, {
     headers: { Accept: "text/html" },
   });
+  anotar(opts.pasos, "login_get", t);
   const token = extractToken(loginHtml);
   if (!token) throw new SwitchWebError(empresaKey, "login-get", "no se encontró _token");
 
@@ -200,12 +219,22 @@ async function attemptLogin(empresaKey: string, cfg: WebConfig): Promise<WebSess
   fd.set("usuario", cfg.user);
   fd.set("password", cfg.password);
   fd.set("changesession", "SI");
+  t = Date.now();
   const { res } = await webFetch(`${cfg.baseUrl}/users/login`, jar, {
     method: "POST",
     body: fd,
-    followRedirects: 4,
+    followRedirects: opts.rapido ? 0 : 4,
     headers: { Origin: cfg.baseUrl, Referer: `${cfg.baseUrl}/users/login` },
   });
+  anotar(opts.pasos, "login_post", t);
+  if (opts.rapido) {
+    // Sin seguir la redirección: el login bueno contesta 302 a otra página.
+    const destino = res.headers.get("location") ?? "";
+    if (res.status < 300 || res.status >= 400 || /\/users\/(login|opensession)/.test(destino)) {
+      throw new SwitchWebError(empresaKey, "login-post", `login no completó (status ${res.status}, a ${destino || "ningún lado"})`);
+    }
+    return { empresaKey, baseUrl: cfg.baseUrl, cookies: jar };
+  }
   // tras seguir redirects, la URL final NO debe ser /users/login ni /users/opensession
   const finalUrl = res.url || "";
   if (/\/users\/(login|opensession)/.test(finalUrl)) {
@@ -213,9 +242,11 @@ async function attemptLogin(empresaKey: string, cfg: WebConfig): Promise<WebSess
   }
 
   // 3) confirmar autenticación cargando la página del reporte
+  t = Date.now();
   const { res: repRes } = await webFetch(`${cfg.baseUrl}/reportesventa/comprobantes`, jar, {
     headers: { Accept: "text/html" },
   });
+  anotar(opts.pasos, "login_verify", t);
   if (repRes.status !== 200) {
     throw new SwitchWebError(empresaKey, "login-verify", `no autenticado (status ${repRes.status})`);
   }
@@ -224,14 +255,16 @@ async function attemptLogin(empresaKey: string, cfg: WebConfig): Promise<WebSess
 }
 
 /** Login con reintentos (el flujo Laravel es inestable). */
-export async function loginSwitchWeb(empresaKey: string): Promise<WebSession> {
+export async function loginSwitchWeb(empresaKey: string, opts: OpcionesLoginWeb = {}): Promise<WebSession> {
   const cfg = readWebConfig(empresaKey);
   let lastErr: unknown;
   for (let i = 1; i <= LOGIN_MAX_ATTEMPTS; i++) {
+    if (opts.pasos) opts.pasos.login_intentos = i;
     try {
-      return await attemptLogin(empresaKey, cfg);
+      return await attemptLogin(empresaKey, cfg, opts);
     } catch (err) {
       lastErr = err;
+      if (opts.pasos) opts.pasos[`login_error_${i}`] = (err instanceof Error ? err.message : String(err)).slice(0, 160);
     }
   }
   throw lastErr instanceof Error
@@ -1039,10 +1072,12 @@ export function filaDeExistencia(r: Record<string, unknown>): FilaExistencia | n
 /** El reporte entero, sucursal principal. Lanza si lo leído no cuadra con `recordsTotal`. */
 export async function fetchExistenciaInventario(
   session: WebSession,
-  opts: { marcas?: readonly (number | string)[] } = {},
+  opts: { marcas?: readonly (number | string)[]; pasos?: Record<string, number | string> } = {},
 ): Promise<FilaExistencia[]> {
   const { empresaKey, baseUrl, cookies } = session;
+  const t = Date.now();
   const { res: pgRes, text: pgHtml } = await webFetch(`${baseUrl}${REPORTE_INVENTARIO}`, cookies, { headers: { Accept: "text/html" } });
+  anotar(opts.pasos, "reporte_pagina", t);
   if (pgRes.status !== 200) throw new SwitchWebError(empresaKey, "inventario-page", `${REPORTE_INVENTARIO} devolvió ${pgRes.status}`);
   const token = extractToken(pgHtml);
   if (!token) throw new SwitchWebError(empresaKey, "inventario-token", "no se encontró el _token del reporte");

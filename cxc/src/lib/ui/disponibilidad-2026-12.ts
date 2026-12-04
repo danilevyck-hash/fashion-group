@@ -64,7 +64,10 @@ export const SONDEO_CATALOGO_VIVO_MS = 1_000;
  */
 export const CATALOGO_VIVO_ESPERA_2026_12 = true;
 export const ESPERA_CATALOGO_VIVO_MS = 60_000;
-export const PAGINAS_VIVO_A_LA_VEZ = 12;
+// 4-dic-2026: 12 → 40 (todas las páginas de Reebok en UNA ronda). Medido de
+// noche, Reebok, alternando el orden: 40 = 4,0 · 2,3 · 8,4 s; 20 = 10,5 · 4,7 s;
+// 12 = 20,2 · 19,2 s. Switch no rechazó ninguna. En vivo con 12: lista 8,6 s.
+export const PAGINAS_VIVO_A_LA_VEZ = 40;
 
 /**
  * G · EL REPORTE DE INVENTARIO (4-dic-2026). En producción #995 seguía en
@@ -87,3 +90,22 @@ export const MARCAS_POR_REPORTE: Readonly<Record<string, readonly number[]>> = {
   calvin: [8, 69],
 };
 export const MARCAS_POR_LISTA: readonly string[] = ["tommy", "reebok", "joybees"];
+
+/**
+ * H · ENTRAR AL PANEL MÁS RÁPIDO (4-dic-2026). En vivo, Calvin: login_panel
+ * 18.863 ms de 23,8 s (aquí, 1,7 s). El login hacía 4 pedidos (página, envío,
+ * la redirección al tablero y otra página para verificar) y cada pedido desde
+ * Oregón tarda ~1,5 s. Ahora:
+ *   · `LOGIN_PANEL_RAPIDO_2026_12`: 2 pedidos; el primer pedido del reporte
+ *     verifica (sin sesión, el panel contesta 302 al login y falla).
+ *   · `SESION_PANEL_VIVA_MS`: la sesión del panel se reutiliza unos minutos en
+ *     la misma instancia. Es seguro con «un token por usuario»: si otro entró
+ *     (un cron, Daniel), el reporte falla, se olvida la sesión y se entra UNA vez
+ *     más. Mientras se guarda no se cierra (se cerraba para nada: el que entra
+ *     después la toma con `changesession`).
+ *   · Las fases dicen cada pedido del login (`login_get`, `login_post`,
+ *     `login_intentos`, `login_error_N`) y `sesion_reusada`.
+ * `false` / 0 = como antes (4 pedidos, entrar y cerrar cada vez).
+ */
+export const LOGIN_PANEL_RAPIDO_2026_12 = true;
+export const SESION_PANEL_VIVA_MS = 4 * 60_000;
