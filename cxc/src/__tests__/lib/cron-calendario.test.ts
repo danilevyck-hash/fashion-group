@@ -523,22 +523,24 @@ describe("facturas del día cada hora de oficina (7 a. m. - 6 p. m. de Panamá)"
 describe("pg_cron — lo que se mudó sigue en el registro y no está en los dos relojes", () => {
   const mudadas = SWITCH_CRON_ENTRADAS.filter((e) => e.origen === "pg_cron");
   const CATALOGOS = ["tommy-catalogo", "calvin-catalogo", "reebok-catalogo", "joybees-catalogo"];
+  const VIVOS = ["catalogo-vivo-tommy", "catalogo-vivo-calvin", "catalogo-vivo-reebok", "catalogo-vivo-joybees"];
   const facturas = PG_CRON_JOBS.filter((j) => j.path.startsWith("/api/cron/switch-sync?"));
   const catalogos = PG_CRON_JOBS.filter((j) => !j.path.startsWith("/api/cron/switch-sync?"));
 
   // 3-dic-2026 (Daniel: «Si»): los 4 catálogos pasan de 4 a 6 pases y se
   // mudan ENTEROS a pg_cron (`20270217120000_crons_catalogos_a_pg_cron.sql`).
-  it("DOS migraciones de jobs y definen exactamente las entradas marcadas pg_cron", () => {
+  it("TRES migraciones de jobs y definen exactamente las entradas marcadas pg_cron", () => {
     expect(MIGRACIONES_PG_CRON).toEqual([
       "20270118130100_crons_facturas_a_pg_cron.sql",
       "20270217120000_crons_catalogos_a_pg_cron.sql",
+      "20270219120000_crons_catalogo_vivo.sql",
     ]);
     expect(PG_CRON_JOBS.length).toBe(mudadas.length);
-    expect(mudadas.length).toBe(15 + 24);
+    expect(mudadas.length).toBe(15 + 24 + 16);
   });
 
   it("se mudaron ENTEROS el grupo tipo=facturas y los 4 catálogos, y nada más", () => {
-    expect(mudadas.every((e) => e.cron === "switch-sync facturas" || CATALOGOS.includes(e.cron))).toBe(true);
+    expect(mudadas.every((e) => e.cron === "switch-sync facturas" || CATALOGOS.includes(e.cron) || VIVOS.includes(e.cron))).toBe(true);
     expect(SWITCH_CRON_ENTRADAS.filter((e) => e.cron === "switch-sync facturas").length).toBe(15);
     for (const c of CATALOGOS) {
       const todas = SWITCH_CRON_ENTRADAS.filter((e) => e.cron === c);
@@ -546,7 +548,9 @@ describe("pg_cron — lo que se mudó sigue en el registro y no está en los dos
       expect(todas.every((e) => e.origen === "pg_cron"), c).toBe(true);
     }
     for (const j of facturas) expect(j.path).toMatch(/^\/api\/cron\/switch-sync\?tipo=facturas&/);
-    for (const j of catalogos) expect(CATALOGOS.map((c) => `/api/cron/${c}`)).toContain(j.path);
+    for (const j of catalogos) expect([...CATALOGOS, ...VIVOS].map((c) => `/api/cron/${c}`)).toContain(j.path);
+    // 4-dic-2026: la disponibilidad viva en los huecos libres, 4 · 5 · 4 · 3 (`20270219120000`).
+    expect(VIVOS.map((c) => SWITCH_CRON_ENTRADAS.filter((e) => e.cron === c && e.origen === "pg_cron").length)).toEqual([4, 5, 4, 3]);
   });
 
   it("cada job de catálogo se llama fg-<ruta>-<hhmm UTC>", () => {

@@ -9,6 +9,7 @@ import { syncAllPedidos } from "@/lib/switch-api/sync-pedidos";
 import { recordCronHeartbeat } from "@/lib/cron-telemetry";
 import { alertSwitchCronErrors } from "@/lib/switch-api/alert-policy";
 import { PEDIDOS_BODEGA_2026_10 } from "@/lib/guias/pedidos-bodega";
+import { refrescarDisponibilidadDeEmpresas } from "@/lib/catalogo/catalogo-vivo-io";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -36,7 +37,12 @@ async function handleCron(req: NextRequest): Promise<NextResponse> {
       errors.map((e) => ({ empresaKey: e.empresaKey, syncType: "pedidos", error: e.error ?? "error desconocido" })),
     );
   }
-  return NextResponse.json({ ok: errors.length === 0, results }, { status: errors.length === 0 ? 200 : 207 });
+  // 4-dic-2026: la disponibilidad del catálogo con la misma sesión; nunca lanza ni toca el latido.
+  const disponibilidad = await refrescarDisponibilidadDeEmpresas(
+    results.filter((r) => r.ok).map((r) => r.empresaKey),
+    "sync-pedidos",
+  ).catch(() => []);
+  return NextResponse.json({ ok: errors.length === 0, results, disponibilidad }, { status: errors.length === 0 ? 200 : 207 });
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {

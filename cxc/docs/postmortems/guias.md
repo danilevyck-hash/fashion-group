@@ -2849,3 +2849,9 @@ Daniel: «más óptimo, más perfecto, más duradero a largo plazo, sin fallas»
 - Candado: `src/__tests__/lib/despachos-rapido.test.ts` (base simulada que anota cada consulta: ninguna tabla histórica sin filtro, ningún `.limit(n)`).
 
 - **Los bultos de la etiqueta pasan al pedido (4-dic-2026, `BULTOS_AL_ETIQUETAR_2026_12`)**: al guardar Etiquetas › Nuevo envío, el pedido SIN bultos (22 de 51 cerrados por factura venían de «En preparación») se queda con el número de su factura; solo si el pedido está en UNA factura, solo admin y bodega, `.is("bultos", null)` para no pisar lo de bodega, rastro `cambiar_bultos` con `origen: "etiqueta"`. «Preparado» ya exigía los bultos (13-nov: ventana + 400 en el servidor). Candado `bultos-al-etiquetar`.
+
+## Lo que decía CLAUDE.md hasta el 4-dic-2026
+
+Se mudó para que CLAUDE.md siga bajo el tope; la regla no cambió.
+
+- 🔴 **Pedidos en el celular (24-nov-2026)**: el resumen («16 pendientes · $146,509 · 8,594 uds.») va en UN renglón junto a «Todas las empresas» (rótulo intacto, cápsula más chica, letra 12 px, `whitespace-nowrap`); bajo 380 px se calla «N pendientes», que ya dice la pestaña.

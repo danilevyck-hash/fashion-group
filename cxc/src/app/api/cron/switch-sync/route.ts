@@ -62,6 +62,7 @@ import { refrescarVistaClientes } from "@/lib/ventas/refrescar-vista-clientes";
 import { esEmpresaDelGrupo } from "@/lib/clientes/mundos";
 import { B2B_EMPRESA_KEYS } from "@/lib/empresa-mapping";
 import { llenarPedidosGuardados, type LlenadoPedidos } from "@/lib/guias/pedido-de-factura";
+import { refrescarDisponibilidadDeEmpresas } from "@/lib/catalogo/catalogo-vivo-io";
 
 type SyncTipo = "facturas" | "estadocuenta" | "all";
 
@@ -313,6 +314,18 @@ async function handleCron(req: NextRequest): Promise<NextResponse> {
     }
   }
 
+  // ── LA DISPONIBILIDAD DEL CATÁLOGO, CON LA MISMA SESIÓN (4-dic-2026) ─────
+  // `DISPONIBILIDAD_CON_LAS_CORRIDAS_2026_12`: ya adentro de la empresa, se
+  // refresca la disponibilidad de su marca (solo API, sin el panel). NUNCA lanza
+  // y no entra a `errors`: ni el latido ni las alertas de facturas la miran.
+  let disponibilidad: Awaited<ReturnType<typeof refrescarDisponibilidadDeEmpresas>> = [];
+  if (tipo === "facturas" || tipo === "all") {
+    disponibilidad = await refrescarDisponibilidadDeEmpresas(
+      [...new Set(results.map((r) => r.empresaKey))],
+      `switch-sync ${tipo}`,
+    ).catch(() => []);
+  }
+
   const slotParam = sp.get("slot");
   const slot = slotParam && /^(all|facturas|estadocuenta)-\d{4}$/.test(slotParam) ? slotParam : null;
   if (errors.length === 0) {
@@ -338,6 +351,7 @@ async function handleCron(req: NextRequest): Promise<NextResponse> {
       errors,
       tiposSinClasificar: centinela.length,
       pedidos,
+      disponibilidad,
     },
     { status: errors.length === 0 ? 200 : 207 },
   );

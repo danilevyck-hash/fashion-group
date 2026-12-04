@@ -138,11 +138,18 @@ describe("🔴 (3) abrir el catálogo dispara, con freno", () => {
   const hace = (min: number) => new Date(T - min * 60_000).toISOString();
   const base = { syncCompleto: hace(60), syncCompletoCorriendo: false, intento: null, ok: null };
 
-  it("viejo → dispara; reciente (< 2 min) → no", () => {
+  it("viejo → dispara; dato de menos de 15 min → no (4-dic-2026, DISPONIBILIDAD_DATO_FRESCO_MIN)", () => {
     expect(decidir(base, { pausa: false, ahora: T })).toBe("disparar");
     expect(decidir({ ...base, ok: hace(1) }, { pausa: false, ahora: T })).toBe("reciente");
     expect(decidir({ ...base, syncCompleto: hace(1.5) }, { pausa: false, ahora: T })).toBe("reciente");
-    expect(decidir({ ...base, ok: hace(3) }, { pausa: false, ahora: T })).toBe("disparar");
+    expect(decidir({ ...base, ok: hace(3) }, { pausa: false, ahora: T })).toBe("reciente");
+    expect(decidir({ ...base, ok: hace(14) }, { pausa: false, ahora: T })).toBe("reciente");
+    expect(decidir({ ...base, ok: hace(16) }, { pausa: false, ahora: T })).toBe("disparar");
+  });
+
+  it("«en curso» sigue siendo de 2 min: un intento muerto no frena 15", () => {
+    expect(decidir({ ...base, intento: hace(1) }, { pausa: false, ahora: T })).toBe("en_curso");
+    expect(decidir({ ...base, intento: hace(3) }, { pausa: false, ahora: T })).toBe("disparar");
   });
 
   it("se une al sync del catálogo que ya corre, y a un intento vivo", () => {

@@ -80,11 +80,12 @@ describe("esperarCorridaEnCurso — esperar o unirse, nunca omitir", () => {
 });
 
 describe("proximoCronParaEmpresa — espejo de vercel.json", () => {
-  it("vistana a las 15:45 UTC → estadocuenta 16:10 (25 min)", () => {
+  it("vistana a las 15:45 UTC → catalogo-vivo-calvin 15:55 (10 min)", () => {
+    // 4-dic-2026: el hueco de Calvin a las 15:55 (antes, estadocuenta 16:10).
     const p = proximoCronParaEmpresa("vistana", new Date("2026-07-23T15:45:00Z"));
-    expect(p?.hhmmUtc).toBe("1610");
-    expect(p?.enMinutos).toBe(25);
-    expect(p?.horaPanama).toBe("11:10");
+    expect(p?.hhmmUtc).toBe("1555");
+    expect(p?.enMinutos).toBe(10);
+    expect(p?.horaPanama).toBe("10:55");
   });
 
   it("active_shoes a las 14:30 UTC → reebok-catalogo 14:39", () => {

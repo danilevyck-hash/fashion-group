@@ -486,6 +486,12 @@ export const PENDING_RECOVERY_MAX_HOURS = 30;
  * health-crons si se quiere la garantía dura.
  */
 export const SEED_TOLERANT_CRONS = [
+  // Disponibilidad viva en los huecos de pg_cron (4-dic-2026): migración
+  // 20270219120000 sin aplicar hasta el «sí» de Daniel; siembra en su 1.ª corrida.
+  "catalogo-vivo-tommy",
+  "catalogo-vivo-calvin",
+  "catalogo-vivo-reebok",
+  "catalogo-vivo-joybees",
   // Guías › Pedidos (5-oct-2026): con `PEDIDOS_BODEGA_2026_10 = false` no
   // corre ni siembra; al prenderlo, siembra en su primera madrugada.
   "sync-pedidos",
@@ -855,6 +861,23 @@ export const SWITCH_CRON_ENTRADAS: SwitchCronEntrada[] = [
   { cron: "calvin-catalogo", hhmmUtc: "2157", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
   { cron: "reebok-catalogo", hhmmUtc: "2159", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
   { cron: "joybees-catalogo", hhmmUtc: "2201", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
+  // Disponibilidad del catálogo en los huecos libres (4-dic-2026, ≥15 min de todo cron de su empresa).
+  { cron: "catalogo-vivo-tommy", hhmmUtc: "1255", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-tommy", hhmmUtc: "1700", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-tommy", hhmmUtc: "2100", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-tommy", hhmmUtc: "2210", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-calvin", hhmmUtc: "1255", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-calvin", hhmmUtc: "1555", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-calvin", hhmmUtc: "1700", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-calvin", hhmmUtc: "2125", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-calvin", hhmmUtc: "2212", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-reebok", hhmmUtc: "1255", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-reebok", hhmmUtc: "1700", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-reebok", hhmmUtc: "2100", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-reebok", hhmmUtc: "2214", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-joybees", hhmmUtc: "1255", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-joybees", hhmmUtc: "1700", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
+  { cron: "catalogo-vivo-joybees", hhmmUtc: "2100", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
   { cron: "switch-sync facturas", hhmmUtc: "1500", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "sync-recibos", hhmmUtc: "1515", empresas: CRON_EMPRESAS_RECIBOS },
   { cron: "switch-sync estadocuenta", hhmmUtc: "1600", empresas: ["active_shoes", "joystep"] },
@@ -953,6 +976,11 @@ export const SYNC_TYPES_POR_CRON: Readonly<Record<string, readonly string[]>> = 
   // Solo LEE el +90 de Switch de quien pagó hoy; no registra corrida.
   "cobros-del-dia": [],
   "tommy-catalogo": ["catalogo_tommy"],
+  // Disponibilidad viva: una fila `catalogo_vivo` por corrida (solo medición, no vigilada).
+  "catalogo-vivo-tommy": ["catalogo_vivo"],
+  "catalogo-vivo-calvin": ["catalogo_vivo"],
+  "catalogo-vivo-reebok": ["catalogo_vivo"],
+  "catalogo-vivo-joybees": ["catalogo_vivo"],
   "calvin-catalogo": ["catalogo_calvin"],
   "reebok-catalogo": ["catalogo_reebok"],
   "joybees-catalogo": ["catalogo_joybees"],
