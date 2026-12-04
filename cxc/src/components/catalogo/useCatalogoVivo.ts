@@ -53,10 +53,20 @@ export function useCatalogoVivo(api: string, recargar: () => void): CatalogoVivo
       }
     };
     (async () => {
+      // 4-dic-2026: la ruta ESPERA a que termine (hasta 60 s); si tarda más de
+      // un instante, ya se dice «Actualizando…».
+      const aviso = setTimeout(() => marcar("actualizando"), 300);
       const inicio = await preguntar();
+      clearTimeout(aviso);
       if (!vivo) return;
-      if (!inicio) { if (vuelta > 0) marcar("fallo"); return; }
+      if (!inicio) { marcar(vuelta > 0 ? "fallo" : null); return; }
       setLastSync(inicio.lastSync);
+      if (inicio.estado === "listo") {
+        recargarRef.current();
+        marcar(null);
+        return;
+      }
+      if (inicio.estado === "fallo") { marcar("fallo"); return; }
       if (inicio.estado !== "en_curso") { marcar(null); return; }
       marcar("actualizando");
       const cada = seNota ? SONDEO_CATALOGO_VIVO_MS : CADA_MS_ANTES;

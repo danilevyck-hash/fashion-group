@@ -14,6 +14,7 @@ import { barrerPaginasArticulos, cantidadInventario } from "@/lib/switch-api/syn
 import {
   DISPONIBILIDAD_POR_LISTA_2026_12,
   MARCAS_POR_LISTA,
+  PAGINAS_VIVO_A_LA_VEZ,
   SOLO_DISPONIBILIDAD_2026_12,
 } from "@/lib/ui/disponibilidad-2026-12";
 import {
@@ -71,9 +72,12 @@ export async function leerEstadoVivo(marca: MarcaViva): Promise<EstadoLeido> {
 
 export interface RespuestaVivo {
   /** «fallo» = el último intento terminó mal (4-dic-2026): la pantalla ofrece «Reintentar». */
-  estado: Decision | "apagado" | "fallo";
+  /** «listo» = la ruta esperó y terminó bien (4-dic-2026, `CATALOGO_VIVO_ESPERA_2026_12`). */
+  estado: Decision | "apagado" | "fallo" | "listo";
   /** «Actualizado hace X». */
   lastSync: string | null;
+  /** Cuánto tardó lo que se esperó, para medir en vivo. */
+  ms?: number;
 }
 
 /**
@@ -128,7 +132,7 @@ async function leerPorLista(
 ): Promise<{ conId: ProductoVivo[]; leidos: Leido[] }> {
   const lista = await barrerPaginasArticulos(
     async (pagina) => (await client.getArticulos({ porPagina: 50, paginaActual: pagina }))?.articulos ?? [],
-    { empresaKey },
+    { empresaKey, concurrencia: PAGINAS_VIVO_A_LA_VEZ },
   );
   const disp = new Map(
     lista.map((a) => [
