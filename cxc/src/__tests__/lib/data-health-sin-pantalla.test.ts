@@ -132,7 +132,7 @@ describe("🔴 la medición no se tocó", () => {
     expect(entradas[0].schedule).toBe("0 12 * * *");
   });
 
-  it("🔴 el total de entradas de cron NO cambia por retirar una pantalla: son 82", () => {
+  it("🔴 el total de entradas de cron NO cambia por retirar una pantalla: son 66", () => {
     // Retirar una PANTALLA no puede mover el cronograma. Si este número baja,
     // se llevó por delante una tarea; si sube, entró una sin registrar.
     // ⚠️ Eran 81 hasta el 11-sep-2026 (cuando se retiró Data Health de la
@@ -184,7 +184,8 @@ describe("🔴 la medición no se tocó", () => {
     // a los clientes, lunes 13:00 UTC). Ver `cxc-estado-cuenta-automatico.test.ts`.
     // ⚠️ 27-nov-2026: suben a 82 — `estado-cuenta-semanal` pasa a lunes 10:50 y
     // 11:20 UTC (imprime el papel de Switch) y deja las 13:00.
-    expect(vercel.crons).toHaveLength(82);
+    // ⚠️ 3-dic-2026: 66 — los 16 de los catálogos se mudaron a pg_cron (6 al día).
+    expect(vercel.crons).toHaveLength(66);
   });
 
   // Mismo motivo que la allowlist de checks: `cron-telemetry.ts` construye el

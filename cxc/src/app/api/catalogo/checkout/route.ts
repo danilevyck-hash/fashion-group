@@ -29,7 +29,10 @@ import {
   vendedorDelUsuario,
   vendedorAsignadoEnEmpresa,
 } from "@/lib/catalogo/vendedor-switch";
-import { resumirDesdeItems } from "@/lib/catalogo/lineas-pedido";
+import { resolverLineas, resumirDesdeItems } from "@/lib/catalogo/lineas-pedido";
+import { disponibleVendible } from "@/lib/catalogos/disponible";
+import { lineasQuePasanDelDisponible, mensajeSobreDisponible } from "@/lib/catalogo/tope-disponible";
+import { TOPE_DISPONIBLE_2026_12 } from "@/lib/ui/disponibilidad-2026-12";
 import { leerCategoriaYBulto } from "@/lib/catalogo/bulto-productos";
 import { MARCAS_CONFIG } from "@/lib/catalogo/marcas";
 import { enviarPedidoSwitch, type EnvioItem, type EnvioParams } from "@/lib/catalogo/switch-envio";
@@ -164,6 +167,41 @@ async function handleCheckout(req: NextRequest, estado: { segundoPlano: boolean 
     fallbackCategory: cfg.fallbackCategory,
   });
   const total = resumen.total;
+
+  // ── 0) El tope: no más de lo disponible (3-dic-2026, `TOPE_DISPONIBLE_2026_12`) ──
+  // Se vuelve a leer la disponibilidad de la base y lo que pase se RECHAZA con
+  // qué referencia y cuánto queda; nunca se recorta en silencio. Un reintento
+  // del MISMO pedido (misma llave, ya creado) no se vuelve a frenar.
+  if (TOPE_DISPONIBLE_2026_12) {
+    const yaCreado = idempotencyKey
+      ? await db.from(cfg.ordersTable).select("id").eq("idempotency_key", idempotencyKey).maybeSingle()
+      : null;
+    if (!yaCreado?.data) {
+      const ids = [...new Set(items.map((i) => i.product_id))];
+      const { data: filas, error: dispErr } = await db.from(cfg.productsTable).select("id, disponibilidad").in("id", ids);
+      if (dispErr) {
+        return NextResponse.json({ error: "No se pudo revisar la disponibilidad. Intenta de nuevo en unos segundos." }, { status: 503 });
+      }
+      const disp = new Map<string, number>((filas ?? []).map((f) => [String(f.id), disponibleVendible(f)]));
+      const lineas = resolverLineas(items, {
+        bultoSize: cfg.bultoSize,
+        categoryByProduct,
+        bultoPzasByProduct,
+        fallbackCategory: cfg.fallbackCategory,
+      }).map((l) => ({
+        sku: l.sku,
+        name: l.name,
+        pedido_bultos: l.bultos,
+        pedido_pzas: l.piezas,
+        disponible_pzas: disp.get(l.product_id) ?? 0,
+        bulto_pzas: l.bulto_pzas,
+      }));
+      const pasan = lineasQuePasanDelDisponible(lineas);
+      if (pasan.length > 0) {
+        return NextResponse.json({ ...mensajeSobreDisponible(pasan), code: "SIN_DISPONIBILIDAD" }, { status: 409 });
+      }
+    }
+  }
 
   // ── 1) Crear pedido en DB (RPC idempotente de la marca) ──
   const { data: created, error: rpcErr } = await db.rpc(cfg.createOrderRpc, {

@@ -1,0 +1,115 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL CATÁLOGO SE SIENTE VIVO (3-dic-2026, `CATALOGO_VIVO_2026_12`).
+//
+// Daniel: «al entrar de una mandar a actualizarse para que se sienta que vive
+// actualizado» y «10 min es mucho, tiene que ser mucho más rápido».
+//
+// Al abrir un catálogo (público o interno) se trae de Switch SOLO la
+// DISPONIBILIDAD de esa marca, por el camino corto:
+//   · El sync completo (cron) barre `/apiarticulos/lista` de la empresa entera
+//     (Vistana: ~9.000 artículos, 181 páginas), pregunta `/stock` de cada uno,
+//     clasifica y escribe precio, nombre y visibilidad: ~119 s.
+//   · Aquí NO: el `articulo_id` ya está en la base (`switch_articulo_info`) y
+//     se pregunta `/stock` solo de los productos ACTIVOS de la marca, de a 8
+//     (Tommy 365 · Reebok 220 · Calvin 176 · Joybees 81; ~8 por segundo), y se
+//     escribe SOLO `disponibilidad` donde cambió (Reebok: también su fila de
+//     `inventory`). Precio, nombre, fotos, `active` y productos nuevos los sigue
+//     poniendo el cron.
+//   ⚠️ No se usa el `disponible` de `/lista`: medido contra la base el
+//     3-dic-2026 NO es el de `/stock` (FW0FW09696GUG: `/stock` 492, `/lista`
+//     504 = la existencia).
+//
+// Freno: si la marca se actualizó (o se empezó a actualizar) hace menos de
+// `FRENO_CATALOGO_VIVO_MIN`, abrir no dispara nada; si hay un sync del catálogo
+// corriendo, la pantalla se une a él (espera su resultado). «Pausar Switch»
+// manda: en pausa no se dispara.
+//
+// 🔴 No escribe en `switch_sync_log`: ese registro es el de los CRON y lo
+// vigilan las alertas (silencio A, la regla 2, «dato viejo»); una actualización
+// parcial ahí taparía un cron caído. Las marcas van a `cron_heartbeats` con
+// nombres de `HEARTBEATS_NO_CRON` (`catalogo-vivo:<marca>` = el intento,
+// `catalogo-vivo-ok:<marca>` = terminó bien), igual que la marca de agua de
+// Ventas › Clientes.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { FRENO_CATALOGO_VIVO_MIN } from "@/lib/ui/disponibilidad-2026-12";
+
+export type MarcaViva = "reebok" | "joybees" | "tommy" | "calvin";
+
+export const MARCAS_VIVAS: readonly MarcaViva[] = ["reebok", "joybees", "tommy", "calvin"];
+
+/** Marca del intento: se escribe al disparar y es el freno. */
+export function marcaIntento(marca: MarcaViva): string {
+  return `catalogo-vivo:${marca}`;
+}
+/** Marca del éxito: la hora que dice «Actualizado hace X». */
+export function marcaOk(marca: MarcaViva): string {
+  return `catalogo-vivo-ok:${marca}`;
+}
+/** Las 8, para `HEARTBEATS_NO_CRON`. */
+export const MARCAS_CATALOGO_VIVO: readonly string[] = MARCAS_VIVAS.flatMap((m) => [marcaIntento(m), marcaOk(m)]);
+
+export interface EstadoLeido {
+  /** Último éxito del sync completo (switch_sync_log). */
+  syncCompleto: string | null;
+  /** ¿Hay un sync completo de esta marca corriendo ahora? */
+  syncCompletoCorriendo: boolean;
+  /** Último intento por apertura. */
+  intento: string | null;
+  /** Último éxito por apertura. */
+  ok: string | null;
+}
+
+export type Decision = "pausa" | "en_curso" | "reciente" | "disparar";
+
+/** La hora que se muestra: la más nueva de las dos actualizaciones. */
+export function ultimaActualizacion(e: Pick<EstadoLeido, "syncCompleto" | "ok">): string | null {
+  const a = e.syncCompleto ? Date.parse(e.syncCompleto) : NaN;
+  const b = e.ok ? Date.parse(e.ok) : NaN;
+  if (Number.isNaN(a) && Number.isNaN(b)) return null;
+  if (Number.isNaN(b) || (!Number.isNaN(a) && a >= b)) return e.syncCompleto;
+  return e.ok;
+}
+
+/**
+ * ¿Abrir el catálogo dispara la actualización? Pura.
+ *   · en pausa → nada.
+ *   · sync completo corriendo → «en_curso» (la pantalla espera su resultado).
+ *   · otra corrida de Switch de la misma empresa NO frena (3-dic-2026, medido
+ *     30 días: 13.142 corridas, 19 se solaparon y 0 fallaron).
+ *   · intento sin terminar hace < freno → «en_curso».
+ *   · actualizado (o intentado) hace < freno → «reciente».
+ *   · si no → «disparar».
+ */
+export function decidir(e: EstadoLeido, opts: { pausa: boolean; ahora?: number; frenoMin?: number }): Decision {
+  if (opts.pausa) return "pausa";
+  if (e.syncCompletoCorriendo) return "en_curso";
+  const ahora = opts.ahora ?? Date.now();
+  const freno = (opts.frenoMin ?? FRENO_CATALOGO_VIVO_MIN) * 60_000;
+  const t = (iso: string | null) => (iso ? Date.parse(iso) : NaN);
+  const intento = t(e.intento);
+  const ok = t(e.ok);
+  const intentoVivo = !Number.isNaN(intento) && ahora - intento < freno;
+  if (intentoVivo && (Number.isNaN(ok) || ok < intento)) return "en_curso";
+  const ultima = Math.max(...[t(e.syncCompleto), ok, intento].filter((x) => !Number.isNaN(x)), -Infinity);
+  if (ahora - ultima < freno) return "reciente";
+  return "disparar";
+}
+
+// ponytail: límite en la memoria de cada instancia (no global). La protección
+// real de Switch es el freno por marca, que vive en la base; esto solo corta el
+// martilleo de una IP. Una tabla, si algún día hace falta.
+const VENTANA_MS = 60_000;
+const MAX_POR_VENTANA = 20;
+const golpes = new Map<string, number[]>();
+export function permitidoPorIp(ip: string, ahora: number = Date.now()): boolean {
+  const recientes = (golpes.get(ip) ?? []).filter((t) => ahora - t < VENTANA_MS);
+  if (recientes.length >= MAX_POR_VENTANA) {
+    golpes.set(ip, recientes);
+    return false;
+  }
+  recientes.push(ahora);
+  golpes.set(ip, recientes);
+  if (golpes.size > 5_000) golpes.clear();
+  return true;
+}

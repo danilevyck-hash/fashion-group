@@ -34,6 +34,9 @@ import {
 import { precioTexto } from "@/lib/catalogo/precio";
 import { opcionesConDatos } from "@/lib/catalogo/filtros-derivados";
 import { leerCarrito, guardarCarrito, limpiarCarrito } from "@/lib/catalogo/carrito";
+import { useCatalogoVivo } from "./useCatalogoVivo";
+import { limitarAlTope, topeDeProducto } from "@/lib/catalogo/tope-disponible";
+import LineaDeFrescura from "@/components/shared/LineaDeFrescura";
 
 // Fotos que se piden YA (eager + fetchpriority=high) al abrir el catálogo: las
 // del primer viewport. A 1440px el grid es de 5 columnas → 10 cards visibles;
@@ -114,7 +117,13 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
     setCart(prev => {
       if (qty <= 0) return prev.filter(i => i.product_id !== productId);
       const idx = prev.findIndex(i => i.product_id === productId);
-      if (idx >= 0) return prev.map((item, i) => i === idx ? { ...item, quantity: qty } : item);
+      // 🔴 Tope = la disponibilidad en bultos completos (`TOPE_DISPONIBLE_2026_12`).
+      // Desde la barra el producto llega sin disponibilidad: vale la de la línea.
+      const tope = topeDeProducto(product, theme.bulto(product.category, product.bulto_pzas), !!theme.features.preorder && product.badge === "proximamente")
+        ?? (idx >= 0 ? prev[idx].tope_bultos ?? null : null);
+      qty = limitarAlTope(qty, tope);
+      if (qty <= 0) return prev;
+      if (idx >= 0) return prev.map((item, i) => i === idx ? { ...item, quantity: qty, tope_bultos: tope } : item);
       const nuevo: CatalogoCartItem = {
         product_id: productId,
         sku: product.sku || "",
@@ -122,6 +131,7 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
         image_url: product.image_url || "",
         quantity: qty,
         unit_price: product.price || 0,
+        tope_bultos: tope,
       };
       if (!agrupado) {
         nuevo.category = product.category;
@@ -195,6 +205,17 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
     load();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reintento]);
+
+  // Catálogo vivo (3-dic-2026, `CATALOGO_VIVO_2026_12`): al abrir se trae la
+  // disponibilidad de Switch y, cuando llega, se relee en silencio — sin la
+  // pantalla de carga y sin tocar el carrito. Si falla, se queda lo que se ve.
+  const horaViva = useCatalogoVivo(theme.api, () => {
+    fetch(`${theme.api}/public`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("fetch failed"))))
+      .then((data) => setProducts(productosDelPaquete(marca, data)))
+      .catch(() => {});
+  });
+  const frescuraViva = horaViva ? <LineaDeFrescura actualizado={horaViva} forma="celular" conHace /> : undefined;
 
   // ── Derived state — pipeline FLAT ──
   // Orden y label de categoría desde el theme (chips de la marca): Reebok
@@ -598,6 +619,8 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
           onClearAll={handleClearAll}
           genderOptions={generoOptions}
           categoryOptions={categoryOptions}
+          frescuraCelular={frescuraViva}
+          frescuraComputadora={frescuraViva}
           unaFila={CATALOGOS_APPLE_2026_10_B.catalogoPublico}
         />
 

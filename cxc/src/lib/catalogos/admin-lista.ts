@@ -18,6 +18,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { compararCodigos } from "./orden-codigo";
+import { SOLO_DISPONIBILIDAD_2026_12 } from "@/lib/ui/disponibilidad-2026-12";
 
 export interface ProductoDeLista {
   sku: string | null;
@@ -27,8 +28,9 @@ export interface ProductoDeLista {
   stock?: number | null;
 }
 
-/** Lo vendible de un producto, sin importar cómo lo llame su marca. */
+/** Lo vendible de un producto: su disponibilidad (3-dic-2026: ya no cae a `stock`, que es existencia). */
 export function disponibleDe(p: ProductoDeLista): number {
+  if (SOLO_DISPONIBILIDAD_2026_12) return p.disponibilidad ?? 0;
   return p.disponibilidad ?? p.stock ?? 0;
 }
 

@@ -181,9 +181,13 @@ describe("UNA cláusula de SQL por cada cláusula de `estaALaVenta`", () => {
     // La regla en TS: gana la PRIMERA que no sea nula — disponibilidad,
     // después existencia, después stock, y al final el respaldo de Reebok.
     expect(disponibleVendible({ disponibilidad: 3, existencia: 99, stock: 99 })).toBe(3);
-    expect(disponibleVendible({ disponibilidad: null, existencia: 7, stock: 99 })).toBe(7);
-    expect(disponibleVendible({ disponibilidad: null, existencia: null, stock: 5 })).toBe(5);
-    expect(disponibleVendible({}, 4)).toBe(4);
+    // 🔴 3-dic-2026 (`SOLO_DISPONIBILIDAD_2026_12`): en TS, sin disponibilidad
+    // vale 0. El SQL del hub (migración ya aplicada) conserva su `coalesce`:
+    // solo difiere en filas SIN disponibilidad, y medidas son 0 de 842. Pasarlo
+    // a SQL pide DDL y el «sí» de Daniel — pendiente, no olvido.
+    expect(disponibleVendible({ disponibilidad: null, existencia: 7, stock: 99 })).toBe(0);
+    expect(disponibleVendible({ disponibilidad: null, existencia: null, stock: 5 })).toBe(0);
+    expect(disponibleVendible({}, 4)).toBe(0);
 
     expect(clausulasALaVenta("tommy")[0]).toBe(
       "greatest(0, coalesce(p.disponibilidad, p.existencia, p.stock, 0)) > 0",
@@ -246,7 +250,8 @@ describe("el respaldo cuenta con la regla de verdad, no con una copia", () => {
   it("el respaldo de Reebok entra por el mismo `fallback` del catálogo", () => {
     const filas = [{ id: "r1", image_url: "u" }];
     expect(contarDeFilas("reebok", filas).aLaVenta).toBe(0);
-    expect(contarDeFilas("reebok", filas, { r1: 12 }).aLaVenta).toBe(1);
+    // 3-dic-2026: el respaldo de `inventory` ya no cuenta (solo disponibilidad).
+    expect(contarDeFilas("reebok", filas, { r1: 12 }).aLaVenta).toBe(0);
   });
 
   it("`contarDeFilas` no tiene ninguna condición propia", () => {

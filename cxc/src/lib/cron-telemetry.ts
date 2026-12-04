@@ -284,9 +284,11 @@ export const COLATERAL_RECOVER_AFTER_HOUR_UTC: Record<string, number> = {
 // antes de su primer slot del día.
 
 /**
- * Horarios UTC (HH:MM) de los crons de catálogo — espejo de vercel.json (**4
- * entradas cada uno** desde el 13-ago-2026). Un test compara ambos para que no
- * diverjan.
+ * Horarios UTC (HH:MM) de los crons de catálogo — espejo de los jobs de pg_cron
+ * (**6 cada uno** desde el 3-dic-2026, migración
+ * `20270217120000_crons_catalogos_a_pg_cron.sql`; eran 4 en vercel.json desde el
+ * 13-ago-2026 — la tabla de abajo es la historia de esos 4). Un test compara
+ * ambos para que no diverjan.
  *
  * ── LOS CUATRO PASES VIVEN DENTRO DE LA VENTANA DE USO ──────────────────────
  * Daniel, textual: *"se usa catalogo mas de 10am a 6pm aproximadamente"*. Con
@@ -335,10 +337,10 @@ export const COLATERAL_RECOVER_AFTER_HOUR_UTC: Record<string, number> = {
  * (`datos-frescos.ts`) solo vigila **cartera y ventas**, no los catálogos.
  */
 export const CATALOGO_CRON_SLOTS_UTC: Record<string, readonly string[]> = {
-  "tommy-catalogo": ["14:30", "17:00", "19:40", "21:55"],
-  "calvin-catalogo": ["14:35", "17:05", "19:45", "22:00"],
-  "reebok-catalogo": ["14:40", "17:10", "19:50", "22:05"],
-  "joybees-catalogo": ["14:45", "17:15", "19:55", "22:10"],
+  "tommy-catalogo": ["14:35", "16:24", "17:45", "19:30", "19:59", "21:55"],
+  "calvin-catalogo": ["14:37", "16:26", "17:45", "19:32", "20:01", "21:57"],
+  "reebok-catalogo": ["14:39", "16:28", "17:45", "19:34", "20:03", "21:59"],
+  "joybees-catalogo": ["14:41", "16:30", "17:45", "19:36", "20:05", "22:01"],
 };
 
 /** Ciclo del catálogo en horas: el hueco MÁS LARGO entre dos corridas
@@ -821,24 +823,38 @@ export const SWITCH_CRON_ENTRADAS: SwitchCronEntrada[] = [
   // Único hueco de las 9 a. m.: la reconciliación tiene techo de 740 s (termina
   // 14:12:20 en el peor caso) y tommy arranca 14:30.
   { cron: "switch-sync facturas", hhmmUtc: "1415", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
-  // ── CATÁLOGOS, PASE 1 de 4: 9:30-9:45 a.m. de Panamá ──────────────────────
-  // Los cuatro catálogos viven ahora DENTRO de la ventana de uso (10 a.m. - 6
-  // p.m. de Panamá, dato de Daniel): este pase deja el dato con 15-30 min de
-  // antigüedad cuando la gente empieza a mirar. Ver CATALOGO_CRON_SLOTS_UTC para
-  // el calendario completo y por qué cada minuto.
-  //
-  // La banda libre de este tramo es 14:15-14:45 (≥15 min de la reconciliación de
-  // las 14:00 y de las ventas de las 15:00). Arranca a las 14:30 y no a las 14:15
-  // porque la reconciliación puede correr 740 s: a las 14:15 quedarían 3 min de
-  // aire REAL contra un cron que abre la sesión de cualquier empresa.
-  // Orden por duración, el más largo primero (tommy 156 s · calvin 70 · reebok 49
-  // · joybees 26, medidos el 12-ago-2026): así el que más tarda se lleva el mayor
-  // margen contra la reconciliación, y el más corto (joybees) es el que queda a
-  // los 15 min justos de las ventas de las 15:00 — corre 26 s y termina 14:45:26.
-  { cron: "tommy-catalogo", hhmmUtc: "1430", empresas: ["fashion_shoes"] },
-  { cron: "calvin-catalogo", hhmmUtc: "1435", empresas: ["vistana"] },
-  { cron: "reebok-catalogo", hhmmUtc: "1440", empresas: ["active_shoes"] },
-  { cron: "joybees-catalogo", hhmmUtc: "1445", empresas: ["joystep"] },
+  // ── CATÁLOGOS: 6 PASES AL DÍA, POR pg_cron (3-dic-2026, Daniel: «Si») ──────
+  // Panamá 9:35 · 11:24 · 12:45 · 2:30 · 2:59 · 4:55 p. m. (Tommy a la hora,
+  // Calvin +2, Reebok +4, Joybees +6). Cada minuto queda a ≥15 de todo cron que
+  // toca la MISMA empresa (`SEPARACION_MINIMA_MIN`): 11:25 → 11:24 (Joybees y las
+  // facturas de 11:45) y 3:00 → 2:59 (Joybees y las de 3:20). El de las 12:45
+  // va con los CUATRO en el mismo minuto: entre las facturas de 12:30 y la
+  // reconciliación de 1:00 no cabe otro (son cuatro empresas distintas).
+  // Migración `20270217120000_crons_catalogos_a_pg_cron.sql`.
+  { cron: "tommy-catalogo", hhmmUtc: "1435", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "calvin-catalogo", hhmmUtc: "1437", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "reebok-catalogo", hhmmUtc: "1439", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "joybees-catalogo", hhmmUtc: "1441", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
+  { cron: "tommy-catalogo", hhmmUtc: "1624", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "calvin-catalogo", hhmmUtc: "1626", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "reebok-catalogo", hhmmUtc: "1628", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "joybees-catalogo", hhmmUtc: "1630", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
+  { cron: "tommy-catalogo", hhmmUtc: "1745", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "calvin-catalogo", hhmmUtc: "1745", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "reebok-catalogo", hhmmUtc: "1745", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "joybees-catalogo", hhmmUtc: "1745", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
+  { cron: "tommy-catalogo", hhmmUtc: "1930", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "calvin-catalogo", hhmmUtc: "1932", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "reebok-catalogo", hhmmUtc: "1934", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "joybees-catalogo", hhmmUtc: "1936", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
+  { cron: "tommy-catalogo", hhmmUtc: "1959", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "calvin-catalogo", hhmmUtc: "2001", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "reebok-catalogo", hhmmUtc: "2003", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "joybees-catalogo", hhmmUtc: "2005", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
+  { cron: "tommy-catalogo", hhmmUtc: "2155", empresas: ["fashion_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "calvin-catalogo", hhmmUtc: "2157", empresas: ["vistana"], origen: ORIGEN_PG_CRON },
+  { cron: "reebok-catalogo", hhmmUtc: "2159", empresas: ["active_shoes"], origen: ORIGEN_PG_CRON },
+  { cron: "joybees-catalogo", hhmmUtc: "2201", empresas: ["joystep"], origen: ORIGEN_PG_CRON },
   { cron: "switch-sync facturas", hhmmUtc: "1500", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "sync-recibos", hhmmUtc: "1515", empresas: CRON_EMPRESAS_RECIBOS },
   { cron: "switch-sync estadocuenta", hhmmUtc: "1600", empresas: ["active_shoes", "joystep"] },
@@ -846,47 +862,17 @@ export const SWITCH_CRON_ENTRADAS: SwitchCronEntrada[] = [
   { cron: "switch-sync estadocuenta", hhmmUtc: "1610", empresas: ["vistana", "active_wear"] },
   { cron: "acs-fidelizacion", hhmmUtc: "1630", empresas: ["american_classic"] },
   { cron: "switch-sync facturas", hhmmUtc: "1645", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
-  // ── CATÁLOGOS, PASE 2 de 4: 12:00-12:15 p.m. de Panamá ────────────────────
-  // Banda libre 16:15-17:45 (después del estadocuenta de cada par, antes de la
-  // reconciliación de las 18:00). Mismo orden por duración. Tommy GANA margen
-  // contra la reconciliación: pasa de los 20 min ajustados que aceptaba a las
-  // 17:40 a **60 min** — el par más apretado del calendario viejo deja de existir.
-  { cron: "tommy-catalogo", hhmmUtc: "1700", empresas: ["fashion_shoes"] },
-  { cron: "calvin-catalogo", hhmmUtc: "1705", empresas: ["vistana"] },
-  { cron: "reebok-catalogo", hhmmUtc: "1710", empresas: ["active_shoes"] },
-  { cron: "joybees-catalogo", hhmmUtc: "1715", empresas: ["joystep"] },
   { cron: "switch-sync facturas", hhmmUtc: "1730", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "switch-reconciliacion", hhmmUtc: "1800", empresas: CRON_EMPRESAS_TODAS },
   { cron: "switch-sync facturas", hhmmUtc: "1840", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "switch-sync facturas", hhmmUtc: "1900", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "sync-recibos", hhmmUtc: "1915", empresas: CRON_EMPRESAS_RECIBOS },
-  // ── CATÁLOGOS, PASE 3 de 4: 2:40-2:55 p.m. de Panamá ──────────────────────
-  // Banda libre 19:30-20:55: por detrás quedan las ventas de las 19:00 y los
-  // recibos de las 19:15 (25-40 min), por delante el bloque de estadocuenta de
-  // las 21:1x (75+ min). Es la franja de la tarde que el calendario viejo dejaba
-  // sin un solo refresco.
-  { cron: "tommy-catalogo", hhmmUtc: "1940", empresas: ["fashion_shoes"] },
-  { cron: "calvin-catalogo", hhmmUtc: "1945", empresas: ["vistana"] },
-  { cron: "reebok-catalogo", hhmmUtc: "1950", empresas: ["active_shoes"] },
-  { cron: "joybees-catalogo", hhmmUtc: "1955", empresas: ["joystep"] },
   { cron: "switch-sync facturas", hhmmUtc: "2020", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "switch-sync estadocuenta", hhmmUtc: "2110", empresas: ["vistana", "active_wear"] },
   { cron: "switch-sync estadocuenta", hhmmUtc: "2115", empresas: ["fashion_shoes", "fashion_wear"] },
   { cron: "switch-sync estadocuenta", hhmmUtc: "2120", empresas: ["active_shoes", "joystep"] },
   // Entre el estadocuenta 21:20 (cierra ~21:25) y tommy 21:55.
   { cron: "switch-sync facturas", hhmmUtc: "2140", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
-  // ── CATÁLOGOS, PASE 4 de 4: 4:55-5:10 p.m. de Panamá ──────────────────────
-  // El último pase antes de que la oficina cierre. Cada uno va DESPUÉS del
-  // estadocuenta de SU propia empresa (fashion_shoes 21:15 → tommy 21:55 a 40 min;
-  // vistana 21:10 → calvin 22:00 a 50; active_shoes/joystep 21:20 → reebok 22:05 y
-  // joybees 22:10 a 45 y 50). El estadocuenta mide ~152 s por empresa en el peor
-  // caso, o sea que el bloque de las 21:1x cierra ~21:25: 30 min de aire real
-  // contra el primero de estos cuatro. Por delante, las ventas de las 23:00 quedan
-  // a 50-65 min.
-  { cron: "tommy-catalogo", hhmmUtc: "2155", empresas: ["fashion_shoes"] },
-  { cron: "calvin-catalogo", hhmmUtc: "2200", empresas: ["vistana"] },
-  { cron: "reebok-catalogo", hhmmUtc: "2205", empresas: ["active_shoes"] },
-  { cron: "joybees-catalogo", hhmmUtc: "2210", empresas: ["joystep"] },
   { cron: "switch-sync facturas", hhmmUtc: "2230", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "switch-sync facturas", hhmmUtc: "2300", empresas: CRON_EMPRESAS_VENTAS, origen: ORIGEN_PG_CRON },
   { cron: "sync-recibos", hhmmUtc: "2315", empresas: CRON_EMPRESAS_RECIBOS },
@@ -1247,6 +1233,17 @@ export const HEARTBEATS_NO_CRON = [
   "catalogos-fotos-nuevos:joybees",
   "catalogos-fotos-nuevos:tommy",
   "catalogos-fotos-nuevos:calvin",
+  // El catálogo vivo (3-dic-2026): cuándo se intentó y cuándo terminó la
+  // disponibilidad que se trae al ABRIR un catálogo. Marcas, no crons; espejo
+  // de `MARCAS_CATALOGO_VIVO` (lib/catalogo/catalogo-vivo.ts, con candado).
+  "catalogo-vivo:reebok",
+  "catalogo-vivo-ok:reebok",
+  "catalogo-vivo:joybees",
+  "catalogo-vivo-ok:joybees",
+  "catalogo-vivo:tommy",
+  "catalogo-vivo-ok:tommy",
+  "catalogo-vivo:calvin",
+  "catalogo-vivo-ok:calvin",
 ] as const;
 
 /** Heartbeat que escribe el VIGÍA EXTERNO cada vez que llama a

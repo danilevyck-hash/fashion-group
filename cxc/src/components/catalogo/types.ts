@@ -57,6 +57,10 @@ export interface CatalogoCartItem {
    */
   bulto_pzas?: number | null;
   is_preorder?: boolean;
+  /** Bultos que alcanzan con la disponibilidad al agregarlo (3-dic-2026,
+   *  `TOPE_DISPONIBLE_2026_12`). Vacío = sin tope en pantalla; el servidor
+   *  igual vuelve a mirar al confirmar. */
+  tope_bultos?: number | null;
 }
 
 /** Foto del stock de UNA línea en el momento de confirmar el pedido del link

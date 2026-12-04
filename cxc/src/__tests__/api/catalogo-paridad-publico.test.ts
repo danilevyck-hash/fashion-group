@@ -350,48 +350,31 @@ describe("POST /pedido-publico/[id]/confirmar — auto-conversión del cliente",
     expect((await jConfirmar(makeReq("/x", { method: "POST", body: {} }), { params: { id: "z" } })).status).toBe(404);
   });
 
-  it("reebok: stock corto CONFIRMA IGUAL (sin modal) y guarda la cantidad REAL", async () => {
+  // 🔴 3-dic-2026 (`TOPE_DISPONIBLE_2026_12` · `SOLO_DISPONIBILIDAD_2026_12`):
+  // la cantidad sale SOLO de `disponibilidad` y lo que pasa se RECHAZA (409)
+  // con la referencia y cuánto queda — sin numerar ni guardar nada.
+  it("🔴 reebok: pedir más de lo disponible → 409 con la referencia, sin convertir", async () => {
     mainDb.queue("reebok_pedidos_publicos", { data: pedidoRow() }, { data: null, error: null });
-    // Necesita 2 bultos × 12 = 24 piezas; inventory solo tiene 8.
-    reebokDb.queue("inventory", { data: [{ product_id: P1, quantity: 8 }] });
+    // Necesita 2 bultos × 12 = 24 piezas; disponibilidad 8 (existencia no cuenta).
+    reebokDb.queue("products", { data: [{ id: P1, disponibilidad: 8, existencia: 500 }] });
     categoryMap = new Map([[P1, "footwear"]]);
     mainDb.queueRpc({ data: { order_number: "PED-050", already_converted: false } });
-    seedEnvio(reebokDb, "reebok_orders", "PED-050");
 
     const res = await rConfirmar(makeReq("/x", { method: "POST", body: {} }), {
       params: { id: "abc12345" },
     });
-    expect(res.status).toBe(200); // NO 409: el modal se eliminó
+    expect(res.status).toBe(409);
     const json = await res.json();
-    expect(json).toMatchObject({ numero: "PED-050", estado: "confirmado", ya_confirmado: false });
-    expect(json.stock).toHaveLength(1);
-    expect(json.stock[0]).toMatchObject({ pedido_pzas: 24, disponible_pzas: 8, bulto_pzas: 12 });
-
-    // La foto queda GUARDADA con el pedido (stock_confirmacion), no recalculada.
-    const updates = mainDb
-      .chainsFor("reebok_pedidos_publicos")
-      .flatMap((c) => (c._calls.update || []) as unknown[][]);
-    const patch = updates[0]?.[0] as Record<string, unknown>;
-    expect(patch).toHaveProperty("confirmado_cliente_at");
-    expect((patch.stock_confirmacion as unknown[])[0]).toMatchObject({ disponible_pzas: 8 });
-
-    const [rpcName, args] = mainDb.rpc.mock.calls[0] as [string, Record<string, unknown>];
-    expect(rpcName).toBe("convert_reebok_pedido_publico");
-    expect(args.p_short_id).toBe("abc12345");
-    expect(args.p_total).toBe(240); // 2×12×10 server-side
-    // 1 aviso: el de piezas faltantes al equipo. La confirmación ya no avisa
-    // (26-oct-2026, Daniel).
-    expect(mockTelegram).toHaveBeenCalledTimes(1);
-    const msg = String(mockTelegram.mock.calls[0][0]);
-    expect(msg).toContain("🛒");
-    expect(msg).toContain("$240.00 · 24 piezas");
-    expect(msg).toContain("1 artículos con menos existencia");
-    expect(msg).not.toContain("pidió");
+    expect(json.error).toContain("No hay disponibilidad suficiente");
+    expect(json.errores[0]).toContain("S1");
+    expect(json.errores[0]).toContain("no quedan bultos");
+    expect(mainDb.rpc).not.toHaveBeenCalled();
+    expect(reebokDb.tables()).not.toContain("inventory");
   });
 
   it("reebok: con stock suficiente confirma directo", async () => {
     mainDb.queue("reebok_pedidos_publicos", { data: pedidoRow() }, { data: null, error: null });
-    reebokDb.queue("inventory", { data: [{ product_id: P1, quantity: 24 }] });
+    reebokDb.queue("products", { data: [{ id: P1, disponibilidad: 24 }] });
     categoryMap = new Map([[P1, "footwear"]]);
     mainDb.queueRpc({ data: { order_number: "PED-051", already_converted: false } });
     const res = await rConfirmar(makeReq("/x", { method: "POST", body: {} }), {
@@ -425,9 +408,9 @@ describe("POST /pedido-publico/[id]/confirmar — auto-conversión del cliente",
     expect(mockEnviar).not.toHaveBeenCalled();
   });
 
-  it("fail-open de stock: si inventory no responde, confirma sin aviso (reebok)", async () => {
+  it("fail-open de stock: si la disponibilidad no responde, confirma sin aviso (reebok)", async () => {
     mainDb.queue("reebok_pedidos_publicos", { data: pedidoRow() }, { data: null, error: null });
-    reebokDb.queue("inventory", { data: null, error: { message: "down" } });
+    reebokDb.queue("products", { data: null, error: { message: "down" } });
     categoryMap = new Map([[P1, "footwear"]]);
     mainDb.queueRpc({ data: { order_number: "PED-052", already_converted: false } });
     const res = await rConfirmar(makeReq("/x", { method: "POST", body: {} }), {
@@ -436,11 +419,11 @@ describe("POST /pedido-publico/[id]/confirmar — auto-conversión del cliente",
     expect(res.status).toBe(200);
   });
 
-  it("joybees: stock desde joybees_products.stock, bulto 12; RPC convert_joybees_pedido_publico", async () => {
+  it("joybees: disponibilidad desde joybees_products, bulto 12; RPC convert_joybees_pedido_publico", async () => {
     const row = pedidoRow();
     joybeesDb.queue("joybees_pedidos_publicos", { data: row }, { data: null, error: null });
-    // 2 bultos × 12 = 24 piezas, stock 30 → sin aviso.
-    joybeesDb.queue("joybees_products", { data: [{ id: P1, stock: 30 }] });
+    // 2 bultos × 12 = 24 piezas, disponibilidad 30 → sin aviso.
+    joybeesDb.queue("joybees_products", { data: [{ id: P1, disponibilidad: 30 }] });
     joybeesDb.queueRpc({ data: { order_number: "JBP-050", already_converted: false } });
 
     const res = await jConfirmar(makeReq("/x", { method: "POST", body: {} }), {
@@ -455,22 +438,20 @@ describe("POST /pedido-publico/[id]/confirmar — auto-conversión del cliente",
     expect(mockTelegram.mock.calls.some((c) => String(c[0]).includes("Pedido JBP-050"))).toBe(false);
   });
 
-  it("joybees: stock corto confirma igual y devuelve la cantidad REAL (espejo de Reebok)", async () => {
+  it("🔴 joybees: pedir más de lo disponible → 409 (espejo de Reebok)", async () => {
     joybeesDb.queue("joybees_pedidos_publicos", { data: pedidoRow() }, { data: null, error: null });
-    joybeesDb.queue("joybees_products", { data: [{ id: P1, stock: 3 }] });
+    joybeesDb.queue("joybees_products", { data: [{ id: P1, disponibilidad: 3, stock: 300 }] });
     joybeesDb.queueRpc({ data: { order_number: "JBP-051", already_converted: false } });
     const res = await jConfirmar(makeReq("/x", { method: "POST", body: {} }), {
       params: { id: "abc12345" },
     });
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json.numero).toBe("JBP-051");
-    expect(json.stock[0]).toMatchObject({ pedido_pzas: 24, disponible_pzas: 3, bulto_pzas: 12 });
+    expect(res.status).toBe(409);
+    expect(joybeesDb.rpc).not.toHaveBeenCalled();
   });
 
   it("500 amigable si la RPC de conversión falla (reebok)", async () => {
     mainDb.queue("reebok_pedidos_publicos", { data: pedidoRow() }, { data: null, error: null });
-    reebokDb.queue("inventory", { data: [{ product_id: P1, quantity: 100 }] });
+    reebokDb.queue("products", { data: [{ id: P1, disponibilidad: 100 }] });
     categoryMap = new Map([[P1, "footwear"]]);
     mainDb.queueRpc({ data: null, error: { message: "rpc down" } });
     const res = await rConfirmar(makeReq("/x", { method: "POST", body: {} }), {

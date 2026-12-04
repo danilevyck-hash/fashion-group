@@ -32,6 +32,8 @@ import type { CatalogoCartItem, CatalogoProducto } from "./types";
 import { Toast } from "@/components/ui";
 import CatalogoHeader from "./CatalogoHeader";
 import CatalogoSyncNow from "@/components/shared/CatalogoSyncNow";
+import { useCatalogoVivo } from "./useCatalogoVivo";
+import { limitarAlTope, topeDeProducto } from "@/lib/catalogo/tope-disponible";
 import { ACTUALIZADO_EN_FILTROS_2026_11 } from "@/lib/catalogo/reebok-catalogo-2026-11";
 import { CATALOGO_ORDEN_CELULAR } from "@/lib/catalogo/orden-celular";
 import { CATALOGOS_APPLE_2026_10, ID_ACCIONES_EN_LA_BARRA, CLASES_MENU_MAS } from "@/lib/catalogo/catalogos-2026-10";
@@ -127,7 +129,13 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
     setCart(prev => {
       if (qty <= 0) return prev.filter(i => i.product_id !== productId);
       const idx = prev.findIndex(i => i.product_id === productId);
-      if (idx >= 0) return prev.map((item, i) => i === idx ? { ...item, quantity: qty } : item);
+      // 🔴 Tope = la disponibilidad en bultos completos (`TOPE_DISPONIBLE_2026_12`).
+      // Desde la barra el producto llega sin disponibilidad: vale la de la línea.
+      const tope = topeDeProducto(product, theme.bulto(product.category, product.bulto_pzas), !!theme.features.preorder && product.badge === "proximamente")
+        ?? (idx >= 0 ? prev[idx].tope_bultos ?? null : null);
+      qty = limitarAlTope(qty, tope);
+      if (qty <= 0) return prev;
+      if (idx >= 0) return prev.map((item, i) => i === idx ? { ...item, quantity: qty, tope_bultos: tope } : item);
       const nuevo: CatalogoCartItem = {
         product_id: productId,
         sku: product.sku || "",
@@ -135,6 +143,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
         image_url: product.image_url || "",
         quantity: qty,
         unit_price: product.price || 0,
+        tope_bultos: tope,
       };
       if (!agrupado) {
         nuevo.category = product.category;
@@ -228,9 +237,13 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
 
   // loadProducts también lo reusa el botón "Actualizar ahora" (CatalogoSyncNow)
   // para refrescar la vista tras un sync manual exitoso.
-  const loadProducts = useCallback(async () => {
-    setLoading(true);
-    setLoadError(false);
+  // `silencioso` (catálogo vivo, 3-dic-2026): relee sin la pantalla de carga y,
+  // si falla, deja lo que ya se ve. El carrito no se toca.
+  const loadProducts = useCallback(async (silencioso: boolean = false) => {
+    if (!silencioso) {
+      setLoading(true);
+      setLoadError(false);
+    }
     // En las 3 marcas `_stock` es DISPONIBILIDAD (lo vendible = saldo −
     // apartado), igual que en el catálogo público (26-jul-2026): antes esta
     // página decidía por EXISTENCIA (la columna `stock`, espejo del saldo
@@ -246,8 +259,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
         const data: JoybeesProduct[] = await res.json();
         setProducts(data.filter(p => disponibleVendible(p) > 0 || p.is_regalia));
       } catch {
-        setProducts([]);
-        setLoadError(true);
+        if (!silencioso) { setProducts([]); setLoadError(true); }
       }
     } else if (theme.features.inventarioPorTalla) {
       try {
@@ -291,7 +303,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
             }))
             .filter(p => (p._stock || 0) > 0 || p.badge === "proximamente")
         );
-      } catch { setProducts([]); setLoadError(true); }
+      } catch { if (!silencioso) { setProducts([]); setLoadError(true); } }
     } else {
       // Grid PLANA sin inventario por talla (Tommy): el stock vive en la fila
       // del producto (patrón Joybees) — sin endpoint /inventory.
@@ -304,15 +316,19 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
             .map(p => ({ ...p, _stock: disponibleVendible(p), _sizes: [] as string[] }))
             .filter(p => (p._stock || 0) > 0 || p.badge === "proximamente")
         );
-      } catch { setProducts([]); setLoadError(true); }
+      } catch { if (!silencioso) { setProducts([]); setLoadError(true); } }
     }
-    setLoading(false);
+    if (!silencioso) setLoading(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agrupado]);
 
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
+
+  // Catálogo vivo: al abrir se trae la disponibilidad de Switch y, cuando
+  // llega, se relee en silencio (`CATALOGO_VIVO_2026_12`).
+  const horaViva = useCatalogoVivo(theme.api, () => { void loadProducts(true); });
 
   // ── Derived state — pipeline FLAT (categoría + género) ──
   // Orden y label de categoría desde el theme (chips de la marca): Reebok
@@ -795,7 +811,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
   const accionesEnLaBarra = (
     <>
       <div data-medir="acciones-catalogo" className={CLASES_MENU_MAS.computadora}>
-        {!frescuraEnFiltros && <CatalogoSyncNow catalogo={marca} onSuccess={loadProducts} forma="computadora" />}
+        {!frescuraEnFiltros && <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} forma="computadora" />}
         {seleccionarBtn}
         {pedidosBtn}
         {(theme.vendorShare.enHeader || filteredCount > 0) && shareMenu}
@@ -880,7 +896,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
             es la línea de frescura, arriba del buscador. */}
         {CATALOGOS_APPLE_2026_10 && !FILTRO_A_2026_11 && (
           <div className="hidden max-sm:block mb-2">
-            <CatalogoSyncNow catalogo={marca} onSuccess={loadProducts} forma="celular" />
+            <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} forma="celular" />
           </div>
         )}
 
@@ -908,8 +924,8 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
           categoryOptions={categoryOptions}
           apple={CATALOGOS_APPLE_2026_10}
           unaFila={CATALOGOS_APPLE_2026_10_B.buscadorEnUnaFila}
-          frescuraComputadora={frescuraEnFiltros ? <CatalogoSyncNow catalogo={marca} onSuccess={loadProducts} forma="celular" /> : undefined}
-          frescuraCelular={CATALOGOS_APPLE_2026_10 && FILTRO_A_2026_11 ? <CatalogoSyncNow catalogo={marca} onSuccess={loadProducts} forma="celular" /> : undefined}
+          frescuraComputadora={frescuraEnFiltros ? <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} forma="celular" /> : undefined}
+          frescuraCelular={CATALOGOS_APPLE_2026_10 && FILTRO_A_2026_11 ? <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} forma="celular" /> : undefined}
         />
 
         {/* ── Sync + Share/Download row ── */}
@@ -917,7 +933,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
         <div className="flex items-center justify-between gap-2 mb-4">
           {/* "Actualizar ahora" del catálogo (solo con sesión admin/secretaria/
               vendedor — el catálogo público jamás lo ve). */}
-          <CatalogoSyncNow catalogo={marca} onSuccess={loadProducts} />
+          <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} />
           {/* Reebok: Compartir vive acá, así que "Pedidos" viene con él. Ojo,
               Compartir se esconde sin resultados y "Pedidos" NO: llegar a la
               lista de pedidos no depende de que el filtro tenga productos. */}

@@ -145,14 +145,15 @@ describe("colaSinFoto", () => {
     expect(out.map((p) => p.sku)).toEqual(["sin-foto", "foto-vacia", "sin-flag-active"]);
   });
 
-  it("ordena por disponibilidad desc (lo más vendible primero), con stock de fallback", () => {
+  it("ordena por disponibilidad desc (lo más vendible primero); sin disponibilidad cuenta 0", () => {
     const out = colaSinFoto([
       { sku: "d2", image_url: null, disponibilidad: 2 },
       { sku: "d30", image_url: null, disponibilidad: 30 },
       { sku: "stock12", image_url: null, stock: 12 }, // Joybees: solo stock
       { sku: "sin-nada", image_url: null },
     ]);
-    expect(out.map((p) => p.sku)).toEqual(["d30", "stock12", "d2", "sin-nada"]);
+    // 3-dic-2026 (`SOLO_DISPONIBILIDAD_2026_12`): `stock` ya no es respaldo.
+    expect(out.map((p) => p.sku)).toEqual(["d30", "d2", "stock12", "sin-nada"]);
   });
 
   it("tieneFotoProducto: null, vacío y espacios cuentan como SIN foto", () => {

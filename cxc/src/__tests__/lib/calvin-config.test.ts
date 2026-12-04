@@ -207,29 +207,27 @@ describe("MARCA_THEME.calvin — blanco/negro minimalista, completo y coherente"
 });
 
 describe("registro del cron calvin-catalogo en todos los sitios", () => {
-  it("vercel.json: 4 slots (14:35, 17:05, 19:45 y 22:00 UTC)", () => {
-    // 13-ago-2026: los pases se mudaron DENTRO de la ventana de uso de Panamá
-    // (9:35 a.m. - 5:00 p.m. para Calvin) y pasaron de 2 a 4.
+  it("pg_cron: 6 jobs (14:37 · 16:26 · 17:45 · 19:32 · 20:01 · 21:57 UTC) y ninguno en vercel.json", () => {
+    // 3-dic-2026 (Daniel: «Si»): de 4 a 6 pases y de vercel.json a pg_cron
+    // (`20270217120000_crons_catalogos_a_pg_cron.sql`).
     const vercel = JSON.parse(
       readFileSync(path.join(process.cwd(), "vercel.json"), "utf8"),
     ) as { crons: { path: string; schedule: string }[] };
-    const calvin = vercel.crons.filter((c) => c.path === "/api/cron/calvin-catalogo");
-    expect(calvin.map((c) => c.schedule).sort()).toEqual([
-      "0 22 * * *",
-      "35 14 * * *",
-      "45 19 * * *",
-      "5 17 * * *",
-    ]);
+    expect(vercel.crons.filter((c) => c.path === "/api/cron/calvin-catalogo")).toEqual([]);
+    const sql = readFileSync(path.join(process.cwd(), "supabase/migrations/20270217120000_crons_catalogos_a_pg_cron.sql"), "utf8");
+    const jobs = [...sql.matchAll(/'fg-calvin-catalogo-(\d{4})'/g)].map((m) => m[1]);
+    expect(jobs.sort()).toEqual(["1437", "1626", "1745", "1932", "2001", "2157"]);
   });
 
-  it("SWITCH_CRON_ENTRADAS: 1435, 1705, 1945 y 2200 sobre vistana", () => {
+  it("SWITCH_CRON_ENTRADAS: 6 sobre vistana, por pg_cron", () => {
     const entradas = SWITCH_CRON_ENTRADAS.filter((e) => e.cron === "calvin-catalogo");
-    expect(entradas.map((e) => e.hhmmUtc).sort()).toEqual(["1435", "1705", "1945", "2200"]);
+    expect(entradas.map((e) => e.hhmmUtc).sort()).toEqual(["1437", "1626", "1745", "1932", "2001", "2157"]);
     for (const e of entradas) expect(e.empresas).toEqual(["vistana"]);
+    for (const e of entradas) expect(e.origen).toBe("pg_cron");
   });
 
-  it("CATALOGO_CRON_SLOTS_UTC espeja vercel.json (ciclo del colateral)", () => {
-    expect(CATALOGO_CRON_SLOTS_UTC["calvin-catalogo"]).toEqual(["14:35", "17:05", "19:45", "22:00"]);
+  it("CATALOGO_CRON_SLOTS_UTC espeja el cronograma (ciclo del colateral)", () => {
+    expect(CATALOGO_CRON_SLOTS_UTC["calvin-catalogo"]).toEqual(["14:37", "16:26", "17:45", "19:32", "20:01", "21:57"]);
   });
 
   it("recuperación colateral desde las 15 UTC + vigilancia seed-tolerante", () => {

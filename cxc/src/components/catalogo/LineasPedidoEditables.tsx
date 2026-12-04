@@ -29,11 +29,23 @@ import type { ReactNode } from "react";
 import { supabaseThumb } from "@/lib/image-thumb";
 import { fmt } from "@/lib/format";
 import { LINEAS_MENOS_NO_BORRA_2026_12 } from "@/lib/ui/pedido-revisar-2026-12";
+import { enElTope, textoQuedan } from "@/lib/catalogo/tope-disponible";
 
 /** 🔴 «−» nunca baja de 1 bulto (3-dic-2026): en 1 BORRABA el artículo sin
  *  aviso y el de abajo subía a su lugar. Quitar es solo con «Quitar». */
 export function menosApagado(quantity: number): boolean {
   return LINEAS_MENOS_NO_BORRA_2026_12 && quantity <= 1;
+}
+
+/** 🔴 «+» no pasa de la disponibilidad (3-dic-2026, `TOPE_DISPONIBLE_2026_12`). */
+export function masApagado(l: { quantity: number; tope_bultos?: number | null }): boolean {
+  return enElTope(l.quantity, l.tope_bultos);
+}
+
+/** «Quedan N bultos» bajo la línea que llegó al tope (o lo pasa). */
+export function AvisoQuedan({ linea }: { linea: { quantity: number; tope_bultos?: number | null } }) {
+  if (!masApagado(linea) || linea.tope_bultos == null) return null;
+  return <p data-quedan className="mt-1 text-xs text-amber-700 tabular-nums">{textoQuedan(linea.tope_bultos)}</p>;
 }
 
 /** Una línea ya resuelta: piezas y subtotal vienen calculados de afuera. */
@@ -50,6 +62,8 @@ export interface LineaEnPantalla {
   piezas: number;
   subtotal: number;
   is_preorder?: boolean;
+  /** Bultos que alcanzan con la disponibilidad (del carrito). Vacío = sin tope. */
+  tope_bultos?: number | null;
 }
 
 interface LineasPedidoEditablesProps {
@@ -94,7 +108,7 @@ export default function LineasPedidoEditables({
               <div className="flex items-center gap-1">
                 <button onClick={() => { if (!menosApagado(l.quantity)) onQty(l.product_id, l.quantity - 1); }} disabled={menosApagado(l.quantity)} aria-label="Menos" className="min-h-[44px] min-w-[44px] rounded-md border border-gray-200 text-lg leading-none hover:border-gray-300 transition disabled:opacity-30 disabled:hover:border-gray-200">−</button>
                 <span className="w-14 text-center text-sm tabular-nums">{l.quantity} {l.quantity === 1 ? "bulto" : "bultos"}</span>
-                <button onClick={() => onQty(l.product_id, l.quantity + 1)} aria-label="Más" className="min-h-[44px] min-w-[44px] rounded-md border border-gray-200 text-lg leading-none hover:border-gray-300 transition">+</button>
+                <button onClick={() => { if (!masApagado(l)) onQty(l.product_id, l.quantity + 1); }} disabled={masApagado(l)} aria-label="Más" className="min-h-[44px] min-w-[44px] rounded-md border border-gray-200 text-lg leading-none hover:border-gray-300 transition disabled:opacity-30 disabled:hover:border-gray-200">+</button>
                 <button onClick={() => onQty(l.product_id, 0)} className="ml-2 min-h-[44px] px-2 text-xs text-gray-400 hover:text-red-600 transition">Quitar</button>
               </div>
               <div className="text-right text-xs tabular-nums">
@@ -102,6 +116,7 @@ export default function LineasPedidoEditables({
                 {l.is_preorder && <span className="ml-2 text-amber-700 font-medium">Preventa</span>}
               </div>
             </div>
+            <AvisoQuedan linea={l} />
           </div>
         </div>
       ))}

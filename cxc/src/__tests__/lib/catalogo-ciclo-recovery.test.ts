@@ -64,23 +64,19 @@ const PASADA_14 = new Date("2026-07-25T14:00:00.000Z");
 const PASADA_18 = new Date("2026-07-25T18:00:00.000Z");
 const PASADA_10 = new Date("2026-07-25T10:00:00.000Z");
 
-describe("CATALOGO_CRON_SLOTS_UTC — espejo de vercel.json", () => {
-  it("los horarios declarados son EXACTAMENTE los de vercel.json", () => {
-    const vercel = JSON.parse(
-      fs.readFileSync(path.resolve(__dirname, "../../../vercel.json"), "utf8"),
-    ) as { crons: Array<{ path: string; schedule: string }> };
+describe("CATALOGO_CRON_SLOTS_UTC — espejo de los jobs de pg_cron", () => {
+  it("los horarios declarados son EXACTAMENTE los de la migración de pg_cron", () => {
+    const sql = fs.readFileSync(
+      path.resolve(__dirname, "../../../supabase/migrations/20270217120000_crons_catalogos_a_pg_cron.sql"),
+      "utf8",
+    );
     for (const cronName of CATALOGOS) {
-      const enVercel = vercel.crons
-        .filter((c) => c.path === `/api/cron/${cronName}`)
-        .map((c) => {
-          const [min, hora] = c.schedule.split(" ");
-          return `${hora.padStart(2, "0")}:${min.padStart(2, "0")}`;
-        })
+      const enPgCron = [...sql.matchAll(new RegExp(`'fg-${cronName}-(\\d{2})(\\d{2})'`, "g"))]
+        .map((m) => `${m[1]}:${m[2]}`)
         .sort();
-      // 4 desde el 13-ago-2026: los pases se mudaron DENTRO de la ventana de uso
-      // de Panamá (9:30 a.m. - 5:10 p.m.) y se sumó uno.
-      expect(enVercel.length, `${cronName} debe tener 4 entradas en vercel.json`).toBe(4);
-      expect([...CATALOGO_CRON_SLOTS_UTC[cronName]].sort()).toEqual(enVercel);
+      // 6 desde el 3-dic-2026 (eran 4 en vercel.json desde el 13-ago-2026).
+      expect(enPgCron.length, `${cronName} debe tener 6 jobs en pg_cron`).toBe(6);
+      expect([...CATALOGO_CRON_SLOTS_UTC[cronName]].sort()).toEqual(enPgCron);
     }
   });
 
@@ -114,11 +110,12 @@ describe("CATALOGO_CRON_SLOTS_UTC — espejo de vercel.json", () => {
 });
 
 describe("catalogoCicloHoras", () => {
-  it("con los 4 pases el hueco MÁS LARGO es el de la NOCHE, y es el mismo para los cuatro", () => {
+  it("con los 6 pases el hueco MÁS LARGO es el de la NOCHE, y es el mismo para los cuatro", () => {
     // 21:55 → 14:30 del día siguiente, y sus equivalentes: los cuatro catálogos
     // están escalonados 5 min, así que su hueco nocturno es idéntico.
     for (const cronName of CATALOGOS) {
-      expect(catalogoCicloHoras(cronName)!, cronName).toBeCloseTo(16 + 35 / 60, 5);
+      // 3-dic-2026: 21:55 → 14:35 (y sus equivalentes) = 16h40.
+      expect(catalogoCicloHoras(cronName)!, cronName).toBeCloseTo(16 + 40 / 60, 5);
     }
   });
 
@@ -179,13 +176,13 @@ describe("⚠️ los pases de la tarde NO se recuperan el mismo día — escrito
     }
   });
 
-  it("los slots posteriores a las 18:00 quedan sin red el mismo día (y son 2 de 4)", () => {
+  it("los slots posteriores a las 18:00 quedan sin red el mismo día (y son 3 de 6)", () => {
     for (const cronName of CATALOGOS) {
       const slots = CATALOGO_CRON_SLOTS_UTC[cronName];
       const sinRed = slots.filter((s) => Number(s.split(":")[0]) >= 18);
-      expect(sinRed.length, `${cronName}: cambió cuántos pases quedan sin recuperación`).toBe(2);
-      // Los otros dos SÍ tienen la pasada de las 18:00 por delante.
-      expect(slots.length - sinRed.length).toBe(2);
+      expect(sinRed.length, `${cronName}: cambió cuántos pases quedan sin recuperación`).toBe(3);
+      // Los otros tres SÍ tienen la pasada de las 18:00 por delante.
+      expect(slots.length - sinRed.length).toBe(3);
     }
   });
 });

@@ -107,8 +107,9 @@ const MARCAS = [
     envios: "reebok_switch_envios",
     empresa: "active_shoes",
     numero: "PED-060",
-    stockTable: "inventory",
-    stockRow: [{ product_id: P1, quantity: 100 }],
+    // 3-dic-2026: la disponibilidad sale SOLO de la fila del producto.
+    stockTable: "products",
+    stockRow: [{ id: P1, disponibilidad: 100 }],
   },
   {
     marca: "joybees",
@@ -119,7 +120,7 @@ const MARCAS = [
     empresa: "joystep",
     numero: "JBP-060",
     stockTable: "joybees_products",
-    stockRow: [{ id: P1, stock: 100 }],
+    stockRow: [{ id: P1, disponibilidad: 100 }],
   },
   {
     marca: "tommy",
@@ -130,7 +131,7 @@ const MARCAS = [
     empresa: "fashion_shoes",
     numero: "TOM-002",
     stockTable: "tommy_products",
-    stockRow: [{ id: P1, stock: 100 }],
+    stockRow: [{ id: P1, disponibilidad: 100 }],
   },
 ] as const;
 
@@ -154,7 +155,8 @@ function seed(m: (typeof MARCAS)[number]) {
   // Pedido recién numerado + sus items + categorías.
   marcaDb.queue(m.orders, { data: { id: ORDER_ID, order_number: m.numero } }, { data: null, error: null });
   marcaDb.queue(m.items, { data: [{ product_id: P1, sku: "S1", name: "P", quantity: 2, unit_price: 10 }] });
-  marcaDb.queue("products", { data: [{ id: P1, category: "footwear" }] });
+  // Reebok: la MISMA tabla trae la disponibilidad (3-dic-2026) — `queue` reemplaza.
+  marcaDb.queue("products", { data: [{ id: P1, category: "footwear", disponibilidad: 100 }] });
   // 🔴 El mostrador y el vendedor DEFAULT se dejan DISPONIBLES a propósito: así
   // el test prueba que la ruta no los usa aunque los tenga a mano, y no que
   // simplemente no estaban.

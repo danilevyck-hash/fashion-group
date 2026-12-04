@@ -40,18 +40,15 @@ describe("disponibleVendible — regla única", () => {
     expect(disponibleVendible({ existencia: 5, disponibilidad: -3 })).toBe(0);
   });
 
-  it("sin disponibilidad cae a existencia, y luego a stock — nunca a 0", () => {
-    // Un dato faltante no puede hacer desaparecer producto del catálogo.
-    expect(disponibleVendible({ existencia: 30 })).toBe(30);
-    expect(disponibleVendible({ existencia: null, stock: 18 })).toBe(18);
-    expect(disponibleVendible({ disponibilidad: null, existencia: null, stock: null })).toBe(0);
-  });
-
-  it("Reebok: el fallback es la suma de inventory (que es existencia)", () => {
-    // La fila del producto trae disponibilidad → gana ella.
+  // 🔴 3-dic-2026 (`SOLO_DISPONIBILIDAD_2026_12`, Daniel: «te tienes que basar
+  // en disponibilidad no en existencia»): sin disponibilidad = 0. Nunca cae a
+  // existencia, `stock` ni la suma de `inventory` de Reebok. Candado (1).
+  it("🔴 sin disponibilidad vale 0 — nunca cae a existencia, stock ni inventory", () => {
+    expect(disponibleVendible({ existencia: 30 })).toBe(0);
+    expect(disponibleVendible({ existencia: null, stock: 18 })).toBe(0);
+    expect(disponibleVendible({ disponibilidad: null, existencia: 30, stock: 30 })).toBe(0);
+    expect(disponibleVendible({}, 30)).toBe(0);
     expect(disponibleVendible({ disponibilidad: 7 }, 30)).toBe(7);
-    // Pre-sync, sin nada en la fila → la suma de inventory.
-    expect(disponibleVendible({}, 30)).toBe(30);
   });
 
   it("distingue el dato real del fallback", () => {

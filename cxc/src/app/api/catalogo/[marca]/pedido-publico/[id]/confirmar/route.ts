@@ -13,6 +13,7 @@ import {
 } from "@/lib/catalogo/confirmar-pedido";
 import { formatBultosPiezas } from "@/lib/catalogo/piezas";
 import { disponibleVendible } from "@/lib/catalogos/disponible";
+import { SOLO_DISPONIBILIDAD_2026_12 } from "@/lib/ui/disponibilidad-2026-12";
 import { shortError } from "@/lib/telegram";
 import { logoutAllSwitchSessions } from "@/lib/switch-api/client";
 import { enviarNegocio, enviarSistema } from "@/lib/alertas/canal";
@@ -197,6 +198,22 @@ async function handleConfirmar(
       // Fallback a existencia si el sync todavía no escribió disponibilidad.
       async getDisponibles(ids) {
         try {
+          // 🔴 3-dic-2026 (`SOLO_DISPONIBILIDAD_2026_12`): las cuatro marcas
+          // leen SOLO la disponibilidad de la fila; sin dato = 0. Ni
+          // existencia, ni `stock`, ni `inventory`.
+          if (SOLO_DISPONIBILIDAD_2026_12) {
+            const { data, error } = await db
+              .from(cfg.productsTable)
+              .select("id, disponibilidad")
+              .in("id", ids);
+            if (error) {
+              console.warn(`[${cfg.marca}/confirmar] disponibilidad no leída (fail-open):`, error.message);
+              return null;
+            }
+            return new Map<string, number>(
+              (data || []).map((p) => [p.id as string, disponibleVendible(p)]),
+            );
+          }
           if (cfg.marca === "reebok") {
             const [prodRes, invRes] = await Promise.all([
               db.from(cfg.productsTable).select("id, existencia, disponibilidad").in("id", ids),
@@ -304,6 +321,9 @@ async function handleConfirmar(
 
     if (result.status === 404) {
       return NextResponse.json({ error: "Pedido no encontrado" }, { status: 404 });
+    }
+    if (result.status === 409) {
+      return NextResponse.json({ error: result.error, errores: result.errores, cortas: result.cortas }, { status: 409 });
     }
     if (result.status === 500) {
       return NextResponse.json({ error: result.error }, { status: 500 });

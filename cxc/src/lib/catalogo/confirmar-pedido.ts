@@ -20,6 +20,11 @@
 // el pedido, para mostrarla al cliente y a la secretaria. Es fiel al momento de
 // la confirmación, no al stock de mañana.
 //
+// 🔴 3-dic-2026 (`TOPE_DISPONIBLE_2026_12`): vuelve un freno, distinto del de
+// julio: NO hay «aceptar_stock» ni modal de dos pasos. Si algo pasa de la
+// disponibilidad se responde 409 con qué referencia y cuánto queda, y la
+// pantalla ya no deja pedir más (el «+» frena). La foto se sigue guardando.
+//
 // La lógica vive aquí con dependencias INYECTADAS (I/O afuera) para poder
 // testearla con vitest sin mockear supabase: idempotencia, foto de stock y
 // tolerancia a las migraciones pendientes (confirmado_cliente_at,
@@ -36,6 +41,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // ── Aviso de stock (S2) ──────────────────────────────────────────────────────
 
 import { resolverLineas } from "./lineas-pedido";
+import { lineasQuePasanDelDisponible, mensajeSobreDisponible } from "./tope-disponible";
 
 export interface PedidoItemStock {
   product_id: string;
@@ -214,12 +220,13 @@ export interface ConfirmarDeps {
 export type ConfirmarResult =
   | { status: 404 }
   | { status: 200; numero: string; ya_confirmado: boolean; stock: StockLineaCorta[] }
+  | { status: 409; error: string; errores: string[]; cortas: StockLineaCorta[] }
   | { status: 500; error: string };
 
 /**
- * Confirma el pedido del link. Sin paso intermedio: NO hay 409 de stock corto
- * ni `aceptar_stock` — el pedido entra directo y la cantidad real disponible
- * queda registrada con él (ver cabecera).
+ * Confirma el pedido del link. Sin `aceptar_stock`: el pedido entra directo y
+ * la cantidad real disponible queda registrada con él; lo que pase de la
+ * disponibilidad se rechaza con 409 (`TOPE_DISPONIBLE_2026_12`, ver cabecera).
  */
 export async function confirmarPedidoPublico(
   deps: ConfirmarDeps,
@@ -244,6 +251,16 @@ export async function confirmarPedidoPublico(
   if (ids.length > 0) {
     const disponibles = await deps.getDisponibles(ids);
     if (disponibles) stock = computeStockLineas(items, disponibles, deps.getBulto);
+  }
+
+  // 🔴 EL TOPE (3-dic-2026, `TOPE_DISPONIBLE_2026_12`; Daniel: «Punto 3 sí
+  // obvio»). Lo que pasa del disponible se RECHAZA con qué referencia y cuánto
+  // queda — nunca se recorta en silencio. Lo del 25-jul que sigue valiendo: un
+  // pedido YA convertido nunca se frena (arriba, idempotente) y si la lectura
+  // falla no se bloquea al cliente (sin foto no hay con qué comparar).
+  const pasan = lineasQuePasanDelDisponible(stock);
+  if (pasan.length > 0) {
+    return { status: 409, ...mensajeSobreDisponible(pasan), cortas: pasan };
   }
 
   // Registrar la confirmación del cliente + la foto (tolerante a columnas
