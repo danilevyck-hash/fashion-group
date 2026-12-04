@@ -367,7 +367,7 @@ describe("POST /pedido-publico/[id]/confirmar — auto-conversión del cliente",
     const json = await res.json();
     expect(json.error).toContain("No hay disponibilidad suficiente");
     expect(json.errores[0]).toContain("S1");
-    expect(json.errores[0]).toContain("no quedan bultos");
+    expect(json.errores[0]).toContain("quedan 8 piezas");
     expect(mainDb.rpc).not.toHaveBeenCalled();
     expect(reebokDb.tables()).not.toContain("inventory");
   });

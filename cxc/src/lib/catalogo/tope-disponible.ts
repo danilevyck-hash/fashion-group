@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// EL TOPE DEL PEDIDO = LA DISPONIBILIDAD, EN BULTOS COMPLETOS (3-dic-2026).
+// EL TOPE DEL PEDIDO = LA DISPONIBILIDAD, EN BULTOS REDONDEADOS HACIA ARRIBA (3-dic-2026).
 //
 // Daniel: no se puede pedir más de lo disponible («Punto 3 sí obvio»). La
 // tarjeta, la ventanita de cantidad y «Revisa tu pedido» frenan aquí y lo
@@ -17,25 +17,32 @@ import { TOPE_DISPONIBLE_2026_12 } from "@/lib/ui/disponibilidad-2026-12";
 import { disponibleVendible, type StockCrudo } from "@/lib/catalogos/disponible";
 
 /**
- * Bultos COMPLETOS que alcanzan con `disponiblePzas` piezas. `null` = sin tope
- * (interruptor apagado, sin dato o bulto inválido).
+ * Bultos que se pueden pedir con `disponiblePzas` piezas: redondeo HACIA ARRIBA
+ * (3-dic-2026, Daniel: «Debe de dejar aunque haya 1»). 11 piezas en bulto de
+ * 12 → 1; 13 → 2; 0 → 0. `null` = sin tope (interruptor apagado, sin dato o
+ * bulto inválido).
  */
 export function topeEnBultos(disponiblePzas: number | null | undefined, bulto: number): number | null {
   if (!TOPE_DISPONIBLE_2026_12) return null;
   if (typeof disponiblePzas !== "number" || !Number.isFinite(disponiblePzas)) return null;
   if (!(bulto > 0)) return null;
-  return Math.floor(Math.max(0, disponiblePzas) / bulto);
+  return Math.ceil(Math.max(0, disponiblePzas) / bulto);
 }
+
+/** El tope y lo que se le dice a la persona al llegar a él. */
+export interface Tope { bultos: number; texto: string }
 
 /**
  * El tope de un producto del catálogo. `null` = sin tope: preventa, o un
  * producto que llega sin la columna (la barra arma uno desde la línea del
  * carrito: ahí vale el tope guardado en la línea).
  */
-export function topeDeProducto(p: StockCrudo, bulto: number, esPreventa: boolean): number | null {
+export function topeDeProducto(p: StockCrudo, bulto: number, esPreventa: boolean): Tope | null {
   if (esPreventa) return null;
   if (!("disponibilidad" in p)) return null;
-  return topeEnBultos(disponibleVendible(p), bulto);
+  const pzas = disponibleVendible(p);
+  const bultos = topeEnBultos(pzas, bulto);
+  return bultos == null ? null : { bultos, texto: textoQuedan(pzas, bulto) };
 }
 
 /** La cantidad pedida, frenada en el tope. */
@@ -48,10 +55,19 @@ export function enElTope(qty: number, tope: number | null | undefined): boolean 
   return tope != null && qty >= tope;
 }
 
-/** «Quedan 3 bultos» / «Quedan 1 bulto» / «No quedan bultos». */
-export function textoQuedan(tope: number): string {
-  if (tope <= 0) return "No quedan bultos";
-  return `Quedan ${tope} ${tope === 1 ? "bulto" : "bultos"}`;
+/**
+ * «Quedan 3 bultos» · «Quedan 11 piezas» · «Quedan 2 bultos · 13 piezas» ·
+ * «No quedan bultos». Si la disponibilidad no llena el último bulto, dice las
+ * piezas (corto, como el aviso de Telegram).
+ */
+export function textoQuedan(piezas: number, bulto: number): string {
+  const pzas = Math.max(0, Math.floor(piezas));
+  if (pzas <= 0) return "No quedan bultos";
+  const b = bulto > 0 ? Math.ceil(pzas / bulto) : 0;
+  const pz = `${pzas} ${pzas === 1 ? "pieza" : "piezas"}`;
+  if (!(bulto > 0) || pzas < bulto) return `Quedan ${pz}`;
+  const bs = `${b} ${b === 1 ? "bulto" : "bultos"}`;
+  return pzas % bulto === 0 ? `Quedan ${bs}` : `Quedan ${bs} · ${pz}`;
 }
 
 /** Lo que el servidor necesita de una línea ya resuelta para comparar. */
@@ -64,10 +80,13 @@ export interface LineaContraDisponible {
   bulto_pzas?: number;
 }
 
-/** Las líneas que piden más piezas de las disponibles (vacío = todo cabe). */
+const bultoDe = (l: LineaContraDisponible) =>
+  l.bulto_pzas && l.bulto_pzas > 0 ? l.bulto_pzas : Math.max(1, l.pedido_bultos > 0 ? l.pedido_pzas / l.pedido_bultos : 1);
+
+/** Las líneas que piden más bultos de los que alcanzan (redondeo hacia arriba). */
 export function lineasQuePasanDelDisponible<T extends LineaContraDisponible>(lineas: readonly T[]): T[] {
   if (!TOPE_DISPONIBLE_2026_12) return [];
-  return lineas.filter((l) => l.pedido_pzas > l.disponible_pzas);
+  return lineas.filter((l) => l.pedido_bultos > (topeEnBultos(l.disponible_pzas, bultoDe(l)) ?? Infinity));
 }
 
 /**
@@ -75,11 +94,9 @@ export function lineasQuePasanDelDisponible<T extends LineaContraDisponible>(lin
  * referencia, para que la persona sepa exactamente qué bajar.
  */
 export function mensajeSobreDisponible(lineas: readonly LineaContraDisponible[]): { error: string; errores: string[] } {
-  const errores = lineas.map((l) => {
-    const bulto = l.bulto_pzas && l.bulto_pzas > 0 ? l.bulto_pzas : 1;
-    const quedan = Math.floor(Math.max(0, l.disponible_pzas) / bulto);
-    return `${l.sku || l.name}: pediste ${l.pedido_bultos} ${l.pedido_bultos === 1 ? "bulto" : "bultos"} · ${textoQuedan(quedan).toLowerCase()}`;
-  });
+  const errores = lineas.map((l) =>
+    `${l.sku || l.name}: pediste ${l.pedido_bultos} ${l.pedido_bultos === 1 ? "bulto" : "bultos"} · ${textoQuedan(l.disponible_pzas, bultoDe(l)).toLowerCase()}`,
+  );
   const error = lineas.length === 1
     ? `No hay disponibilidad suficiente — ${errores[0]}. Ajusta la cantidad y confirma de nuevo.`
     : `No hay disponibilidad suficiente en ${lineas.length} artículos. Ajusta las cantidades y confirma de nuevo.`;

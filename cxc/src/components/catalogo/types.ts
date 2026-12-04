@@ -61,6 +61,8 @@ export interface CatalogoCartItem {
    *  `TOPE_DISPONIBLE_2026_12`). Vacío = sin tope en pantalla; el servidor
    *  igual vuelve a mirar al confirmar. */
   tope_bultos?: number | null;
+  /** «Quedan 11 piezas» / «Quedan 2 bultos · 13 piezas» — de `textoQuedan`. */
+  tope_texto?: string | null;
 }
 
 /** Foto del stock de UNA línea en el momento de confirmar el pedido del link

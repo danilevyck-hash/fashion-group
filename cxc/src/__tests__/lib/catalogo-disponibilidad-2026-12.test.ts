@@ -15,6 +15,8 @@ vi.mock("@/lib/supabase-server", () => ({ supabaseServer: {} }));
 import fs from "node:fs";
 import path from "node:path";
 import { disponibleVendible } from "@/lib/catalogos/disponible";
+import { estaALaVenta } from "@/lib/catalogo/a-la-venta";
+import { cumpleBultosMinimos } from "@/lib/catalogo/filtros-extra";
 import { cantidadInventario } from "@/lib/switch-api/sync-catalogo";
 import {
   enElTope, limitarAlTope, lineasQuePasanDelDisponible, mensajeSobreDisponible,
@@ -60,39 +62,60 @@ describe("🔴 (1) nadie cae a existencia", () => {
 });
 
 describe("🔴 (2) el tope", () => {
-  it("bultos completos y su texto", () => {
-    expect(topeEnBultos(30, 12)).toBe(2);
+  // 🔴 3-dic-2026 (Daniel: «Debe de dejar aunque haya 1»): redondeo HACIA
+  // ARRIBA. 11 piezas en bulto de 12 → 1 bulto; 13 → 2; 0 → no se puede.
+  it("🔴 tope = disponibilidad ÷ bulto, redondeado hacia arriba (11/12 · 13/12 · 0)", () => {
+    expect(topeEnBultos(11, 12)).toBe(1);
+    expect(topeEnBultos(13, 12)).toBe(2);
+    expect(topeEnBultos(0, 12)).toBe(0);
+    expect(topeEnBultos(24, 12)).toBe(2);
     expect(topeEnBultos(-5, 12)).toBe(0);
     expect(topeEnBultos(null, 12)).toBeNull();
-    expect(topeDeProducto({ disponibilidad: 30 }, 12, false)).toBe(2);
+    expect(topeDeProducto({ disponibilidad: 11 }, 12, false)).toEqual({ bultos: 1, texto: "Quedan 11 piezas" });
+    expect(topeDeProducto({ disponibilidad: 13 }, 12, false)).toEqual({ bultos: 2, texto: "Quedan 2 bultos · 13 piezas" });
+    expect(topeDeProducto({ disponibilidad: 0 }, 12, false)).toEqual({ bultos: 0, texto: "No quedan bultos" });
     expect(topeDeProducto({ disponibilidad: 30 }, 12, true)).toBeNull(); // preventa
     expect(topeDeProducto({ existencia: 300 }, 12, false)).toBeNull(); // sin la columna: vale la línea
-    expect(topeDeProducto({ disponibilidad: null, existencia: 300 }, 12, false)).toBe(0);
+    expect(topeDeProducto({ disponibilidad: null, existencia: 300 }, 12, false)?.bultos).toBe(0);
     expect(limitarAlTope(5, 2)).toBe(2);
     expect(limitarAlTope(5, null)).toBe(5);
-    expect(enElTope(2, 2)).toBe(true);
-    expect(enElTope(1, 2)).toBe(false);
-    expect(textoQuedan(3)).toBe("Quedan 3 bultos");
-    expect(textoQuedan(1)).toBe("Quedan 1 bulto");
-    expect(textoQuedan(0)).toBe("No quedan bultos");
+    expect(enElTope(1, 1)).toBe(true);
+    expect(enElTope(0, 1)).toBe(false); // 11 piezas: se puede agregar 1
+    expect(textoQuedan(24, 12)).toBe("Quedan 2 bultos");
+    expect(textoQuedan(12, 12)).toBe("Quedan 1 bulto");
+    expect(textoQuedan(1, 12)).toBe("Quedan 1 pieza");
   });
 
-  it("el servidor dice qué referencia y cuánto queda", () => {
+  it("🔴 el servidor usa la MISMA regla: 11/12 deja 1, 13/12 deja 2, 0 no deja", () => {
+    const linea = (sku: string, bultos: number, disp: number) =>
+      ({ sku, name: sku, pedido_bultos: bultos, pedido_pzas: bultos * 12, disponible_pzas: disp, bulto_pzas: 12 });
     const pasan = lineasQuePasanDelDisponible([
-      { sku: "A1", name: "A", pedido_bultos: 3, pedido_pzas: 36, disponible_pzas: 24, bulto_pzas: 12 },
-      { sku: "B1", name: "B", pedido_bultos: 1, pedido_pzas: 12, disponible_pzas: 12, bulto_pzas: 12 },
+      linea("A11", 1, 11), linea("A11x2", 2, 11),
+      linea("B13", 2, 13), linea("B13x3", 3, 13),
+      linea("C0", 1, 0),
     ]);
-    expect(pasan.map((l) => l.sku)).toEqual(["A1"]);
-    const m = mensajeSobreDisponible(pasan);
-    expect(m.errores).toEqual(["A1: pediste 3 bultos · quedan 2 bultos"]);
-    expect(m.error).toContain("A1");
+    expect(pasan.map((l) => l.sku)).toEqual(["A11x2", "B13x3", "C0"]);
+    expect(mensajeSobreDisponible(pasan).errores).toEqual([
+      "A11x2: pediste 2 bultos · quedan 11 piezas",
+      "B13x3: pediste 3 bultos · quedan 2 bultos · 13 piezas",
+      "C0: pediste 1 bulto · no quedan bultos",
+    ]);
+  });
+
+  it("1–11 piezas sigue a la venta y el filtro «2+ bultos» no cambió", () => {
+    expect(estaALaVenta({ disponibilidad: 1 })).toBe(true);
+    expect(estaALaVenta({ disponibilidad: 11 })).toBe(true);
+    expect(estaALaVenta({ disponibilidad: 0 })).toBe(false);
+    expect(cumpleBultosMinimos(11, 12)).toBe(false);
+    expect(cumpleBultosMinimos(23, 12)).toBe(false);
+    expect(cumpleBultosMinimos(24, 12)).toBe(true);
   });
 
   it("la pantalla frena: tarjetas, barra, listas y las dos páginas", () => {
     for (const f of ["CatalogoProductCard.tsx", "CatalogoGroupedCard.tsx", "CatalogoStickyCartBar.tsx", "LineasPedidoEditables.tsx", "ConfirmarPedidoAgrupado.tsx"]) {
       const s = leer(`components/catalogo/${f}`);
       expect(s, f).toMatch(/enElTope|masApagado/);
-      expect(s, f).toMatch(/textoQuedan|AvisoQuedan/);
+      expect(s, f).toMatch(/tope_texto|tp\.texto|AvisoQuedan/);
     }
     for (const f of ["CatalogoPublicoPage.tsx", "CatalogoVendedorPage.tsx"]) {
       expect(leer(`components/catalogo/${f}`), f).toContain("limitarAlTope(qty, tope)");

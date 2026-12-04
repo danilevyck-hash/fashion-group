@@ -16,7 +16,7 @@ import { CATALOGO_ORDEN_CELULAR } from "@/lib/catalogo/orden-celular";
 import { supabaseThumb, estadoAlMontar } from "@/lib/image-thumb";
 import { fmtPrecio } from "@/lib/catalogo/precio";
 import VisorFoto from "./VisorFoto";
-import { enElTope, limitarAlTope, textoQuedan, topeDeProducto } from "@/lib/catalogo/tope-disponible";
+import { enElTope, limitarAlTope, topeDeProducto } from "@/lib/catalogo/tope-disponible";
 import { TECLADO_ENTERO } from "@/lib/ui/iphone-2026-11";
 import { cabe, PANEL_CABE } from "@/lib/ui/modal-cabe-2026-11";
 
@@ -86,7 +86,8 @@ export default function CatalogoProductCard({
   const inOrder = qty > 0;
   const bultoSize = theme.bulto(product.category, product.bulto_pzas);
   // 🔴 Tope = la disponibilidad en bultos completos (`TOPE_DISPONIBLE_2026_12`).
-  const tope = topeDeProducto(product, bultoSize, isPreOrder);
+  const tp = topeDeProducto(product, bultoSize, isPreOrder);
+  const tope = tp ? tp.bultos : null;
   const lleno = enElTope(qty, tope);
 
   return (
@@ -350,14 +351,14 @@ export default function CatalogoProductCard({
                 <button
                   onClick={() => { if (!lleno) setQty(qty + 1); }}
                   disabled={lleno}
-                  aria-label={lleno && tope != null ? textoQuedan(tope) : undefined}
+                  aria-label={lleno && tp ? tp.texto : undefined}
                   className={`w-11 h-11 shrink-0 flex items-center justify-center ${t.qtyBtn} text-xl font-medium rounded-lg transition disabled:opacity-30`}
                 >
                   +
                 </button>
               </div>
-              {lleno && tope != null && (
-                <p data-quedan className="mt-1 text-center text-xs text-amber-700 tabular-nums">{textoQuedan(tope)}</p>
+              {lleno && tp && (
+                <p data-quedan className="mt-1 text-center text-xs text-amber-700 tabular-nums">{tp.texto}</p>
               )}
             </div>
           ) : (
@@ -383,7 +384,7 @@ export default function CatalogoProductCard({
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100]" onClick={() => setShowQtyInput(false)}>
           <div className={`bg-white rounded-xl p-5 w-56 shadow-2xl ${cabe(PANEL_CABE, "")}`} onClick={e => e.stopPropagation()}>
             <p className="text-sm text-gray-600 mb-3">Cantidad de bultos</p>
-            {tope != null && <p data-quedan className="mb-3 text-xs text-amber-700 tabular-nums">{textoQuedan(tope)}</p>}
+            {tp && <p data-quedan className="mb-3 text-xs text-amber-700 tabular-nums">{tp.texto}</p>}
             <input {...TECLADO_ENTERO}
               type="number" min={0} autoFocus value={qtyInputVal}
               onChange={e => setQtyInputVal(e.target.value)}

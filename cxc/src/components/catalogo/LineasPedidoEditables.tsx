@@ -29,7 +29,7 @@ import type { ReactNode } from "react";
 import { supabaseThumb } from "@/lib/image-thumb";
 import { fmt } from "@/lib/format";
 import { LINEAS_MENOS_NO_BORRA_2026_12 } from "@/lib/ui/pedido-revisar-2026-12";
-import { enElTope, textoQuedan } from "@/lib/catalogo/tope-disponible";
+import { enElTope } from "@/lib/catalogo/tope-disponible";
 
 /** 🔴 «−» nunca baja de 1 bulto (3-dic-2026): en 1 BORRABA el artículo sin
  *  aviso y el de abajo subía a su lugar. Quitar es solo con «Quitar». */
@@ -43,9 +43,9 @@ export function masApagado(l: { quantity: number; tope_bultos?: number | null })
 }
 
 /** «Quedan N bultos» bajo la línea que llegó al tope (o lo pasa). */
-export function AvisoQuedan({ linea }: { linea: { quantity: number; tope_bultos?: number | null } }) {
-  if (!masApagado(linea) || linea.tope_bultos == null) return null;
-  return <p data-quedan className="mt-1 text-xs text-amber-700 tabular-nums">{textoQuedan(linea.tope_bultos)}</p>;
+export function AvisoQuedan({ linea }: { linea: { quantity: number; tope_bultos?: number | null; tope_texto?: string | null } }) {
+  if (!masApagado(linea) || !linea.tope_texto) return null;
+  return <p data-quedan className="mt-1 text-xs text-amber-700 tabular-nums">{linea.tope_texto}</p>;
 }
 
 /** Una línea ya resuelta: piezas y subtotal vienen calculados de afuera. */
@@ -64,6 +64,7 @@ export interface LineaEnPantalla {
   is_preorder?: boolean;
   /** Bultos que alcanzan con la disponibilidad (del carrito). Vacío = sin tope. */
   tope_bultos?: number | null;
+  tope_texto?: string | null;
 }
 
 interface LineasPedidoEditablesProps {

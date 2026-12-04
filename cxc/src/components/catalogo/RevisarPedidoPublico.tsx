@@ -149,6 +149,7 @@ export default function RevisarPedidoPublico({ marca }: { marca: MarcaUiKey }) {
       subtotal: l.subtotal,
       is_preorder: l.is_preorder,
       tope_bultos: cart[i]?.tope_bultos ?? null,
+      tope_texto: cart[i]?.tope_texto ?? null,
     })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
     [cart],
