@@ -137,7 +137,8 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
   const ocupado = props.ocupado ?? TEXTO_ACTUALIZANDO;
   const cargando = !!props.cargando && !props.fallo;
   // «Actualizando… faltan Fashion Shoes y Vistana» en vez de «(5/6)»: el MISMO texto, con nombres.
-  const progresoFaltan = porPartes ? ` faltan ${juntarConY(faltan!)}` : null;
+  // Ya no falta ninguna (se está releyendo la lista): «Actualizando…» a secas, nunca «(6/6)».
+  const progresoFaltan = faltan ? (porPartes ? ` faltan ${juntarConY(faltan)}` : "") : null;
   const texto = props.fallo ? TEXTO_FALLO : cargando ? TEXTO_ACTUALIZANDO : cuando ? `Actualizado ${cuando}` : null;
   const accion = props.fallo ? "Reintentar" : props.accion ?? "Actualizar";
   const barra = cargando || porPartes ? <BarraFina /> : null;
