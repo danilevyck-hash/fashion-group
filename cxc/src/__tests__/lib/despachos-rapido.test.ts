@@ -204,6 +204,11 @@ describe("«Actualizar» dice cuáles faltan", () => {
     expect(juntarConY(["Fashion Shoes", "Vistana"])).toBe("Fashion Shoes y Vistana");
     expect(juntarConY(["Joystep", "Fashion Shoes", "Vistana"])).toBe("Joystep, Fashion Shoes y Vistana");
   });
+  it("cuando ya no falta ninguna dice «Actualizando…» a secas, nunca «(6/6)»", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/components/shared/LineaDeFrescura.tsx", "utf8");
+    expect(src).toMatch(/const progresoFaltan = faltan \? \(porPartes \? `.*` : ""\) : null;/);
+  });
   it("Pedidos relee al terminar CADA empresa (y `SyncNowButton` lo llama por paso)", async () => {
     const { readFileSync } = await import("node:fs");
     const ped = readFileSync("src/app/despachos/components/PedidosView.tsx", "utf8");
