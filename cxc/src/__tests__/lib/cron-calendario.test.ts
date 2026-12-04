@@ -522,21 +522,43 @@ describe("facturas del día cada hora de oficina (7 a. m. - 6 p. m. de Panamá)"
 // regla 2 y la separación por empresa, que no cambian.
 describe("pg_cron — lo que se mudó sigue en el registro y no está en los dos relojes", () => {
   const mudadas = SWITCH_CRON_ENTRADAS.filter((e) => e.origen === "pg_cron");
+  const CATALOGOS = ["tommy-catalogo", "calvin-catalogo", "reebok-catalogo", "joybees-catalogo"];
+  const facturas = PG_CRON_JOBS.filter((j) => j.path.startsWith("/api/cron/switch-sync?"));
+  const catalogos = PG_CRON_JOBS.filter((j) => !j.path.startsWith("/api/cron/switch-sync?"));
 
-  it("hay UNA migración de jobs y define exactamente las entradas marcadas pg_cron", () => {
-    expect(MIGRACIONES_PG_CRON).toEqual(["20270118130100_crons_facturas_a_pg_cron.sql"]);
+  // 3-dic-2026 (Daniel: «Si»): los 4 catálogos pasan de 4 a 6 pases y se
+  // mudan ENTEROS a pg_cron (`20270217120000_crons_catalogos_a_pg_cron.sql`).
+  it("DOS migraciones de jobs y definen exactamente las entradas marcadas pg_cron", () => {
+    expect(MIGRACIONES_PG_CRON).toEqual([
+      "20270118130100_crons_facturas_a_pg_cron.sql",
+      "20270217120000_crons_catalogos_a_pg_cron.sql",
+    ]);
     expect(PG_CRON_JOBS.length).toBe(mudadas.length);
-    expect(mudadas.length).toBe(15);
+    expect(mudadas.length).toBe(15 + 24);
   });
 
-  it("se mudó el grupo ENTERO de tipo=facturas, y nada más", () => {
-    expect(mudadas.every((e) => e.cron === "switch-sync facturas")).toBe(true);
+  it("se mudaron ENTEROS el grupo tipo=facturas y los 4 catálogos, y nada más", () => {
+    expect(mudadas.every((e) => e.cron === "switch-sync facturas" || CATALOGOS.includes(e.cron))).toBe(true);
     expect(SWITCH_CRON_ENTRADAS.filter((e) => e.cron === "switch-sync facturas").length).toBe(15);
-    for (const j of PG_CRON_JOBS) expect(j.path).toMatch(/^\/api\/cron\/switch-sync\?tipo=facturas&/);
+    for (const c of CATALOGOS) {
+      const todas = SWITCH_CRON_ENTRADAS.filter((e) => e.cron === c);
+      expect(todas.length, c).toBe(6);
+      expect(todas.every((e) => e.origen === "pg_cron"), c).toBe(true);
+    }
+    for (const j of facturas) expect(j.path).toMatch(/^\/api\/cron\/switch-sync\?tipo=facturas&/);
+    for (const j of catalogos) expect(CATALOGOS.map((c) => `/api/cron/${c}`)).toContain(j.path);
   });
 
-  it("cada job se llama fg-<ruta>-<hhmm UTC> y lleva el slot de SU minuto", () => {
-    for (const j of PG_CRON_JOBS) {
+  it("cada job de catálogo se llama fg-<ruta>-<hhmm UTC>", () => {
+    for (const j of catalogos) {
+      expect(j.jobname).toBe(`fg-${j.path.slice("/api/cron/".length)}-${hhmmDeSchedule(j.schedule)}`);
+      expect(j.schedule).toMatch(/^\d{1,2} \d{1,2} \* \* \*$/);
+    }
+    expect(VERCEL.crons.some((c) => CATALOGOS.some((k) => c.path.startsWith(`/api/cron/${k}`)))).toBe(false);
+  });
+
+  it("cada job de facturas se llama fg-<ruta>-<hhmm UTC> y lleva el slot de SU minuto", () => {
+    for (const j of facturas) {
       const hhmm = hhmmDeSchedule(j.schedule);
       expect(j.jobname).toBe(`fg-switch-sync-facturas-${hhmm}`);
       expect(j.path).toContain(`&slot=facturas-${hhmm}`);
@@ -546,15 +568,15 @@ describe("pg_cron — lo que se mudó sigue en el registro y no está en los dos
   });
 
   it("ningún job de pg_cron sigue en vercel.json (corrida doble = sesión de Switch expulsada)", () => {
-    for (const j of PG_CRON_JOBS) {
+    for (const j of facturas) {
       const slot = /slot=([a-z]+-\d{4})/.exec(j.path)![1];
       expect(VERCEL.crons.some((c) => c.path.includes(`slot=${slot}`)), slot).toBe(false);
     }
     expect(VERCEL.crons.some((c) => c.path.includes("tipo=facturas"))).toBe(false);
   });
 
-  it("vercel.json quedó con aire: 82 entradas de 100 (estado-cuenta-semanal: lunes 10:50 y 11:20 desde el 27-nov-2026)", () => {
-    expect(VERCEL.crons.length).toBe(82);
+  it("vercel.json quedó con aire: 66 entradas de 100 (los 16 de catálogos se fueron a pg_cron el 3-dic-2026)", () => {
+    expect(VERCEL.crons.length).toBe(66);
   });
 
   it("la migración usa la ruta con www y el Bearer de Vault, nunca el secreto escrito", () => {
@@ -565,8 +587,8 @@ describe("pg_cron — lo que se mudó sigue en el registro y no está en los dos
     expect(base).toContain("where name = 'cron_secret'");
     expect(base).toContain("timeout_milliseconds := espera_ms");
     expect(base).toMatch(/espera_ms integer default 800000/);
-    const jobs = fs.readFileSync(path.join(raiz, "supabase/migrations", MIGRACIONES_PG_CRON[0]), "utf8");
-    // Ningún Bearer literal en ninguna de las dos (el secreto vive en Vault).
-    for (const sql of [base, jobs]) expect(sql).not.toMatch(/Bearer [A-Za-z0-9_-]{16,}/);
+    const jobs = MIGRACIONES_PG_CRON.map((f) => fs.readFileSync(path.join(raiz, "supabase/migrations", f), "utf8"));
+    // Ningún Bearer literal en ninguna (el secreto vive en Vault).
+    for (const sql of [base, ...jobs]) expect(sql).not.toMatch(/Bearer [A-Za-z0-9_-]{16,}/);
   });
 });

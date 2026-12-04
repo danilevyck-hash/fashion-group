@@ -137,7 +137,7 @@ export default function RevisarPedidoPublico({ marca }: { marca: MarcaUiKey }) {
     // `resumirDesdeItems` con estas MISMAS opciones, así que las líneas suman
     // exactamente lo que dice el total. Una sola forma de multiplicar por
     // pantalla (lib/catalogo/lineas-pedido).
-    () => resolverLineas(cart, { bultoSize: theme.bulto }).map((l) => ({
+    () => resolverLineas(cart, { bultoSize: theme.bulto }).map((l, i) => ({
       product_id: l.product_id,
       sku: l.sku,
       name: l.name,
@@ -148,6 +148,7 @@ export default function RevisarPedidoPublico({ marca }: { marca: MarcaUiKey }) {
       piezas: l.piezas,
       subtotal: l.subtotal,
       is_preorder: l.is_preorder,
+      tope_bultos: cart[i]?.tope_bultos ?? null,
     })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
     [cart],

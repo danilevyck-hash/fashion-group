@@ -116,32 +116,34 @@ describe("confirmarPedidoPublico", () => {
     expect(convertir).not.toHaveBeenCalled();
   });
 
-  it("SIN modal: con stock corto confirma igual y devuelve la cantidad REAL", async () => {
+  // 🔴 3-dic-2026 (`TOPE_DISPONIBLE_2026_12`; Daniel: «Punto 3 sí obvio»):
+  // lo que pasa de la disponibilidad se RECHAZA con referencia y cuánto queda.
+  // Candado (2), lado del servidor.
+  it("🔴 TOPE: con stock corto NO confirma — 409 con la referencia y cuánto queda", async () => {
     const convertir = vi.fn(async () => ({ numero: "PED-099", yaConvertida: false }));
+    const marcarConfirmado = vi.fn(async () => {});
     const res = await confirmarPedidoPublico(
       depsBase({
         getDisponibles: async () => new Map([["p1", 8], ["p2", 100]]),
         convertir,
+        marcarConfirmado,
       }),
       "abc12345",
     );
-    expect(res.status).toBe(200);
-    expect(convertir).toHaveBeenCalledOnce(); // el pedido NO se frena
-    if (res.status !== 200) return;
-    const cortas = soloCortas(res.stock);
-    expect(cortas).toHaveLength(1);
-    expect(cortas[0]).toMatchObject({
-      product_id: "p1",
-      pedido_pzas: 24,
-      disponible_pzas: 8,
-      bulto_pzas: 12,
-    });
+    expect(res.status).toBe(409);
+    expect(convertir).not.toHaveBeenCalled(); // nada se recorta en silencio
+    expect(marcarConfirmado).not.toHaveBeenCalled();
+    if (res.status !== 409) return;
+    expect(res.cortas).toHaveLength(1);
+    expect(res.cortas[0]).toMatchObject({ product_id: "p1", pedido_pzas: 24, disponible_pzas: 8 });
+    expect(res.errores[0]).toContain("no quedan bultos");
+    expect(res.error).toContain("No hay disponibilidad suficiente");
   });
 
   it("la foto de stock se guarda junto con la confirmación (misma llamada)", async () => {
     const marcarConfirmado = vi.fn(async () => {});
     await confirmarPedidoPublico(
-      depsBase({ getDisponibles: async () => new Map([["p1", 8], ["p2", 6]]), marcarConfirmado }),
+      depsBase({ getDisponibles: async () => new Map([["p1", 100], ["p2", 100]]), marcarConfirmado }),
       "abc12345",
     );
     expect(marcarConfirmado).toHaveBeenCalledOnce();

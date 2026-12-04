@@ -105,11 +105,11 @@ describe("🔴 se entraba a una pestaña vacía: ahora hay UNA lista", () => {
     expect(shell).toContain("ordenarParaTrabajar");
     expect(shell).toContain("<ProductoFila");
     const ordenados = ordenarParaTrabajar([
-      { sku: "B", name: "Zapato", stock: 0 },
-      { sku: "A", name: "Zapato", stock: 5 },
-      { sku: "C", name: "Abrigo", stock: 0 },
+      { sku: "B", name: "Zapato", disponibilidad: 0 },
+      { sku: "A", name: "Zapato", disponibilidad: 5 },
+      { sku: "C", name: "Abrigo", disponibilidad: 0 },
     ]);
-    // Con existencia primero; después por nombre; el código desempata.
+    // Con disponibilidad primero (3-dic-2026); después por nombre; el código desempata.
     expect(ordenados.map((p) => p.sku)).toEqual(["A", "C", "B"]);
   });
 

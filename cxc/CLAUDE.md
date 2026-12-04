@@ -174,7 +174,7 @@ Las reglas VIGENTES, en una o dos líneas cada una. 🔴 **Este archivo tiene qu
 
 > 📄 Mediciones, citas de Daniel, candados, mutaciones y las reglas de PANTALLA: el postmortem › «Lo que decía CLAUDE.md hasta el 22-sep-2026». Léelo antes de tocar una pantalla suya.
 
-- 4 marcas: Reebok (`active_shoes`) · Joybees (`joystep`) · Tommy (`fashion_shoes`) · Calvin (`vistana`). **Joybees es espejo exacto de Reebok.**
+- 4 marcas: Reebok (`active_shoes`) · Joybees (`joystep`) · Tommy (`fashion_shoes`) · Calvin (`vistana`). **Joybees es espejo exacto de Reebok.** 🔴 **Solo `disponibilidad`, con tope (409) y al abrir se actualiza** (3-dic-2026, `disponibilidad-2026-12.ts`).
 - Roles (`catalogo/roles.ts`): `CATALOGO_ROLES` = ver · `CATALOGO_ADMIN_ROLES` (admin + secretaria) = administrar · `PEDIDO_ROLES` (admin · secretaria · vendedor) = pedir.
 - 🔴 **VER ≠ PEDIR**: bodega y `gerente_boston` ven en **solo lectura**. De `PEDIDO_ROLES` salen los `createRoles` de las 4 marcas (Reebok suma su `cliente` legacy), el checkout, `send-order` y `COMPROBANTES_EDITAR_ROLES`.
 - 🔴 **El cliente se elige, nunca viene puesto**: el servidor responde **422** si un pedido interno sale sin cliente. El mostrador es `TCKCTA` y hay que tocarlo.
@@ -360,7 +360,7 @@ Las reglas VIGENTES, en una o dos líneas cada una. 🔴 **Este archivo tiene qu
 - ⚠️ El resumen «Switch estuvo caído… sin impacto» NO va a Telegram, con candado.
 - 🔴 **El aviso «no se puede leer el reloj» solo cuenta DÍAS HÁBILES (11-nov-2026, `VIGIA_SOLO_DIAS_HABILES`)**: suena si hoy es hábil del reloj y hubo ≥ 1 día hábil COMPLETO sin leer (Boston L-V, Multifashion L-S, sin domingos ni `asistencia_feriados`); feriados leídos fallan ABIERTO a las 24 h; `false` = las 24 h. 📄 Postmortem › «El reloj y los feriados».
 - 🔴 **Infraestructura (7 y 8-oct-2026)**: las funciones corren en **Oregón** (`"regions": ["pdx1"]`, junto a la base) · **toda llamada a Switch sale con `cache: "no-store"`** (candado `switch-fetch-sin-cache`) · el chequeo de tipos corre en **«pruebas»**, no en el build de Vercel · las facturas del día se traen **cada hora** de 6:50 a 18:00 de Panamá (13 entradas). 📄 Postmortem › «Estado al 9-oct-2026».
-- 🔴 **DOS relojes de cron (16-nov-2026)**: `vercel.json` (80 de 100) y **pg_cron en Supabase** para lo que corre varias veces al día — hoy las 15 de `switch-sync tipo=facturas` (`fg-switch-sync-facturas-<hhmm>`, migraciones `20270118130000` · `20270118130100`, Bearer desde Vault `cron_secret`, mismos minutos UTC). El registro las conserva con `origen: "pg_cron"`; candado registro ↔ (`vercel.json` ∪ migración), nunca en los dos. 📄 [docs/crons.md](docs/crons.md) y postmortem › «Crons en pg_cron».
+- 🔴 **DOS relojes de cron (16-nov-2026)**: `vercel.json` (66 de 100) y **pg_cron en Supabase** — facturas ×15 (`20270118130100`) y catálogos 6 al día (`20270217120000`); Bearer de Vault, `origen: "pg_cron"`; candado registro ↔ (`vercel.json` ∪ migración), nunca en los dos. 📄 [docs/crons.md](docs/crons.md) y postmortem › «Crons en pg_cron».
 
 - 📄 **El lector de facturas avisa por Telegram (11-sep-2026)**: tres causas y nada más, un solo punto de llamada a Anthropic (`src/lib/ia/anthropic.ts`); verbatim en el postmortem › «Lo que decía CLAUDE.md hasta el 8-oct-2026».
 
@@ -531,7 +531,7 @@ Las reglas VIGENTES, en una o dos líneas cada una. 🔴 **Este archivo tiene qu
 
 ## Crons (vercel.json)
 
-🗓️ **La tabla completa (93 entradas, con horarios UTC y el porqué de cada hueco) vive en [docs/crons.md](docs/crons.md)** (movida desde aquí el 14-sep-2026). Las reglas que no cambian:
+🗓️ **La tabla completa (66 + 39 de pg_cron, con horarios UTC y el porqué de cada hueco) vive en [docs/crons.md](docs/crons.md)** (movida desde aquí el 14-sep-2026). Las reglas que no cambian:
 - **Una entrada de cron = una ocurrencia al día.** Para frecuencia sub-diaria se agregan entradas separadas del mismo path, NUNCA una lista de horas (`0 15,19,23 * * *`). Biyección `vercel.json` ↔ registro de código, candado `cron-registro.test.ts`. Límite Vercel Pro: 100 cron jobs/proyecto.
 - Crons que tocan la **MISMA empresa** en Switch van **≥ 15 min** separados (`SEPARACION_MINIMA_MIN`): Switch admite un solo token válido por USUARIO. Los de login web, de madrugada de Panamá.
 - Tres crons no diarios: `catalogos-fotos-resumen` (lunes 13:30), `reclamos-viejos` (lunes 14:00) y `grupo-resumen-mensual` (día 1, 13:00). Dos semanales que tocan Switch: `sync-clientes-boston` (domingos 07:10) y `estado-cuenta-semanal` (lunes 10:50 y 11:20).

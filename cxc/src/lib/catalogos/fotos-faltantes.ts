@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { compararCodigos } from "./orden-codigo";
+import { SOLO_DISPONIBILIDAD_2026_12 } from "@/lib/ui/disponibilidad-2026-12";
 
 /** Máximo de códigos listados en los mensajes de Telegram; el resto se agrupa
  *  como "y N más". */
@@ -38,6 +39,8 @@ export function tieneFotoProducto(p: { image_url: string | null }): boolean {
 }
 
 function disponibleDe(p: ProductoFotoInfo): number {
+  // 3-dic-2026: solo disponibilidad; `stock` es existencia.
+  if (SOLO_DISPONIBILIDAD_2026_12) return p.disponibilidad ?? 0;
   return p.disponibilidad ?? p.stock ?? 0;
 }
 

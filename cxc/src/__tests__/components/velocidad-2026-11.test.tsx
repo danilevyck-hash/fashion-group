@@ -329,7 +329,9 @@ describe("catálogo público con los productos desde el servidor", () => {
     expect(screen.queryByText("FW0FW02")).toBeNull(); // sin disponibilidad, igual que antes
     const servidor = { codigos: ["FW0FW01", "FW0FW03"].map((c) => !!screen.queryByText(c)), precios: precios() };
     expect(servidor).toEqual(pedido);
-    expect(fetchSpy2.mock.calls.some((c) => String((c as unknown[])[0]).includes("/public"))).toBe(false);
+    // El catálogo no se vuelve a pedir; el aviso del catálogo vivo
+    // (`/public/refrescar`, 3-dic-2026) sí sale, y es otra cosa.
+    expect(fetchSpy2.mock.calls.some((c) => String((c as unknown[])[0]).endsWith("/public"))).toBe(false);
   });
 
   it("la regla del paquete es una sola", () => {

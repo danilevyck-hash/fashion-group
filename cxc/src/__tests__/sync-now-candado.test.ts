@@ -87,14 +87,12 @@ describe("proximoCronParaEmpresa — espejo de vercel.json", () => {
     expect(p?.horaPanama).toBe("11:10");
   });
 
-  it("active_shoes a las 14:30 UTC → reebok-catalogo 14:40", () => {
-    // El catálogo de Reebok se mudó a la ventana de uso de Panamá el 13-ago-2026
-    // (14:40/17:10/19:50/22:05 UTC). Antes este caso era 11:55 → 12:10; a esa
-    // hora ahora lo que viene es la reconciliación de las 14:00.
+  it("active_shoes a las 14:30 UTC → reebok-catalogo 14:39", () => {
+    // 3-dic-2026: 6 pases por pg_cron (14:39/16:28/17:45/19:34/20:03/21:59 UTC).
     const p = proximoCronParaEmpresa("active_shoes", new Date("2026-07-23T14:30:00Z"));
     expect(p?.cron).toBe("reebok-catalogo");
-    expect(p?.hhmmUtc).toBe("1440");
-    expect(p?.enMinutos).toBe(10);
+    expect(p?.hhmmUtc).toBe("1439");
+    expect(p?.enMinutos).toBe(9);
   });
 
   it("american_classic tarde en la noche cruza al 00:15 del día siguiente", () => {

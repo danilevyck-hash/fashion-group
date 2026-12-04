@@ -58,6 +58,16 @@ import { columnasImposibles, campoSkip, fmtMonto } from "./monto-guard";
 import { calibrarUmbral, avisarMontosImposibles } from "./monto-guard-io";
 import { logCronError } from "@/lib/cron-telemetry";
 import { esVisibleEnCatalogo } from "@/lib/catalogos/visibilidad";
+import { SOLO_DISPONIBILIDAD_2026_12 } from "@/lib/ui/disponibilidad-2026-12";
+
+/**
+ * Lo que va a `inventory.quantity` (Reebok, talla «UNICA»). Desde el 3-dic-2026
+ * es la DISPONIBILIDAD: es lo único que se vende (`SOLO_DISPONIBILIDAD_2026_12`).
+ * Con el interruptor apagado, la existencia de antes.
+ */
+export function cantidadInventario(existencia: number, disponibilidad: number): number {
+  return SOLO_DISPONIBILIDAD_2026_12 ? disponibilidad : existencia;
+}
 import { invalidarCatalogoPublico } from "@/lib/catalogo/cache";
 import { enParalelo } from "./en-paralelo";
 import { leerTodoPaginado } from "@/lib/supabase-paginado";
@@ -829,7 +839,7 @@ export async function syncCatalogo(
             // compute Micro.
             if (inventoryTable) {
               const { error: invErr } = await db.from(inventoryTable).upsert(
-                { product_id: p.id, size: "UNICA", quantity: existencia },
+                { product_id: p.id, size: "UNICA", quantity: cantidadInventario(existencia, disponibilidad) },
                 { onConflict: "product_id,size" },
               );
               if (invErr) throw new Error(`upsert ${inventoryTable} product=${p.id}: ${invErr.message}`);
@@ -867,7 +877,7 @@ export async function syncCatalogo(
             if (insErr) throw new Error(`insert ${productsTable} sku=${art.codigo}: ${insErr.message}`);
             if (np?.id && inventoryTable) {
               const { error: invErr } = await db.from(inventoryTable).upsert(
-                { product_id: np.id, size: "UNICA", quantity: existencia },
+                { product_id: np.id, size: "UNICA", quantity: cantidadInventario(existencia, disponibilidad) },
                 { onConflict: "product_id,size" },
               );
               if (invErr) throw new Error(`upsert ${inventoryTable} product=${np.id}: ${invErr.message}`);

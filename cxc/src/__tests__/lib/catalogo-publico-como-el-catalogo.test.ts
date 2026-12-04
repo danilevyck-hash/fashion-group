@@ -327,15 +327,14 @@ describe("🔴 6. la existencia física no sale del servidor", () => {
     expect(COLUMNAS_QUE_NO_VIAJAN).toEqual(["existencia", "stock"]);
   });
 
-  it("el respaldo a existencia ocurre en el SERVIDOR — y no manda el número", () => {
-    // Sin `disponibilidad` (el sync todavía no la escribió) el producto NO se
-    // esconde: cae a existencia. Pero afuera sale un solo número.
+  it("🔴 sin disponibilidad sale 0 — ni existencia ni inventario (3-dic-2026)", () => {
+    // `SOLO_DISPONIBILIDAD_2026_12`: el respaldo a existencia se retiró. Afuera
+    // sigue saliendo un solo número, y nunca la existencia.
     const fila = filaPublica({ id: "p2", existencia: 12 });
-    expect(fila.disponibilidad).toBe(12);
+    expect(fila.disponibilidad).toBe(0);
     expect(fila).not.toHaveProperty("existencia");
-    // Y en Reebok el respaldo es la suma del inventario por talla.
     const conInventario = filaPublica({ id: "p3" }, 7);
-    expect(conInventario.disponibilidad).toBe(7);
+    expect(conInventario.disponibilidad).toBe(0);
   });
 
   it("nunca sale un número negativo ni un null", () => {

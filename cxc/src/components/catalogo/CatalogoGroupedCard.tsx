@@ -13,6 +13,7 @@ import CatalogoStockLine from "./CatalogoStockLine";
 import { CATALOGO_ORDEN_CELULAR } from "@/lib/catalogo/orden-celular";
 import { supabaseThumb, estadoAlMontar } from "@/lib/image-thumb";
 import { disponibleVendible } from "@/lib/catalogos/disponible";
+import { enElTope, textoQuedan, topeDeProducto } from "@/lib/catalogo/tope-disponible";
 import { fmtPrecio } from "@/lib/catalogo/precio";
 import VisorFoto from "./VisorFoto";
 import { TECLADO_ENTERO } from "@/lib/ui/iphone-2026-11";
@@ -383,6 +384,9 @@ export default function CatalogoGroupedCard({
                 // vender aunque la bodega tenga cajas. Antes leía
                 // `v.product.stock`, que es el espejo de existencia.
                 const agotado = disponibleVendible(v.product) === 0;
+                // 🔴 Tope = la disponibilidad en bultos completos (`TOPE_DISPONIBLE_2026_12`).
+                const tope = topeDeProducto(v.product, BULTO_SIZE, false);
+                const lleno = enElTope(qty, tope);
                 const buttonLabel = isSingleVariant
                   ? (agotado ? "Agotado" : "Agregar")
                   : (agotado ? `${v.genderLabel} — Agotado` : `Agregar ${v.genderLabel}`);
@@ -426,12 +430,17 @@ export default function CatalogoGroupedCard({
                         <span className={t.qtyUnit}>{qty === 1 ? "bulto" : "bultos"}</span>
                       </button>
                       <button
-                        onClick={() => setQty(v.product.id, v.product, qty + 1)}
-                        className={`w-11 h-11 shrink-0 flex items-center justify-center ${t.qtyBtn} text-xl font-medium rounded-lg transition`}
+                        onClick={() => { if (!lleno) setQty(v.product.id, v.product, qty + 1); }}
+                        disabled={lleno}
+                        aria-label={lleno && tope != null ? textoQuedan(tope) : undefined}
+                        className={`w-11 h-11 shrink-0 flex items-center justify-center ${t.qtyBtn} text-xl font-medium rounded-lg transition disabled:opacity-30`}
                       >
                         +
                       </button>
                     </div>
+                    {lleno && tope != null && (
+                      <p data-quedan className="mt-1 text-center text-xs text-amber-700 tabular-nums">{textoQuedan(tope)}</p>
+                    )}
                   </div>
                 ) : (
                   <button
@@ -458,6 +467,10 @@ export default function CatalogoGroupedCard({
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100]" onClick={() => setQtyInputFor(null)}>
           <div className={`bg-white rounded-xl p-5 w-56 shadow-2xl ${cabe(PANEL_CABE, "")}`} onClick={e => e.stopPropagation()}>
             <p className="text-sm text-gray-600 mb-3">Cantidad de bultos</p>
+            {(() => {
+              const tope = topeDeProducto(qtyInputFor.product, BULTO_SIZE, false);
+              return tope != null ? <p data-quedan className="mb-3 text-xs text-amber-700 tabular-nums">{textoQuedan(tope)}</p> : null;
+            })()}
             <input {...TECLADO_ENTERO}
               type="number" min={0} autoFocus value={qtyInputVal}
               onChange={e => setQtyInputVal(e.target.value)}

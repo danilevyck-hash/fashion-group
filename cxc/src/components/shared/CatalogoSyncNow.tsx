@@ -37,6 +37,8 @@ interface CatalogoSyncNowProps {
   className?: string;
   /** Omitida = celular hasta `md` y computadora desde `md`. */
   forma?: "celular" | "computadora";
+  /** La hora del catálogo vivo (3-dic-2026): se muestra la más nueva de las dos. */
+  vivo?: string | null;
 }
 
 const MODULO_POR_CATALOGO = {
@@ -46,7 +48,7 @@ const MODULO_POR_CATALOGO = {
   calvin: "catalogo-calvin",
 } as const;
 
-export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma }: CatalogoSyncNowProps) {
+export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma, vivo }: CatalogoSyncNowProps) {
   const modulo = MODULO_POR_CATALOGO[catalogo];
   const [visible, setVisible] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
@@ -116,7 +118,7 @@ export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma 
       <LineaDeFrescura
         forma={forma}
         className={className}
-        actualizado={lastSync}
+        actualizado={masNueva(lastSync, vivo ?? null)}
         onActualizar={disparar}
         actualizando={running}
         // Reebok es el sync más pesado (~3 min): se dice mientras corre.
@@ -135,4 +137,11 @@ export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma 
       )}
     </>
   );
+}
+
+/** La más nueva de dos horas ISO (cualquiera puede faltar). */
+function masNueva(a: string | null, b: string | null): string | null {
+  if (!a) return b;
+  if (!b) return a;
+  return Date.parse(b) > Date.parse(a) ? b : a;
 }

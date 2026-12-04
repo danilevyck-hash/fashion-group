@@ -64,6 +64,8 @@ const CORE_MARCA = [
   "products/variantes/firmar",
   "products/variantes/manifiesto",
   "public",
+  // Catálogo vivo (3-dic-2026): al abrir trae la disponibilidad, con freno.
+  "public/refrescar",
   "send-order",
   "sync-status",
   "upload",

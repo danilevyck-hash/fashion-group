@@ -252,7 +252,7 @@ describe("PATCH /vendedores-switch", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, vendedorSwitchId: 9, nombre: "Beto Ruiz" });
 
-    const upd = args(calvinDb, "calvin_orders", "update")[0][0] as Record<string, unknown>;
+    const upd = calvinDb.chainsFor("calvin_orders").flatMap((c) => (c._calls?.update as unknown[][]) ?? [])[0][0] as Record<string, unknown>; // la 1.ª lectura es la del tope
     expect(upd.vendedor_switch_id).toBe(9);
     // El nombre visible del pedido acompaña al vendedor: dejarlo con el viejo
     // sería una pantalla mintiendo sobre a nombre de quién va.
@@ -354,6 +354,8 @@ const checkoutReq = (extra: Record<string, unknown> = {}) =>
 function pedidoCreado() {
   calvinDb.queueRpc({ data: { order_id: OID, order_number: "CK-001", already_created: false } });
   calvinDb.queue("calvin_orders", { data: null, error: null });
+  // El tope (3-dic-2026) vuelve a leer la disponibilidad: que alcance.
+  calvinDb.queue("calvin_products", { data: [{ id: P1, category: "underwear", disponibilidad: 1000 }] });
 }
 
 describe("POST /checkout — el vendedor", () => {
@@ -373,7 +375,7 @@ describe("POST /checkout — el vendedor", () => {
     const res = await checkoutPost(checkoutReq({ vendedor_id: 9 }));
     expect(res.status).toBe(200);
     expect(enviarPedidoSwitch.mock.calls[0][0]).toMatchObject({ vendedorId: 9, vendedorNombre: "Beto Ruiz" });
-    const upd = args(calvinDb, "calvin_orders", "update")[0][0] as Record<string, unknown>;
+    const upd = calvinDb.chainsFor("calvin_orders").flatMap((c) => (c._calls?.update as unknown[][]) ?? [])[0][0] as Record<string, unknown>; // la 1.ª lectura es la del tope
     expect(upd.vendedor_switch_id).toBe(9);
     const rpc = calvinDb.rpc.mock.calls[0][1] as Record<string, unknown>;
     expect(rpc.p_vendor_name).toBe("Beto Ruiz");

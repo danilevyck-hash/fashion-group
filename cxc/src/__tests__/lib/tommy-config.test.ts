@@ -200,25 +200,23 @@ describe("MARCA_THEME.tommy — theme completo y coherente", () => {
 });
 
 describe("registro del cron tommy-catalogo en todos los sitios", () => {
-  it("vercel.json: 4 slots (14:30, 17:00, 19:40 y 21:55 UTC)", () => {
-    // 13-ago-2026: los pases se mudaron DENTRO de la ventana de uso de Panamá
-    // (9:30 a.m. - 4:55 p.m. para Tommy) y pasaron de 2 a 4.
+  it("pg_cron: 6 jobs (14:35 · 16:24 · 17:45 · 19:30 · 19:59 · 21:55 UTC) y ninguno en vercel.json", () => {
+    // 3-dic-2026 (Daniel: «Si»): de 4 a 6 pases y de vercel.json a pg_cron
+    // (`20270217120000_crons_catalogos_a_pg_cron.sql`).
     const vercel = JSON.parse(
       readFileSync(path.join(process.cwd(), "vercel.json"), "utf8"),
     ) as { crons: { path: string; schedule: string }[] };
-    const tommy = vercel.crons.filter((c) => c.path === "/api/cron/tommy-catalogo");
-    expect(tommy.map((c) => c.schedule).sort()).toEqual([
-      "0 17 * * *",
-      "30 14 * * *",
-      "40 19 * * *",
-      "55 21 * * *",
-    ]);
+    expect(vercel.crons.filter((c) => c.path === "/api/cron/tommy-catalogo")).toEqual([]);
+    const sql = readFileSync(path.join(process.cwd(), "supabase/migrations/20270217120000_crons_catalogos_a_pg_cron.sql"), "utf8");
+    const jobs = [...sql.matchAll(/'fg-tommy-catalogo-(\d{4})'/g)].map((m) => m[1]);
+    expect(jobs.sort()).toEqual(["1435", "1624", "1745", "1930", "1959", "2155"]);
   });
 
-  it("SWITCH_CRON_ENTRADAS: 1430, 1700, 1940 y 2155 sobre fashion_shoes", () => {
+  it("SWITCH_CRON_ENTRADAS: 6 sobre fashion_shoes, por pg_cron", () => {
     const entradas = SWITCH_CRON_ENTRADAS.filter((e) => e.cron === "tommy-catalogo");
-    expect(entradas.map((e) => e.hhmmUtc).sort()).toEqual(["1430", "1700", "1940", "2155"]);
+    expect(entradas.map((e) => e.hhmmUtc).sort()).toEqual(["1435", "1624", "1745", "1930", "1959", "2155"]);
     for (const e of entradas) expect(e.empresas).toEqual(["fashion_shoes"]);
+    for (const e of entradas) expect(e.origen).toBe("pg_cron");
   });
 
   it("recuperación colateral desde las 15 UTC + vigilancia estricta en health", () => {

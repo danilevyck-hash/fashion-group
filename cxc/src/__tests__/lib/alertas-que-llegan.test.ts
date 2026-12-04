@@ -255,7 +255,8 @@ describe("2) la regla 2 — un aviso por avería, no uno por día", () => {
     expect(corridasPorDiaDelPar("american_classic", "facturas")).toBe(16);
     expect(corridasPorDiaDelPar("vistana", "estadocuenta")).toBe(3);
     expect(corridasPorDiaDelPar("vistana", "utilidad")).toBe(1);
-    expect(corridasPorDiaDelPar("fashion_shoes", "catalogo_tommy")).toBe(4);
+    // 3-dic-2026: 6 pases al día → el catálogo pasa a pedir 3 fallos seguidos.
+    expect(corridasPorDiaDelPar("fashion_shoes", "catalogo_tommy")).toBe(6);
     // Boston: el bloque `all` NO le corre el estadocuenta (su cartera viene del
     // reporte web) → solo boston-cartera.
     expect(corridasPorDiaDelPar("confecciones_boston", "estadocuenta")).toBe(1);

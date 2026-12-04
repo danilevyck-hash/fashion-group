@@ -25,7 +25,7 @@ import { fmt } from "@/lib/format";
 import { VIDRIO } from "@/lib/ui/vidrio";
 import { usePublicarAltoBarraFija } from "@/lib/navegacion/useBarraFijaAbajo";
 import { NOTA_COTIZACION, type DocumentoSwitch } from "@/lib/catalogo/documento-switch";
-import { menosApagado, type LineaEnPantalla } from "./LineasPedidoEditables";
+import { AvisoQuedan, masApagado, menosApagado, type LineaEnPantalla } from "./LineasPedidoEditables";
 
 interface Props {
   lineas: LineaEnPantalla[];
@@ -134,13 +134,14 @@ export default function ConfirmarPedidoAgrupado(p: Props) {
                 <div className="ml-auto flex items-center rounded-lg bg-gray-100">
                   <button type="button" onClick={() => { if (!menosApagado(l.quantity)) p.onQty(l.product_id, l.quantity - 1); }} disabled={menosApagado(l.quantity)} aria-label="Menos" className="h-11 w-11 text-lg leading-none disabled:opacity-30">−</button>
                   <span className="min-w-[4.5rem] text-center text-sm tabular-nums">{l.quantity} {l.quantity === 1 ? "bulto" : "bultos"}</span>
-                  <button type="button" onClick={() => p.onQty(l.product_id, l.quantity + 1)} aria-label="Más" className="h-11 w-11 text-lg leading-none">+</button>
+                  <button type="button" onClick={() => { if (!masApagado(l)) p.onQty(l.product_id, l.quantity + 1); }} disabled={masApagado(l)} aria-label="Más" className="h-11 w-11 text-lg leading-none disabled:opacity-30">+</button>
                 </div>
                 <button type="button" onClick={() => p.onQty(l.product_id, 0)} aria-label="Quitar" title="Quitar"
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-gray-400 hover:text-red-600 transition">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
                 </button>
               </div>
+              <AvisoQuedan linea={l} />
             </div>
           ))}
         </div>

@@ -1,0 +1,167 @@
+// La parte con red del catálogo vivo (ver `catalogo-vivo.ts`, que es la regla).
+// Lee el estado, decide, y —en segundo plano— trae SOLO la disponibilidad.
+
+import { supabaseServer } from "@/lib/supabase-server";
+import { MARCAS_CONFIG } from "@/lib/catalogo/marcas";
+import { leerTodoPaginado } from "@/lib/supabase-paginado";
+import { enParalelo } from "@/lib/switch-api/en-paralelo";
+import { createSwitchClient, logoutSwitchSessions } from "@/lib/switch-api/client";
+import { cutoffAtascado } from "@/lib/switch-api/sync-log";
+import { leerPausaSwitch } from "@/lib/switch-api/pausa-io";
+import { recordCronHeartbeat } from "@/lib/cron-telemetry";
+import { invalidarCatalogoPublico } from "@/lib/catalogo/cache";
+import { cantidadInventario } from "@/lib/switch-api/sync-catalogo";
+import {
+  decidir,
+  marcaIntento,
+  marcaOk,
+  ultimaActualizacion,
+  type Decision,
+  type EstadoLeido,
+  type MarcaViva,
+} from "./catalogo-vivo";
+
+/** Las mismas 8 llamadas a la vez que el sync completo (`STOCK_CONCURRENCIA`). */
+const CONCURRENCIA = 8;
+
+export async function leerEstadoVivo(marca: MarcaViva): Promise<EstadoLeido> {
+  const cfg = MARCAS_CONFIG[marca];
+  const [hb, exito, corriendo] = await Promise.all([
+    supabaseServer
+      .from("cron_heartbeats")
+      .select("cron_name, last_success_at")
+      .in("cron_name", [marcaIntento(marca), marcaOk(marca)]),
+    supabaseServer
+      .from("switch_sync_log")
+      .select("finished_at")
+      .eq("empresa_key", cfg.empresaKey)
+      .eq("sync_type", cfg.syncType)
+      .eq("status", "success")
+      .order("finished_at", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle(),
+    supabaseServer
+      .from("switch_sync_log")
+      .select("sync_type")
+      .eq("empresa_key", cfg.empresaKey)
+      .eq("sync_type", cfg.syncType)
+      .eq("status", "running")
+      .gte("started_at", cutoffAtascado())
+      .limit(10),
+  ]);
+  const filas = (hb.data ?? []) as { cron_name: string; last_success_at: string | null }[];
+  const de = (n: string) => filas.find((f) => f.cron_name === n)?.last_success_at ?? null;
+  const tipos = ((corriendo.data ?? []) as { sync_type: string }[]).map((f) => f.sync_type);
+  return {
+    syncCompleto: (exito.data as { finished_at: string | null } | null)?.finished_at ?? null,
+    // Si no se pudo leer, se trata como en curso: ante la duda, no se duplica.
+    syncCompletoCorriendo: !!corriendo.error || tipos.includes(cfg.syncType),
+    intento: de(marcaIntento(marca)),
+    ok: de(marcaOk(marca)),
+  };
+}
+
+export interface RespuestaVivo {
+  estado: Decision | "apagado";
+  /** «Actualizado hace X». */
+  lastSync: string | null;
+}
+
+/**
+ * Lee, decide y, si toca, deja el intento anotado y devuelve la tarea que trae
+ * la disponibilidad (quien llama la entrega a `waitUntil`).
+ */
+export async function abrirCatalogoVivo(
+  marca: MarcaViva,
+  opts: { soloEstado?: boolean } = {},
+): Promise<{ respuesta: RespuestaVivo; tarea: (() => Promise<void>) | null }> {
+  const [estado, pausa] = await Promise.all([leerEstadoVivo(marca), leerPausaSwitch().catch(() => null)]);
+  const lastSync = ultimaActualizacion(estado);
+  const decision = decidir(estado, { pausa: !!pausa });
+  if (decision !== "disparar" || opts.soloEstado) {
+    // Un sondeo nunca dispara: solo dice cómo va.
+    return { respuesta: { estado: decision === "disparar" ? "reciente" : decision, lastSync }, tarea: null };
+  }
+  // El intento se anota ANTES de entrar a Switch: es el freno de los demás.
+  // ponytail: dos aperturas en el mismo instante pueden pasar las dos; la 2.ª
+  // comparte el login (`loginEnVuelo`) y solo repite lecturas. Un candado en la
+  // base, si algún día se ve.
+  await recordCronHeartbeat(marcaIntento(marca));
+  return { respuesta: { estado: "en_curso", lastSync }, tarea: () => refrescarDisponibilidad(marca) };
+}
+
+/**
+ * Trae de Switch SOLO la disponibilidad de los productos ACTIVOS de la marca y
+ * escribe donde cambió. Nunca lanza.
+ */
+export async function refrescarDisponibilidad(marca: MarcaViva): Promise<void> {
+  const cfg = MARCAS_CONFIG[marca];
+  try {
+    // Segunda mirada justo antes de entrar: si arrancó el sync completo de la
+    // marca mientras tanto, él ya trae la disponibilidad.
+    const ahora = await leerEstadoVivo(marca);
+    if (ahora.syncCompletoCorriendo) return;
+
+    const db = await cfg.db();
+    const productos = await leerTodoPaginado<{ id: string; sku: string | null; disponibilidad: number | null }>(
+      `${cfg.productsTable} (catálogo vivo)`,
+      (pedirCount, desde, hasta) =>
+        db
+          .from(cfg.productsTable)
+          .select("id, sku, disponibilidad", pedirCount ? { count: "exact" } : {})
+          .eq("active", true)
+          .order("id", { ascending: true })
+          .range(desde, hasta),
+    );
+    const skus = [...new Set(productos.map((p) => String(p.sku ?? "").trim()).filter(Boolean))];
+    if (skus.length === 0) return;
+
+    // El `articulo_id` de Switch ya está en la base: no hace falta barrer `/lista`.
+    const idPorCodigo = new Map<string, number>();
+    for (let i = 0; i < skus.length; i += 200) {
+      const { data, error } = await supabaseServer
+        .from("switch_articulo_info")
+        .select("codigo, articulo_id")
+        .eq("empresa_key", cfg.empresaKey)
+        .in("codigo", skus.slice(i, i + 200));
+      if (error) throw new Error(`switch_articulo_info: ${error.message}`);
+      for (const r of (data ?? []) as { codigo: string; articulo_id: number | null }[]) {
+        if (r.articulo_id != null) idPorCodigo.set(String(r.codigo), Number(r.articulo_id));
+      }
+    }
+
+    const client = createSwitchClient(cfg.empresaKey);
+    const conId = productos.filter((p) => idPorCodigo.has(String(p.sku ?? "").trim()));
+    // Read-all-then-write, como el sync: si UNA llamada falla, no se escribe nada.
+    const leidos = await enParalelo(conId, CONCURRENCIA, async (p) => {
+      const sd = await client.getStock(idPorCodigo.get(String(p.sku).trim())!);
+      const filas = sd?.stock ?? [];
+      return {
+        disponibilidad: Math.trunc(filas.reduce((s, r) => s + (Number(r.disponible) || 0), 0)),
+        existencia: Math.trunc(filas.reduce((s, r) => s + (Number(r.saldo) || 0), 0)),
+      };
+    });
+
+    for (let i = 0; i < conId.length; i++) {
+      const p = conId[i];
+      const { disponibilidad, existencia } = leidos[i];
+      if (p.disponibilidad === disponibilidad) continue;
+      const { error } = await db.from(cfg.productsTable).update({ disponibilidad }).eq("id", p.id);
+      if (error) throw new Error(`update ${cfg.productsTable}: ${error.message}`);
+      if (marca === "reebok") {
+        const { error: invErr } = await db.from("inventory").upsert(
+          { product_id: p.id, size: "UNICA", quantity: cantidadInventario(existencia, disponibilidad) },
+          { onConflict: "product_id,size" },
+        );
+        if (invErr) throw new Error(`upsert inventory: ${invErr.message}`);
+      }
+    }
+    await recordCronHeartbeat(marcaOk(marca));
+    invalidarCatalogoPublico(marca);
+  } catch (e) {
+    // Sin Telegram: el cron de 4 al día sigue siendo el que avisa si Switch falla.
+    console.error(`[catalogo-vivo ${marca}] no se pudo traer la disponibilidad: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    await logoutSwitchSessions([cfg.empresaKey]).catch(() => {});
+  }
+}

@@ -9,6 +9,11 @@
 //   2. keep_visible / badge "proximamente" → visible aunque existencia = 0.
 //   3. Si no, visible solo con existencia (saldo físico) >= 1.
 //
+// ⚠️ 3-dic-2026 (`SOLO_DISPONIBILIDAD_2026_12`): esto decide la FILA (`active`)
+// y se queda por existencia a propósito — no se borra ni se desactiva nada en
+// la base. Lo que se VE y se VENDE lo decide la disponibilidad al leer
+// (`disponibleVendible`, `estaALaVenta`): con disponibilidad 0 no se ofrece.
+//
 // Módulo puro (sin imports) — testeable sin supabase.
 // ─────────────────────────────────────────────────────────────────────────────
 

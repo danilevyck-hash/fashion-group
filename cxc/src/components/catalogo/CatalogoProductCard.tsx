@@ -16,6 +16,7 @@ import { CATALOGO_ORDEN_CELULAR } from "@/lib/catalogo/orden-celular";
 import { supabaseThumb, estadoAlMontar } from "@/lib/image-thumb";
 import { fmtPrecio } from "@/lib/catalogo/precio";
 import VisorFoto from "./VisorFoto";
+import { enElTope, limitarAlTope, textoQuedan, topeDeProducto } from "@/lib/catalogo/tope-disponible";
 import { TECLADO_ENTERO } from "@/lib/ui/iphone-2026-11";
 import { cabe, PANEL_CABE } from "@/lib/ui/modal-cabe-2026-11";
 
@@ -78,12 +79,15 @@ export default function CatalogoProductCard({
   function openQtyInput() { setQtyInputVal(String(qty)); setShowQtyInput(true); }
   function submitQtyInput() {
     const n = parseInt(qtyInputVal);
-    if (!isNaN(n) && n >= 0) setQty(n);
+    if (!isNaN(n) && n >= 0) setQty(limitarAlTope(n, tope));
     setShowQtyInput(false);
   }
 
   const inOrder = qty > 0;
   const bultoSize = theme.bulto(product.category, product.bulto_pzas);
+  // 🔴 Tope = la disponibilidad en bultos completos (`TOPE_DISPONIBLE_2026_12`).
+  const tope = topeDeProducto(product, bultoSize, isPreOrder);
+  const lleno = enElTope(qty, tope);
 
   return (
     <>
@@ -344,19 +348,24 @@ export default function CatalogoProductCard({
                     subió a h-11 el 6-sep-2026 y la tarjeta crece, que es lo que
                     Daniel aprobó (ver el bloque de arriba). */}
                 <button
-                  onClick={() => setQty(qty + 1)}
-                  className={`w-11 h-11 shrink-0 flex items-center justify-center ${t.qtyBtn} text-xl font-medium rounded-lg transition`}
+                  onClick={() => { if (!lleno) setQty(qty + 1); }}
+                  disabled={lleno}
+                  aria-label={lleno && tope != null ? textoQuedan(tope) : undefined}
+                  className={`w-11 h-11 shrink-0 flex items-center justify-center ${t.qtyBtn} text-xl font-medium rounded-lg transition disabled:opacity-30`}
                 >
                   +
                 </button>
               </div>
+              {lleno && tope != null && (
+                <p data-quedan className="mt-1 text-center text-xs text-amber-700 tabular-nums">{textoQuedan(tope)}</p>
+              )}
             </div>
           ) : (
             <button
-              onClick={() => { if (!disabled) setQty(1); }}
-              disabled={disabled}
+              onClick={() => { if (!disabled && tope !== 0) setQty(1); }}
+              disabled={disabled || tope === 0}
               className={`w-full mt-1.5 py-[9px] rounded-lg text-sm leading-5 font-semibold transition min-h-[44px] ${
-                disabled
+                disabled || tope === 0
                   ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                   : isPreOrder
                     ? "bg-amber-500 text-white hover:bg-amber-600 active:scale-[0.97]"
@@ -374,6 +383,7 @@ export default function CatalogoProductCard({
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100]" onClick={() => setShowQtyInput(false)}>
           <div className={`bg-white rounded-xl p-5 w-56 shadow-2xl ${cabe(PANEL_CABE, "")}`} onClick={e => e.stopPropagation()}>
             <p className="text-sm text-gray-600 mb-3">Cantidad de bultos</p>
+            {tope != null && <p data-quedan className="mb-3 text-xs text-amber-700 tabular-nums">{textoQuedan(tope)}</p>}
             <input {...TECLADO_ENTERO}
               type="number" min={0} autoFocus value={qtyInputVal}
               onChange={e => setQtyInputVal(e.target.value)}
