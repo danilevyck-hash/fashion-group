@@ -48,6 +48,21 @@ export const DISPONIBILIDAD_POR_LISTA_2026_12 = true;
  */
 export const CATALOGO_VIVO_SE_NOTA_2026_12 = true;
 export const TOPE_CATALOGO_VIVO_MS = 90_000;
-/** Cada cuánto se pregunta cómo va (el trabajo tarda 2–6 s). */
-export const SONDEO_CATALOGO_VIVO_MS = 3_000;
+/** Cada cuánto se pregunta cómo va (cuando otra pestaña ya la disparó). */
+export const SONDEO_CATALOGO_VIVO_MS = 1_000;
+
+/**
+ * F · MÁS RÁPIDO (4-dic-2026). Medido en vivo en producción (latidos
+ * `catalogo-vivo*`, 08:43 UTC): el trabajo tardaba Reebok 22,6 s y Calvin 41,4 s
+ * en segundo plano (`waitUntil`), más hasta 3 s de sondeo. Ahora:
+ *   · `/refrescar` ESPERA a que termine (tope `ESPERA_CATALOGO_VIVO_MS`) y
+ *     contesta «listo» con la hora nueva: la pantalla relee en el acto.
+ *   · la lista general va de a `PAGINAS_VIVO_A_LA_VEZ` páginas (medido Reebok
+ *     de noche: 6 → 17,2 s, 12 → 5,5 s). `/stock` se queda de a 8: de a 20 NO
+ *     acelera (Calvin 7,7 → 7,5 s; Reebok 9,4 → 32,8 s, Switch frena).
+ * `false` = en segundo plano y sondeo, como antes.
+ */
+export const CATALOGO_VIVO_ESPERA_2026_12 = true;
+export const ESPERA_CATALOGO_VIVO_MS = 60_000;
+export const PAGINAS_VIVO_A_LA_VEZ = 12;
 export const MARCAS_POR_LISTA: readonly string[] = ["tommy", "reebok", "joybees"];

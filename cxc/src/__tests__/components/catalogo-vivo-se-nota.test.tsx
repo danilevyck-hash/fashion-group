@@ -39,10 +39,10 @@ function respuestas(...rs: { estado: string; lastSync: string | null }[]) {
 }
 
 describe("interruptor y tope", () => {
-  it("prendido, tope de 90 s, se pregunta cada 3 s", () => {
+  it("prendido, tope de 90 s, se pregunta cada 1 s", () => {
     expect(CATALOGO_VIVO_SE_NOTA_2026_12).toBe(true);
     expect(TOPE_CATALOGO_VIVO_MS).toBe(90_000);
-    expect(SONDEO_CATALOGO_VIVO_MS).toBe(3_000);
+    expect(SONDEO_CATALOGO_VIVO_MS).toBe(1_000);
   });
 });
 

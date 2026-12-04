@@ -9,7 +9,11 @@
 // Lo que trae de Switch corre en segundo plano (`waitUntil`).
 
 import { NextRequest, NextResponse } from "next/server";
-import { CATALOGO_VIVO_2026_12 } from "@/lib/ui/disponibilidad-2026-12";
+import {
+  CATALOGO_VIVO_2026_12,
+  CATALOGO_VIVO_ESPERA_2026_12,
+  ESPERA_CATALOGO_VIVO_MS,
+} from "@/lib/ui/disponibilidad-2026-12";
 import { MARCAS_VIVAS, permitidoPorIp, type MarcaViva } from "@/lib/catalogo/catalogo-vivo";
 import { abrirCatalogoVivo } from "@/lib/catalogo/catalogo-vivo-io";
 import { invalidarCatalogoPublico } from "@/lib/catalogo/cache";
@@ -35,8 +39,30 @@ export async function POST(req: NextRequest, { params }: { params: { marca: stri
   const marca = params.marca as MarcaViva;
   const soloEstado = req.nextUrl.searchParams.get("solo") === "estado";
   try {
-    const { respuesta, tarea } = await abrirCatalogoVivo(marca, { soloEstado });
-    if (tarea) {
+    const abierto = await abrirCatalogoVivo(marca, { soloEstado });
+    let respuesta = abierto.respuesta;
+    const tarea = abierto.tarea;
+    if (tarea && CATALOGO_VIVO_ESPERA_2026_12) {
+      // 4-dic-2026: se espera aquí (tope 60 s) y se contesta con la hora nueva:
+      // la pantalla relee en el acto, sin segundo plano ni sondeo.
+      const t0 = Date.now();
+      const p = tarea();
+      const termino = await Promise.race([
+        p.then(() => true),
+        new Promise<boolean>((r) => setTimeout(() => r(false), ESPERA_CATALOGO_VIVO_MS)),
+      ]);
+      if (!termino) {
+        // Pasó el tope: sigue en segundo plano y la pantalla pregunta.
+        if (!entregarAWaitUntil(p)) await p;
+      } else {
+        const fin = (await abrirCatalogoVivo(marca, { soloEstado: true })).respuesta;
+        respuesta = {
+          estado: fin.estado === "fallo" ? "fallo" : fin.estado === "en_curso" ? "en_curso" : "listo",
+          lastSync: fin.lastSync,
+          ms: Date.now() - t0,
+        };
+      }
+    } else if (tarea) {
       const p = tarea();
       // Sin `waitUntil` (local, pruebas) se espera aquí: nunca se deja colgando.
       if (!entregarAWaitUntil(p)) await p;
