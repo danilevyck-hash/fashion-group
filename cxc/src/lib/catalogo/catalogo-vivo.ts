@@ -15,9 +15,12 @@
 //     escribe SOLO `disponibilidad` donde cambió (Reebok: también su fila de
 //     `inventory`). Precio, nombre, fotos, `active` y productos nuevos los sigue
 //     poniendo el cron.
-//   ⚠️ No se usa el `disponible` de `/lista`: medido contra la base el
-//     3-dic-2026 NO es el de `/stock` (FW0FW09696GUG: `/stock` 492, `/lista`
-//     504 = la existencia).
+//   · Tommy, Reebok y Joybees (`DISPONIBILIDAD_POR_LISTA_2026_12`): una sola
+//     barrida de `/apiarticulos/lista` de su empresa. Medido contra `/stock`
+//     en la misma ventana el 3-dic-2026, TODOS los activos: 365/365 · 220/220
+//     · 81/81 iguales (la nota anterior, «504 = la existencia», comparaba la
+//     lista contra la BASE, no contra `/stock`). Calvin sigue por artículo: la
+//     lista de Vistana no filtra por marca y son 181 páginas.
 //
 // Freno: si la marca se actualizó (o se empezó a actualizar) hace menos de
 // `FRENO_CATALOGO_VIVO_MIN`, abrir no dispara nada; si hay un sync del catálogo

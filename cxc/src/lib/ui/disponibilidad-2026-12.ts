@@ -23,3 +23,17 @@ export const CATALOGO_VIVO_2026_12 = true;
 
 /** Si el catálogo de la marca se actualizó (o empezó a actualizarse) hace menos que esto, abrirlo no dispara nada. */
 export const FRENO_CATALOGO_VIVO_MIN = 2;
+
+/**
+ * D · LA LISTA GENERAL (3-dic-2026, Daniel: «Si»). Al abrir, la disponibilidad
+ * de estas marcas sale de `/apiarticulos/lista` (páginas de 50) en vez de un
+ * `/stock` por artículo. Medido el 3-dic-2026, todos los activos, misma
+ * ventana: cuadra 81/81 Joybees · 365/365 Tommy · 220/220 Reebok (y 176/176
+ * Calvin); Tommy 31 s → 10 s, Reebok 32 s → 10 s, Joybees 6 s → 1 s.
+ * Calvin NO: su empresa (Vistana) son 9.027 artículos / 181 páginas (16–30 s)
+ * y la lista no filtra por marca (`marcaId` y `proveedorId` se ignoran;
+ * `rubroId` es el género y deja afuera la mitad), mientras sus 176 `/stock`
+ * tardan ~3 s. `false` = todas por artículo.
+ */
+export const DISPONIBILIDAD_POR_LISTA_2026_12 = true;
+export const MARCAS_POR_LISTA: readonly string[] = ["tommy", "reebok", "joybees"];
