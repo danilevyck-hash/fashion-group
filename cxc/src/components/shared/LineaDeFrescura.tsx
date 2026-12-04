@@ -32,6 +32,9 @@ import { sinBostonParaPersonas, TEXTO_HORARIO_BOSTON } from "@/lib/switch-api/bo
 
 type Forma = "celular" | "computadora";
 
+/** Cuando la última actualización falló: corto, y el toque dice «Reintentar». */
+export const TEXTO_FALLO = "No se pudo actualizar";
+
 interface Comun {
   forma?: Forma;
   className?: string;
@@ -44,6 +47,8 @@ interface Comun {
   soloHora?: boolean;
   /** Celular con «hace N min» en vez de la hora (vivo-05: la línea del resumen en la computadora). */
   conHace?: boolean;
+  /** La última actualización falló: dice «No se pudo actualizar · Reintentar» (3-dic-2026). */
+  fallo?: boolean;
 }
 
 type Fuente =
@@ -118,8 +123,8 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
   }
 
   const cuando = iso ? (forma === "celular" && !props.conHace ? horaDeFrescura(iso, ahora) : haceCuantoFrescura(iso, ahora)) : null;
-  const texto = cuando ? `Actualizado ${cuando}` : null;
-  const accion = props.accion ?? "Actualizar";
+  const texto = props.fallo ? TEXTO_FALLO : cuando ? `Actualizado ${cuando}` : null;
+  const accion = props.fallo ? "Reintentar" : props.accion ?? "Actualizar";
   const ocupado = props.ocupado ?? TEXTO_ACTUALIZANDO;
 
   // Lo que dice el toque, en reposo y mientras corre.
@@ -127,11 +132,11 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
     forma === "celular" && props.soloHora ? (
       <span className="inline-flex items-center gap-1 whitespace-nowrap text-[13px]">
         <span aria-label={accion} className="text-blue-600"><Giro girando={corriendo} /></span>
-        <span className="tabular-nums text-gray-500">{corriendo ? "…" : cuando ?? ""}</span>
+        <span className="tabular-nums text-gray-500">{corriendo ? "…" : props.fallo ? accion : cuando ?? ""}</span>
       </span>
     ) : forma === "celular" ? (
       <>
-        <span className="text-gray-500">{corriendo ? `${ocupado}${progreso}` : texto ?? accion}</span>
+        <span className="text-gray-500">{corriendo ? `${ocupado}${progreso}` : props.fallo ? `${TEXTO_FALLO} · ${accion}` : texto ?? accion}</span>
         {GIRO_GRANDE ? (
           <span aria-label={accion} className="text-blue-600"><Giro girando={corriendo} grande /></span>
         ) : (

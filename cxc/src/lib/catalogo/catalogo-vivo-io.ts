@@ -198,8 +198,14 @@ export async function refrescarDisponibilidad(marca: MarcaViva): Promise<void> {
     if (skus.length === 0) return;
 
     const client = createSwitchClient(cfg.empresaKey);
+    // 🩸 3-dic-2026: si la lista se corta (p. ej. 401 «TOKEN INVALIDO» porque otro
+    // entró con el mismo usuario y el cliente ya agotó sus re-entradas), no se
+    // escribe nada de ella y se cae a la consulta por artículo.
     const { conId, leidos } = usaListaGeneral(marca)
-      ? await leerPorLista(client, cfg.empresaKey, productos)
+      ? await leerPorLista(client, cfg.empresaKey, productos).catch((e) => {
+          console.warn(`[catalogo-vivo ${marca}] lista general falló, por artículo: ${e instanceof Error ? e.message : String(e)}`);
+          return leerPorStock(client, cfg.empresaKey, productos, skus);
+        })
       : await leerPorStock(client, cfg.empresaKey, productos, skus);
 
     for (let i = 0; i < conId.length; i++) {
