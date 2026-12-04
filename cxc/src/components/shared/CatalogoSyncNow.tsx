@@ -53,6 +53,8 @@ export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma,
   const [visible, setVisible] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  /** La última actualización falló: la línea lo dice hasta el próximo intento (3-dic-2026). */
+  const [fallo, setFallo] = useState(false);
   const [toast, setToast] = useState<{ msg: string; error: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -97,17 +99,22 @@ export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma,
   const disparar = async () => {
     if (running) return;
     setRunning(true);
+    setFallo(false);
     try {
       // syncConEnganche absorbe el 409 running (sync corriendo YA): el botón
       // queda en "Actualizando…" y se resuelve solo cuando el sync terminó.
-      const r = await syncConEnganche({ modulo });
+      // 🩸 3-dic-2026: nunca gira para siempre — pasado el tope, cuenta como falla.
+      const r = await conTope(syncConEnganche({ modulo }), TOPE_ACTUALIZAR_MS);
       if (r.tipo === "ok") {
         showToast(r.resumen ? `Catálogo actualizado. ${r.resumen}` : "Catálogo actualizado", false);
         await fetchStatus();
         await onSuccess?.();
       } else {
-        showToast(r.mensaje, true);
+        // Sin el texto técnico de Switch: la línea dice «No se pudo actualizar · Reintentar».
+        setFallo(true);
       }
+    } catch {
+      setFallo(true);
     } finally {
       setRunning(false);
     }
@@ -121,6 +128,7 @@ export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma,
         actualizado={masNueva(lastSync, vivo ?? null)}
         onActualizar={disparar}
         actualizando={running}
+        fallo={fallo && !running}
         // Reebok es el sync más pesado (~3 min): se dice mientras corre.
         ocupado={catalogo === "reebok" ? "Actualizando… (~3 min)" : undefined}
       />
@@ -137,6 +145,17 @@ export default function CatalogoSyncNow({ catalogo, onSuccess, className, forma,
       )}
     </>
   );
+}
+
+/** Más que el tope del enganche (12 min) y que una corrida de Tommy: si pasa, no va a contestar. */
+export const TOPE_ACTUALIZAR_MS = 14 * 60_000;
+
+/** La promesa, o una falla si pasa el tope. */
+export function conTope<T>(p: Promise<T>, ms: number): Promise<T | { tipo: "error"; mensaje: string }> {
+  return Promise.race([
+    p,
+    new Promise<{ tipo: "error"; mensaje: string }>((r) => setTimeout(() => r({ tipo: "error", mensaje: "tope" }), ms)),
+  ]);
 }
 
 /** La más nueva de dos horas ISO (cualquiera puede faltar). */
