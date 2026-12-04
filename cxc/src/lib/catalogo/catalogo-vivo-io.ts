@@ -16,6 +16,7 @@ import { cerrarSesionWeb, fetchExistenciaInventario, loginSwitchWeb, type WebSes
 import { entregarAWaitUntil } from "@/lib/catalogo/envio-en-segundo-plano";
 import {
   DISPONIBILIDAD_POR_LISTA_2026_12,
+  DISPONIBILIDAD_CON_LAS_CORRIDAS_2026_12,
   DISPONIBILIDAD_POR_REPORTE_2026_12,
   LOGIN_PANEL_RAPIDO_2026_12,
   SESION_PANEL_VIVA_MS,
@@ -31,6 +32,7 @@ import {
   marcaFallo,
   marcaIntento,
   marcaOk,
+  MARCAS_VIVAS,
   ultimaActualizacion,
   type Decision,
   type EstadoLeido,
@@ -158,7 +160,7 @@ async function guardarFases(empresaKey: string, marca: MarcaViva, inicio: number
  */
 export async function abrirCatalogoVivo(
   marca: MarcaViva,
-  opts: { soloEstado?: boolean } = {},
+  opts: { soloEstado?: boolean } & OpcionesRefresco = {},
 ): Promise<{ respuesta: RespuestaVivo; tarea: (() => Promise<Fases>) | null }> {
   const [estado, pausa] = await Promise.all([
     leerEstadoVivo(marca),
@@ -184,7 +186,7 @@ export async function abrirCatalogoVivo(
     // Sin la marca del intento no hay freno para los demás: no se dispara.
     return { respuesta: { estado: "fallo", lastSync }, tarea: null };
   }
-  return { respuesta: { estado: "en_curso", lastSync }, tarea: () => refrescarDisponibilidad(marca) };
+  return { respuesta: { estado: "en_curso", lastSync }, tarea: () => refrescarDisponibilidad(marca, opts) };
 }
 
 /**
@@ -346,10 +348,24 @@ async function leerPorStock(
  * Trae de Switch SOLO la disponibilidad de los productos ACTIVOS de la marca y
  * escribe donde cambió. Nunca lanza.
  */
-export async function refrescarDisponibilidad(marca: MarcaViva): Promise<Fases> {
+/**
+ * Cómo se refresca (4-dic-2026):
+ *  · `soloApi`: solo el API (lista o `/stock`), NUNCA el panel web. Lo usan las
+ *    corridas de fondo: misma sesión del API, ningún login al panel.
+ *  · `sinSalir`: no cierra la sesión del API — la cierra la corrida que la abrió
+ *    (facturas, Pedidos), que todavía puede estar usándola.
+ *  · `origen`: quién la pidió, para las fases (`apertura` si no se dice).
+ */
+export interface OpcionesRefresco {
+  soloApi?: boolean;
+  sinSalir?: boolean;
+  origen?: string;
+}
+
+export async function refrescarDisponibilidad(marca: MarcaViva, opts: OpcionesRefresco = {}): Promise<Fases> {
   const cfg = MARCAS_CONFIG[marca];
   const inicio = Date.now();
-  const f: Fases = {};
+  const f: Fases = { origen: opts.origen ?? "apertura" };
   let ok = false;
   let error: string | undefined;
   try {
@@ -400,7 +416,7 @@ export async function refrescarDisponibilidad(marca: MarcaViva): Promise<Fases> 
       });
     };
     let leido;
-    if (usaReporte(marca)) {
+    if (usaReporte(marca) && !opts.soloApi) {
       f.camino = "reporte";
       leido = await leerPorReporte(client, cfg.empresaKey, productos, MARCAS_POR_REPORTE[marca], f).catch((e) => {
         console.warn(`[catalogo-vivo ${marca}] reporte de inventario falló, camino de antes: ${e instanceof Error ? e.message : String(e)}`);
@@ -444,10 +460,43 @@ export async function refrescarDisponibilidad(marca: MarcaViva): Promise<Fases> 
     return f;
   } finally {
     // Salir del API no le cambia nada a la pantalla: va en segundo plano si se puede.
-    const salir = logoutSwitchSessions([cfg.empresaKey]).catch(() => {});
-    if (!entregarAWaitUntil(salir)) await medir(f, "logout", () => salir);
+    if (!opts.sinSalir) {
+      const salir = logoutSwitchSessions([cfg.empresaKey]).catch(() => {});
+      if (!entregarAWaitUntil(salir)) await medir(f, "logout", () => salir);
+    }
+    f.resultado = ok ? "ok" : "fallo";
     f.total = Date.now() - inicio;
     console.log(`[catalogo-vivo ${marca}] fases ${JSON.stringify(f)}`);
     await guardarFases(cfg.empresaKey, marca, inicio, ok, f, error);
   }
+}
+
+/**
+ * La disponibilidad de las marcas de estas empresas, al final de una corrida que
+ * YA entró a ellas (facturas, Pedidos) — `DISPONIBILIDAD_CON_LAS_CORRIDAS_2026_12`.
+ * Misma decisión que al abrir (pausa, sync completo corriendo, dato < 15 min),
+ * solo API y sin cerrar la sesión de quien llama. NUNCA lanza: lo que falle se
+ * anota en sus fases y la corrida sigue como si nada.
+ */
+export async function refrescarDisponibilidadDeEmpresas(
+  empresas: readonly string[],
+  origen: string,
+): Promise<{ marca: MarcaViva; estado: string; ms?: number }[]> {
+  if (!DISPONIBILIDAD_CON_LAS_CORRIDAS_2026_12) return [];
+  const salida: { marca: MarcaViva; estado: string; ms?: number }[] = [];
+  for (const marca of MARCAS_VIVAS) {
+    if (!empresas.includes(MARCAS_CONFIG[marca].empresaKey)) continue;
+    try {
+      const { respuesta, tarea } = await abrirCatalogoVivo(marca, { soloApi: true, sinSalir: true, origen });
+      if (!tarea) {
+        salida.push({ marca, estado: respuesta.estado });
+        continue;
+      }
+      const f = await tarea();
+      salida.push({ marca, estado: String(f.resultado ?? "ok"), ms: Number(f.total) || undefined });
+    } catch (e) {
+      salida.push({ marca, estado: `error: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}` });
+    }
+  }
+  return salida;
 }

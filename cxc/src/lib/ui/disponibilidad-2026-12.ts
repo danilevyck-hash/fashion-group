@@ -120,4 +120,22 @@ export const LOGIN_PANEL_RAPIDO_2026_12 = true;
  * se dispara nada. Solo una fila «running» de verdad dice «en curso».
  */
 export const TOPE_ESTADO_VIVO_MS = 4_000;
+
+/**
+ * J · LA DISPONIBILIDAD SE REFRESCA SOLA (4-dic-2026, Daniel: «sí», opción a).
+ * En vivo Switch contesta lento (un GET simple, 9,7 s): esperarlo al abrir no
+ * baja de 8 s. Teoría del aeropuerto: el dato ya está fresco cuando alguien abre.
+ *   · `DISPONIBILIDAD_CON_LAS_CORRIDAS_2026_12`: al final de las corridas que YA
+ *     entran a esa empresa — facturas (cada hora) y Pedidos — con la MISMA
+ *     sesión del API (sin abrir el panel, sin cerrar la sesión: la cierra la
+ *     corrida). Un fallo no toca las facturas ni Pedidos, ni su latido.
+ *   · Huecos libres en pg_cron (`catalogo-vivo-<marca>`, ≥15 min de todo cron de
+ *     la misma empresa): solo cabían 3–5 por marca entre 8 a. m. y 6 p. m.
+ *   · `DISPONIBILIDAD_DATO_FRESCO_MIN`: al abrir (y en esas corridas) solo se le
+ *     pregunta a Switch si lo guardado tiene más de 15 min. «En curso» sigue
+ *     siendo `FRENO_CATALOGO_VIVO_MIN` (2 min): un intento muerto no frena 15.
+ * `false` = solo al abrir, como antes.
+ */
+export const DISPONIBILIDAD_CON_LAS_CORRIDAS_2026_12 = true;
+export const DISPONIBILIDAD_DATO_FRESCO_MIN = 15;
 export const SESION_PANEL_VIVA_MS = 4 * 60_000;

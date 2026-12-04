@@ -35,7 +35,11 @@
 // Ventas › Clientes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { FRENO_CATALOGO_VIVO_MIN } from "@/lib/ui/disponibilidad-2026-12";
+import {
+  DISPONIBILIDAD_CON_LAS_CORRIDAS_2026_12,
+  DISPONIBILIDAD_DATO_FRESCO_MIN,
+  FRENO_CATALOGO_VIVO_MIN,
+} from "@/lib/ui/disponibilidad-2026-12";
 
 export type MarcaViva = "reebok" | "joybees" | "tommy" | "calvin";
 
@@ -98,11 +102,18 @@ export function ultimaActualizacion(e: Pick<EstadoLeido, "syncCompleto" | "ok">)
  *   · actualizado (o intentado) hace < freno → «reciente».
  *   · si no → «disparar».
  */
-export function decidir(e: EstadoLeido, opts: { pausa: boolean; ahora?: number; frenoMin?: number }): Decision {
+export function decidir(
+  e: EstadoLeido,
+  opts: { pausa: boolean; ahora?: number; frenoMin?: number; frescoMin?: number },
+): Decision {
   if (opts.pausa) return "pausa";
   if (e.syncCompletoCorriendo) return "en_curso";
   const ahora = opts.ahora ?? Date.now();
   const freno = (opts.frenoMin ?? FRENO_CATALOGO_VIVO_MIN) * 60_000;
+  // 4-dic-2026: el DATO vale `DISPONIBILIDAD_DATO_FRESCO_MIN` (15); el intento, `freno` (2).
+  const fresco = opts.frescoMin != null
+    ? opts.frescoMin * 60_000
+    : DISPONIBILIDAD_CON_LAS_CORRIDAS_2026_12 ? DISPONIBILIDAD_DATO_FRESCO_MIN * 60_000 : freno;
   const t = (iso: string | null) => (iso ? Date.parse(iso) : NaN);
   const intento = t(e.intento);
   const ok = t(e.ok);
@@ -110,11 +121,9 @@ export function decidir(e: EstadoLeido, opts: { pausa: boolean; ahora?: number; 
   const fallido = intentoFallido(e);
   const intentoVivo = !fallido && !Number.isNaN(intento) && ahora - intento < freno;
   if (intentoVivo && (Number.isNaN(ok) || ok < intento)) return "en_curso";
-  const ultima = Math.max(
-    ...[t(e.syncCompleto), ok, fallido ? NaN : intento].filter((x) => !Number.isNaN(x)),
-    -Infinity,
-  );
-  if (ahora - ultima < freno) return "reciente";
+  const dato = Math.max(...[t(e.syncCompleto), ok].filter((x) => !Number.isNaN(x)), -Infinity);
+  if (ahora - dato < fresco) return "reciente";
+  if (intentoVivo) return "reciente";
   return "disparar";
 }
 
