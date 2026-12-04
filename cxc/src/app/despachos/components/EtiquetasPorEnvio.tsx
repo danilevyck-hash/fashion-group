@@ -104,7 +104,7 @@ import {
   useFormatoEtiquetas,
 } from "./etiquetas-ui";
 import { Aviso } from "@/components/ui/Aviso";
-import { bultosParaElCampo, conBultosDelRespaldo, llenarBultosVacios, type BultosDelPedido } from "@/lib/guias/bultos-del-respaldo";
+import { bultosDeLaLista, bultosParaElCampo, conBultosDelRespaldo, llenarUnaVez, type BultosDelPedido } from "@/lib/guias/bultos-del-respaldo";
 import { EnLaBarra, useHayBarraCelular } from "@/components/celular/BarraDeControles";
 import { GUIAS_LISTA_APPLE_2026_10, resumenDeEnvios } from "@/lib/guias/lista-apple-2026-10";
 import { diaPanama } from "@/lib/guias/pendientes-aviso";
@@ -609,14 +609,29 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
   const bultosHallados = useRef(new Map<string, BultosDelPedido>());
   const facturasRef = useRef<Factura[] | null>(null);
   facturasRef.current = facturas;
-  /** Pone los bultos del respaldo en la lista y en el campo vacío (lo escrito no se pisa). */
+  /** Las facturas cuyo campo «Bultos» ya se llenó solo: se llenan UNA vez. */
+  const yaLlenadas = useRef(new Set<string>());
+  /** Lecturas del pedido en el panel que siguen en camino («Buscando bultos del pedido…»). */
+  const [pidiendo, setPidiendo] = useState(0);
+  const pedir = useCallback(async (empresa: string, ids: readonly number[]) => {
+    if (ids.length === 0) return;
+    setPidiendo((n) => n + 1);
+    try { await pedirPedidos(pedidosHallados.current, empresa, ids, bultosHallados.current); }
+    finally { setPidiendo((n) => n - 1); }
+  }, []);
+  /**
+   * Pone los bultos del pedido en el campo vacío de lo marcado (lo escrito no se
+   * pisa): los del respaldo y —🔴 4-dic-2026— también los que YA traía la lista.
+   */
   const aplicarBultos = useCallback(() => {
-    if (!facturasRef.current || bultosHallados.current.size === 0) return;
+    if (!facturasRef.current) return;
     const r = conBultosDelRespaldo(facturasRef.current, bultosHallados.current);
-    if (r.nuevas.size === 0) return;
-    facturasRef.current = r.facturas;
-    setFacturas(r.facturas);
-    setMarcadas((m) => llenarBultosVacios(m, r.nuevas));
+    if (r.nuevas.size > 0) {
+      facturasRef.current = r.facturas;
+      setFacturas(r.facturas);
+    }
+    const nuevas = bultosDeLaLista(r.facturas);
+    if (nuevas.size > 0) setMarcadas((m) => llenarUnaVez(m, nuevas, yaLlenadas.current));
   }, []);
   const cola = useRef<Promise<void>>(Promise.resolve());
   /** Toda lectura del panel va en fila: dos logins a la vez se botan uno al otro. */
@@ -677,20 +692,21 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
       }
       const sinLeer = [...idsSinPedidoLeido(lista)];
       if (sinLeer.length > 0) {
-        enCola(() => Promise.all(sinLeer.map(([emp, ids]) => pedirPedidos(pedidosHallados.current, emp, ids.filter((id) => !pedidosHallados.current.has(`${emp}|${id}`)), bultosHallados.current))).then(() => undefined))
+        enCola(() => Promise.all(sinLeer.map(([emp, ids]) => pedir(emp, ids.filter((id) => !pedidosHallados.current.has(`${emp}|${id}`))))).then(() => undefined))
           .then(aplicarBultos);
       }
       // Lo que el respaldo ya trajo no se pierde al releer la lista.
       const conLoHallado = conBultosDelRespaldo(lista, bultosHallados.current).facturas;
       facturasRef.current = conLoHallado;
       setFacturas(conLoHallado);
+      aplicarBultos();
       setHasta(d.hasta ?? null);
     } catch {
       if (!silencioso) { setFacturas(null); setSinLista(true); }
     } finally {
       if (!silencioso) setCargando(false);
     }
-  }, [enCola, aplicarBultos]);
+  }, [enCola, aplicarBultos, pedir]);
 
   useEffect(() => {
     if (cliente?.codigo) void cargarFacturas(cliente.codigo);
@@ -798,7 +814,7 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
     // pidiendo en segundo plano —dos logins seguidos se botan uno al otro—.
     const t = setTimeout(async () => {
       setBuscandoPedido(true);
-      await enCola(() => pedirPedidos(pedidosHallados.current, empresaElegida, faltan(), bultosHallados.current));
+      await enCola(() => pedir(empresaElegida, faltan()));
       aplicarBultos();
       if (vigente) { setBuscandoPedido(false); setPedidosVistos((n) => n + 1); }
     }, 700);
@@ -1276,6 +1292,16 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
                                       />
                                       {rango && rango.hasta >= rango.desde && (
                                         <div className="mt-1 text-xs tabular-nums text-gray-500">Bultos {textoRango(rango)}</div>
+                                      )}
+                                      {/* 🔴 4-dic-2026: mientras se lee el pedido en Switch, el campo no queda mudo. */}
+                                      {m.bultos === "" && f.pedidoBultos == null && f.switch_factura_id != null && (
+                                        !pedidosHallados.current.has(`${f.empresa_key}|${f.switch_factura_id}`) ? (
+                                          (pidiendo > 0 || buscandoPedido) && (
+                                            <div data-buscando-bultos aria-live="polite" className="mt-1 max-w-[220px] text-xs text-gray-400">Buscando bultos del pedido…</div>
+                                          )
+                                        ) : pedidoDeLaFactura(f) ? (
+                                          <div data-pedido-sin-bultos className="mt-1 max-w-[220px] text-xs text-gray-500">Bodega no anotó bultos en el pedido</div>
+                                        ) : null
                                       )}
                                       {f.pedidoBultos != null && f.bultosDeEtiqueta ? (
                                         <div data-bultos-del-pedido className="mt-1 max-w-[220px] text-xs text-gray-500">

@@ -165,6 +165,38 @@ describe("Facturados: si bodega anotó los bultos, se ven aunque la factura no t
   });
 });
 
+describe("Etiquetas › Nuevo envío: los bultos del pedido llenan el campo desde el primer segundo", () => {
+  // Caso real (3-dic-2026): Fashion Shoes 11-000002703, pedido 16-000002271 Preparado con 18 bultos
+  // (facturada 11:07, pedido leído 11:11, etiquetada 11:12). Marcada desde «o N.° de factura», que no
+  // trae bultos: el campo nacía vacío y la lista que llegaba con los 18 ya no lo llenaba.
+  const F = { empresa_key: "fashion_shoes", secuencial: "11-000002703", pedidoBultos: 18, pedidoFacturas: 1 };
+
+  it("la lista que llega con los bultos llena el campo vacío, una sola vez", async () => {
+    const { bultosDeLaLista, llenarUnaVez } = await import("@/lib/guias/bultos-del-respaldo");
+    const ya = new Set<string>();
+    const marcadas = [{ clave: "fashion_shoes-11-000002703", bultos: "", nota: "" }];
+    expect(llenarUnaVez(marcadas, bultosDeLaLista([F]), ya)[0].bultos).toBe("18");
+    // Lo escrito a mano manda…
+    expect(llenarUnaVez([{ ...marcadas[0], bultos: "20" }], bultosDeLaLista([F]), new Set())[0].bultos).toBe("20");
+    // …y si bodega lo borra, no vuelve a aparecer.
+    expect(llenarUnaVez(marcadas, bultosDeLaLista([F]), ya)[0].bultos).toBe("");
+  });
+
+  it("el pedido partido en varias facturas no pone número (la nota da el total)", async () => {
+    const { bultosDeLaLista } = await import("@/lib/guias/bultos-del-respaldo");
+    expect(bultosDeLaLista([{ ...F, pedidoFacturas: 2 }]).size).toBe(0);
+  });
+
+  it("la pantalla llena desde la lista, busca en Switch lo que falta y lo dice", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/app/despachos/components/EtiquetasPorEnvio.tsx", "utf8");
+    expect(src).toMatch(/setFacturas\(conLoHallado\);\s*aplicarBultos\(\);/);
+    expect(src).toMatch(/bultosDeLaLista\(r\.facturas\)/);
+    expect(src).toContain("Buscando bultos del pedido…");
+    expect(src).not.toMatch(/llenarBultosVacios\(/);
+  });
+});
+
 describe("«Actualizar» dice cuáles faltan", () => {
   it("«faltan Fashion Shoes y Vistana», no «(5/6)»", async () => {
     const { juntarConY } = await import("@/components/shared/LineaDeFrescura");
