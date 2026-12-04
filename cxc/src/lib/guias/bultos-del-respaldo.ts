@@ -56,6 +56,36 @@ export function conBultosDelRespaldo<F extends FacturaConBultos>(
   return { facturas: lista, nuevas };
 }
 
+/**
+ * 🔴 4-dic-2026 (Daniel: «el de bodega se pone a etiquetar y no le aparece la
+ * cantidad de bultos»). Lo que va al campo «Bultos» de cada factura que YA
+ * trae los bultos de su pedido en la lista (`facturas-cliente`). 🩸 Marcada
+ * desde «o N.° de factura» (que no trae bultos) o desde el buscador ANTES de
+ * que llegara la lista, el campo quedaba vacío para siempre: la lista sí los
+ * traía, pero solo el respaldo llenaba el campo, y esa factura ya no pasaba
+ * por el respaldo (su pedido ya estaba leído).
+ */
+export function bultosDeLaLista(facturas: ReadonlyArray<BultosDelPedido & { empresa_key: string; secuencial: string }>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const f of facturas) {
+    const b = bultosParaElCampo(f);
+    if (b) out.set(`${f.empresa_key}-${f.secuencial}`, b);
+  }
+  return out;
+}
+
+/** Como `llenarBultosVacios`, pero cada factura se llena UNA sola vez: si bodega borra el número, no vuelve. */
+export function llenarUnaVez<M extends { clave: string; bultos: string }>(
+  marcadas: readonly M[],
+  nuevas: ReadonlyMap<string, string>,
+  yaLlenadas: Set<string>,
+): M[] {
+  const pendientes = new Map([...nuevas].filter(([c]) => !yaLlenadas.has(c)));
+  const out = llenarBultosVacios(marcadas, pendientes);
+  out.forEach((m, i) => { if (m !== marcadas[i]) yaLlenadas.add(m.clave); });
+  return out;
+}
+
 /** Llena «Bultos» de lo marcado SOLO si está vacío: lo escrito a mano manda. */
 export function llenarBultosVacios<M extends { clave: string; bultos: string }>(
   marcadas: readonly M[],

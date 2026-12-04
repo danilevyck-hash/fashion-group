@@ -13,7 +13,6 @@ import { Toast, PullToRefresh } from "@/components/ui";
 import { useGuiasState } from "./components/useGuiasState";
 import { usePersistedScroll } from "@/lib/hooks/usePersistedState";
 import dynamic from "next/dynamic";
-import GuiasList from "./components/GuiasList";
 import AtarClienteModal from "./components/AtarClienteModal";
 import { GUIAS_ATAJOS_NUEVOS } from "@/lib/guias/atajos-facturas";
 import { CONFIG_GUIAS_ROLES } from "@/lib/guias/destinos-config";
@@ -30,7 +29,16 @@ import { aparatoDeQuienMira } from "@/lib/aparato";
 import { ATRAS_CIERRA_2026_11 } from "@/lib/ui/atras-cierra-2026-11";
 import { puedeMarcarPedidos, puedeRecibirPedidos, puedeVerPedidosBodega } from "@/lib/guias/pedidos-bodega";
 import { PEDIDOS_FLUJO_SIMPLE_2026_10 } from "@/lib/guias/pedidos-flujo-simple";
-import MuestrasView, { useMuestrasPorMandar } from "./components/MuestrasView";
+import { useMuestrasPorMandar } from "./components/useMuestrasPorMandar";
+import { DESPACHOS_RAPIDO_2026_12 } from "@/lib/ui/despachos-rapido-2026-12";
+// 🔴 `DESPACHOS_RAPIDO_2026_12` (4-dic-2026): la lista de guías y la pantalla de
+// Muestras se descargan al abrir su pestaña, no al entrar (el módulo abre en Pedidos).
+const GuiasList = dynamic(() => import("./components/GuiasList"), {
+  loading: () => <p className="px-4 py-6 text-sm text-gray-500">Cargando…</p>,
+});
+const MuestrasView = dynamic(() => import("./components/MuestrasView"), {
+  loading: () => <p className="px-4 py-6 text-sm text-gray-500">Cargando…</p>,
+});
 import { MUESTRAS_COMO_PEDIDOS_2026_11, abreEnMuestras } from "@/lib/guias/muestras";
 
 // LAZY, como los modos de Comisiones: bodega abre /guias todo el día desde el
@@ -279,8 +287,10 @@ export default function GuiasPage() {
   // a teclear. Se piden una sola vez y solo cuando hay sesión. Si falla, el
   // buscador del selector sigue funcionando igual — por eso no hay error visible.
   const [clientesTop, setClientesTop] = useState<ClienteHit[]>([]);
+  // 🔴 `DESPACHOS_RAPIDO_2026_12`: solo hacen falta en «Guías de despacho»; se piden al abrirla.
+  const quiereFrecuencias = authChecked && (!DESPACHOS_RAPIDO_2026_12 || vista === "guias");
   useEffect(() => {
-    if (!authChecked) return;
+    if (!quiereFrecuencias || clientesTop.length > 0) return;
     let cancel = false;
     fetch("/api/guias/frecuencias", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -289,17 +299,28 @@ export default function GuiasPage() {
       })
       .catch(() => { /* sin chips; el buscador sigue funcionando */ });
     return () => { cancel = true; };
-  }, [authChecked]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quiereFrecuencias]);
 
   useEffect(() => {
     if (authChecked) {
-      s.loadGuias();
+      if (!DESPACHOS_RAPIDO_2026_12) s.loadGuias();
       if (role === "bodega") s.setShowPending(false);
       const pendientesParam = new URLSearchParams(window.location.search).get("pendientes");
       if (pendientesParam === "1") s.setShowPending(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authChecked]);
+
+  // 🔴 `DESPACHOS_RAPIDO_2026_12`: la lista se lee la primera vez que se ve su
+  // pestaña. Al entrar, `vista` todavía no leyó la dirección: se pregunta a la
+  // dirección para no leer la lista cuando el módulo abre en Pedidos.
+  useEffect(() => {
+    if (!DESPACHOS_RAPIDO_2026_12 || !authChecked || vista !== "guias") return;
+    if ((vistaDeLaUrl() ?? "guias") !== "guias") return;
+    s.cargarSiFalta();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authChecked, vista]);
 
   // Al volver a la ventana: la lista de guías y el número de Muestras (las
   // pestañas Pedidos y Etiquetas se releen solas). Solo la BASE, nunca Switch.

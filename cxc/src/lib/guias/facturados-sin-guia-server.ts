@@ -3,7 +3,8 @@
 // Solo LEE. La regla pura vive en `facturados-sin-guia.ts`.
 
 import { supabaseServer } from "@/lib/supabase-server";
-import { leerTodoPaginado } from "@/lib/supabase-paginado";
+import { leerPaginadoEnTandas, leerTodoPaginado } from "@/lib/supabase-paginado";
+import { ACCIONES_QUE_EDITAN_GUIA, DESPACHOS_RAPIDO_2026_12, DIAS_GUIAS_RECIENTES } from "@/lib/ui/despachos-rapido-2026-12";
 import { hoyPanama } from "@/lib/fecha-panama";
 import { TIPO_FACTURA } from "@/lib/guias/atajos-facturas";
 import { entraEnFacturados, primerDiaDeFacturados, esCobroSuelto, estaEnGuia, indiceEnGuia } from "@/lib/guias/facturados-sin-guia";
@@ -59,8 +60,80 @@ interface FilaFactura {
 // La ventana sale de UN solo lugar (`primerDiaDeFacturados`): 5 días hábiles con el corte.
 const desdeIso = (dia: string) => new Date(`${dia}T00:00:00-05:00`).toISOString();
 
-export async function leerRenglonesVivos(): Promise<Array<{ empresa: string | null; facturas: string | null }>> {
-  const guias = await leerTodoPaginado<{ guia_items: Array<{ empresa: string | null; facturas: string | null; deleted: boolean | null }> | null }>(
+type GuiaConRenglones = { id?: string; guia_items: Array<{ empresa: string | null; facturas: string | null; deleted: boolean | null }> | null };
+// guia_items tiene su PROPIO `deleted`: filtrar solo la cabecera deja pasar renglones borrados.
+const renglonesVivosDe = (guias: readonly GuiaConRenglones[]) => guias.flatMap((g) => (g.guia_items ?? []).filter((it) => !it.deleted));
+
+/**
+ * Los renglones de las guías vivas que pueden llevar una factura de las
+ * ventanas de Facturados y de Nueva guía. 🔴 `DESPACHOS_RAPIDO_2026_12`: las
+ * guías CREADAS en los últimos `DIAS_GUIAS_RECIENTES` días más las que se
+ * EDITARON en esos días (bitácora `activity_logs`, `ACCIONES_QUE_EDITAN_GUIA`)
+ * —era toda la historia y crecía sin fin—. Si la bitácora no se puede leer,
+ * cae a toda la historia: ante la duda, la factura se da por guiada.
+ */
+export async function leerRenglonesVivos(ahora: number = Date.now()): Promise<Array<{ empresa: string | null; facturas: string | null }>> {
+  if (!DESPACHOS_RAPIDO_2026_12) return leerRenglonesDeTodaLaHistoria();
+  const desde = new Date(ahora - DIAS_GUIAS_RECIENTES * 86_400_000).toISOString();
+  const [recientes, editadas] = await Promise.all([
+    leerTodoPaginado<GuiaConRenglones>("guia_transporte (recientes)", (pedirCount, d, h) =>
+      supabaseServer
+        .from("guia_transporte")
+        .select("id, guia_items(empresa, facturas, deleted)", pedirCount ? { count: "exact" } : {})
+        .eq("deleted", false)
+        .gte("created_at", desde)
+        .order("id", { ascending: true })
+        .range(d, h),
+    ),
+    guiasEditadasDesde(desde),
+  ]);
+  if (editadas === null) return leerRenglonesDeTodaLaHistoria();
+  const ya = new Set(recientes.map((g) => g.id));
+  const faltan = editadas.filter((id) => !ya.has(id));
+  const viejas = await leerPaginadoEnTandas<GuiaConRenglones, string>("guia_transporte (editadas)", faltan, (tanda, pedirCount, d, h) =>
+    supabaseServer
+      .from("guia_transporte")
+      .select("id, guia_items(empresa, facturas, deleted)", pedirCount ? { count: "exact" } : {})
+      .eq("deleted", false)
+      .in("id", tanda)
+      .order("id", { ascending: true })
+      .range(d, h),
+  );
+  return renglonesVivosDe([...recientes, ...viejas]);
+}
+
+/** Ids de las guías cuyos renglones se tocaron desde `desde`; `null` = no se pudo leer la bitácora. */
+async function guiasEditadasDesde(desde: string): Promise<string[] | null> {
+  try {
+    const filas = await leerTodoPaginado<{ details: string | null }>("activity_logs (guías editadas)", (pedirCount, d, h) =>
+      supabaseServer
+        .from("activity_logs")
+        .select("id, details", pedirCount ? { count: "exact" } : {})
+        .eq("entity_type", "guias")
+        .in("action", [...ACCIONES_QUE_EDITAN_GUIA])
+        .gte("created_at", desde)
+        .order("id", { ascending: true })
+        .range(d, h),
+    );
+    const ids = new Set<string>();
+    for (const f of filas) {
+      try {
+        const id = (JSON.parse(f.details ?? "null") as { guiaId?: unknown } | null)?.guiaId;
+        if (typeof id === "string" && id) ids.add(id);
+      } catch {
+        /* un detalle ilegible no es una guía */
+      }
+    }
+    return [...ids];
+  } catch (e) {
+    console.error("[guias/facturados] bitácora de guías:", e instanceof Error ? e.message : String(e));
+    return null;
+  }
+}
+
+/** ANTES_DE_DESPACHOS_RAPIDO: toda la historia de guías; queda como red si la bitácora falla. */
+async function leerRenglonesDeTodaLaHistoria(): Promise<Array<{ empresa: string | null; facturas: string | null }>> {
+  const guias = await leerTodoPaginado<GuiaConRenglones>(
     "guia_transporte (facturados)",
     (pedirCount, desde, hasta) =>
       supabaseServer
@@ -70,8 +143,7 @@ export async function leerRenglonesVivos(): Promise<Array<{ empresa: string | nu
         .order("id", { ascending: true })
         .range(desde, hasta),
   );
-  // guia_items tiene su PROPIO `deleted`: filtrar solo la cabecera deja pasar renglones borrados.
-  return guias.flatMap((g) => (g.guia_items ?? []).filter((it) => !it.deleted));
+  return renglonesVivosDe(guias);
 }
 
 /** Las quitadas activas de la ventana (solo con `FACTURADOS_QUITAR_2026_11`). */
@@ -140,6 +212,8 @@ export async function leerFacturadosSinGuia(
   // El CÓDIGO del cliente sale del puente por ID, nunca del nombre.
   const ids = [...new Set(sinGuia.map((f) => f.cliente_switch_id).filter((x): x is number => x != null))];
   const secuenciales = [...new Set(sinGuia.map((f) => f.secuencial))];
+  // 🔴 `DESPACHOS_RAPIDO_2026_12`: los bultos del pedido van a la vez que clientes y etiquetas.
+  const delPedidoP = FACTURADOS_POR_CLIENTE_2026_11 && DESPACHOS_RAPIDO_2026_12 ? bultosDePedidos(empresas, sinGuia) : null;
   const [clientes, etiquetas] = await Promise.all([
     ids.length
       ? leerTodoPaginado<{ empresa_key: string; cliente_switch_id: number; codigo: string | null; nombre: string | null }>(
@@ -167,7 +241,7 @@ export async function leerFacturadosSinGuia(
           .range(desde, hasta),
     ),
   ]);
-  const delPedido = FACTURADOS_POR_CLIENTE_2026_11 ? await bultosDePedidos(empresas, sinGuia) : null;
+  const delPedido = delPedidoP ? await delPedidoP : FACTURADOS_POR_CLIENTE_2026_11 ? await bultosDePedidos(empresas, sinGuia) : null;
   const cliente = new Map(clientes.map((c) => [`${c.empresa_key}:${c.cliente_switch_id}`, c]));
   const bultos = new Map<string, number>();
   for (const e of etiquetas) {

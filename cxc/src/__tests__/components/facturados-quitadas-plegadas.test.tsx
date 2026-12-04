@@ -40,10 +40,12 @@ describe("«Ver quitadas» siempre plegado", () => {
     expect(src).not.toMatch(/localStorage|sessionStorage|useUrlState|usePersistedState|searchParams/);
   });
 
-  it("toda lectura pliega, salvo el relevo de cada 5 min", () => {
+  it("toda lectura pliega, salvo el relevo de cada 5 min y el avance por empresa", () => {
     const src = readFileSync(join(process.cwd(), "src/app/despachos/components/PedidosView.tsx"), "utf8");
     expect(src).toMatch(/if \(!sinPlegar\) setPlegarQuitadas/);
     expect(src).toMatch(/plegarClave=\{plegarQuitadas\}/);
-    expect(src.match(/cargar\(true, true\)/g)).toHaveLength(1);
+    // Dos que no pliegan: el relevo de cada 5 min y cada empresa que termina al «Actualizar»
+    // (`DESPACHOS_RAPIDO_2026_12`); al terminar todas, `onSuccess` vuelve a leer y SÍ pliega.
+    expect(src.match(/cargar\(true, true\)/g)).toHaveLength(2);
   });
 });

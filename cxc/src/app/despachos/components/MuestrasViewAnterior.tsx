@@ -9,7 +9,7 @@
 // quién puede (`/api/guias/muestras`).
 
 import { useState } from "react";
-import type { useMuestrasPorMandar } from "./MuestrasView";
+import type { useMuestrasPorMandar } from "./useMuestrasPorMandar";
 import { useToast } from "@/components/ToastSystem";
 import { Aviso } from "@/components/ui/Aviso";
 import VentanaCentrada from "@/components/ui/VentanaCentrada";

@@ -180,3 +180,21 @@ export async function inEnTandas<T, E = { message: string }>(
   }
   return { data: filas, error: null };
 }
+
+/**
+ * `.in()` en tandas de `TANDA_IN` Y cada tanda PAGINADA contra su COUNT
+ * (4-dic-2026, Despachos): para leer por ids cuando cada id puede traer muchas
+ * filas (las líneas de un pedido). Ante el primer error se lanza, nunca filas a medias.
+ */
+export async function leerPaginadoEnTandas<T, V extends string | number>(
+  etiqueta: string,
+  valores: readonly V[],
+  ejecutar: (tanda: V[], pedirCount: boolean, desde: number, hasta: number) => PromiseLike<RespuestaPaginada>,
+  tamano: number = TANDA_IN,
+): Promise<T[]> {
+  const unicos = [...new Set(valores)];
+  const tandas: V[][] = [];
+  for (let i = 0; i < unicos.length; i += tamano) tandas.push(unicos.slice(i, i + tamano));
+  const partes = await Promise.all(tandas.map((t) => leerTodoPaginado<T>(etiqueta, (c, d, h) => ejecutar(t, c, d, h))));
+  return partes.flat();
+}
