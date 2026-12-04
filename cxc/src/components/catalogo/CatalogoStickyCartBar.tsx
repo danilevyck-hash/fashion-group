@@ -19,7 +19,7 @@ import { fmtPrecio } from "@/lib/catalogo/precio";
 import { usePublicarAltoBarraFija } from "@/lib/navegacion/useBarraFijaAbajo";
 import { aPxDeEstilo } from "@/lib/ui/escala-raiz";
 import { VIDRIO } from "@/lib/ui/vidrio";
-import { enElTope, textoQuedan } from "@/lib/catalogo/tope-disponible";
+import { enElTope } from "@/lib/catalogo/tope-disponible";
 
 interface CatalogoStickyCartBarProps {
   marca: MarcaUiKey;
@@ -162,8 +162,8 @@ export default function CatalogoStickyCartBar({
         <div className="flex-1 min-w-0 mr-3">
           <span className={c.itemName}>{item.name}</span>
           <span className={c.itemMeta}>x{item.quantity} bulto{item.quantity !== 1 ? "s" : ""} ({l.piezas} u)</span>
-          {enElTope(item.quantity, item.tope_bultos) && item.tope_bultos != null && (
-            <span data-quedan className="block text-xs text-amber-700 tabular-nums">{textoQuedan(item.tope_bultos)}</span>
+          {enElTope(item.quantity, item.tope_bultos) && item.tope_texto && (
+            <span data-quedan className="block text-xs text-amber-700 tabular-nums">{item.tope_texto}</span>
           )}
         </div>
         <div className="flex items-center gap-3 shrink-0">
@@ -178,7 +178,7 @@ export default function CatalogoStickyCartBar({
             <button
               onClick={() => { if (!enElTope(item.quantity, item.tope_bultos)) onQtyChange(item.product_id, item.quantity + 1, asProduct(item)); }}
               disabled={enElTope(item.quantity, item.tope_bultos)}
-              aria-label={enElTope(item.quantity, item.tope_bultos) && item.tope_bultos != null ? textoQuedan(item.tope_bultos) : undefined}
+              aria-label={enElTope(item.quantity, item.tope_bultos) && item.tope_texto ? item.tope_texto : undefined}
               className={`${c.qtyBtn} disabled:opacity-30`}
             >
               +

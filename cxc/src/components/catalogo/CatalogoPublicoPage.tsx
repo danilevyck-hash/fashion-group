@@ -117,13 +117,14 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
     setCart(prev => {
       if (qty <= 0) return prev.filter(i => i.product_id !== productId);
       const idx = prev.findIndex(i => i.product_id === productId);
-      // 🔴 Tope = la disponibilidad en bultos completos (`TOPE_DISPONIBLE_2026_12`).
+      // 🔴 Tope = la disponibilidad en bultos, redondeo hacia arriba (`TOPE_DISPONIBLE_2026_12`).
       // Desde la barra el producto llega sin disponibilidad: vale la de la línea.
-      const tope = topeDeProducto(product, theme.bulto(product.category, product.bulto_pzas), !!theme.features.preorder && product.badge === "proximamente")
-        ?? (idx >= 0 ? prev[idx].tope_bultos ?? null : null);
+      const t = topeDeProducto(product, theme.bulto(product.category, product.bulto_pzas), !!theme.features.preorder && product.badge === "proximamente");
+      const tope = t ? t.bultos : idx >= 0 ? prev[idx].tope_bultos ?? null : null;
+      const topeTexto = t ? t.texto : idx >= 0 ? prev[idx].tope_texto ?? null : null;
       qty = limitarAlTope(qty, tope);
       if (qty <= 0) return prev;
-      if (idx >= 0) return prev.map((item, i) => i === idx ? { ...item, quantity: qty, tope_bultos: tope } : item);
+      if (idx >= 0) return prev.map((item, i) => i === idx ? { ...item, quantity: qty, tope_bultos: tope, tope_texto: topeTexto } : item);
       const nuevo: CatalogoCartItem = {
         product_id: productId,
         sku: product.sku || "",
@@ -132,6 +133,7 @@ function CatalogoPublico({ marca, inicial }: { marca: MarcaUiKey; inicial?: unkn
         quantity: qty,
         unit_price: product.price || 0,
         tope_bultos: tope,
+        tope_texto: topeTexto,
       };
       if (!agrupado) {
         nuevo.category = product.category;

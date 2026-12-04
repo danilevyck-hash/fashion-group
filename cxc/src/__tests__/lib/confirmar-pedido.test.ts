@@ -136,7 +136,7 @@ describe("confirmarPedidoPublico", () => {
     if (res.status !== 409) return;
     expect(res.cortas).toHaveLength(1);
     expect(res.cortas[0]).toMatchObject({ product_id: "p1", pedido_pzas: 24, disponible_pzas: 8 });
-    expect(res.errores[0]).toContain("no quedan bultos");
+    expect(res.errores[0]).toContain("quedan 8 piezas");
     expect(res.error).toContain("No hay disponibilidad suficiente");
   });
 
