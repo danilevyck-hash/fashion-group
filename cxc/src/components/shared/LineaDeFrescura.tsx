@@ -225,8 +225,12 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
 
 /** La barra fina de «se está actualizando»: no bloquea nada (4-dic-2026). */
 function BarraFina() {
+  // Una franja azul corre de izquierda a derecha en bucle (`.fg-barra-corre`,
+  // globals.css; quieta y llena con «reducir movimiento»).
   return (
-    <span data-barra-actualizando aria-hidden className="block basis-full h-0.5 mt-1 rounded-full bg-blue-500/70 animate-pulse" />
+    <span data-barra-actualizando aria-hidden className="block basis-full h-0.5 mt-1 overflow-hidden rounded-full bg-blue-100">
+      <span className="fg-barra-corre block h-full w-1/3 rounded-full bg-blue-500" />
+    </span>
   );
 }
 

@@ -52,6 +52,14 @@ describe("la línea", () => {
     expect(r.container.textContent).toContain(TEXTO_ACTUALIZANDO);
     expect(r.container.querySelector("[data-barra-actualizando]")).not.toBeNull();
   });
+  it("la barra se MUEVE: una franja que corre en bucle; quieta y llena con «reducir movimiento»", () => {
+    const r = render(<LineaDeFrescura actualizado="2026-12-04T02:27:00Z" forma="celular" conHace cargando />);
+    expect(r.container.querySelector("[data-barra-actualizando] .fg-barra-corre")).not.toBeNull();
+    const css = leer("app/globals.css");
+    expect(css).toMatch(/@keyframes fg-barra-corre\s*\{[^}]*translateX\(-100%\)[\s\S]*?translateX\(300%\)/);
+    expect(css).toMatch(/\.fg-barra-corre\s*\{\s*animation: fg-barra-corre [^;]*infinite;/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.fg-barra-corre\s*\{\s*animation: none !important;/);
+  });
   it("sin correr: ni barra ni «Actualizando…»", () => {
     const r = render(<LineaDeFrescura actualizado="2026-12-04T02:27:00Z" forma="celular" conHace />);
     expect(r.container.querySelector("[data-barra-actualizando]")).toBeNull();
