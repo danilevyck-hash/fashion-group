@@ -32,6 +32,7 @@ import {
 import { validarEnvioNuevo } from "@/lib/guias/etiquetas-por-envio";
 import { logActivity } from "@/lib/log-activity";
 import { recibirPedidosDeEtiquetas } from "@/lib/guias/pedido-recibido-por-etiqueta";
+import { anotarBultosDeEtiquetas } from "@/lib/guias/pedido-bultos-por-etiqueta";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +96,8 @@ export async function POST(req: NextRequest) {
     const pedidosRecibidos = await recibirPedidosDeEtiquetas(
       ve.valor.empresa_key, re.etiquetas.map((e) => e.switch_factura_id), quien, auth.role, auth.userName ?? undefined,
     );
+    // 🔴 4-dic-2026 (`BULTOS_AL_ETIQUETAR_2026_12`): el pedido sin bultos se queda con los de la etiqueta.
+    await anotarBultosDeEtiquetas(ve.valor.empresa_key, re.etiquetas, auth.role, quien, auth.userName ?? undefined);
     return NextResponse.json(
       { ok: true, etiquetas: re.etiquetas, envio_id: re.etiquetas[0]?.envio_id ?? null, pedidosRecibidos },
       { status: 201 },
@@ -127,5 +130,6 @@ export async function POST(req: NextRequest) {
   const pedidosRecibidos = await recibirPedidosDeEtiquetas(
     r.etiqueta.empresa_key, [r.etiqueta.switch_factura_id], quien, auth.role, auth.userName ?? undefined,
   );
+  await anotarBultosDeEtiquetas(r.etiqueta.empresa_key, [r.etiqueta], auth.role, quien, auth.userName ?? undefined);
   return NextResponse.json({ ok: true, etiqueta: r.etiqueta, pedidosRecibidos }, { status: 201 });
 }

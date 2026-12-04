@@ -104,6 +104,7 @@ import {
   useFormatoEtiquetas,
 } from "./etiquetas-ui";
 import { Aviso } from "@/components/ui/Aviso";
+import { BULTOS_AL_ETIQUETAR_2026_12 } from "@/lib/ui/bultos-al-etiquetar-2026-12";
 import { bultosDeLaLista, bultosParaElCampo, conBultosDelRespaldo, llenarUnaVez, type BultosDelPedido } from "@/lib/guias/bultos-del-respaldo";
 import { EnLaBarra, useHayBarraCelular } from "@/components/celular/BarraDeControles";
 import { GUIAS_LISTA_APPLE_2026_10, resumenDeEnvios } from "@/lib/guias/lista-apple-2026-10";
@@ -1300,7 +1301,7 @@ function PanelEnvio({ etiquetas, deshabilitado, onCerrar, onListo, onRecargar, o
                                             <div data-buscando-bultos aria-live="polite" className="mt-1 max-w-[220px] text-xs text-gray-400">Buscando bultos del pedido…</div>
                                           )
                                         ) : pedidoDeLaFactura(f) ? (
-                                          <div data-pedido-sin-bultos className="mt-1 max-w-[220px] text-xs text-gray-500">Bodega no anotó bultos en el pedido</div>
+                                          <div data-pedido-sin-bultos className="mt-1 max-w-[220px] text-xs text-gray-500">{BULTOS_AL_ETIQUETAR_2026_12 ? "El pedido no tiene bultos: escríbelos y quedan en el pedido" : "Bodega no anotó bultos en el pedido"}</div>
                                         ) : null
                                       )}
                                       {f.pedidoBultos != null && f.bultosDeEtiqueta ? (
