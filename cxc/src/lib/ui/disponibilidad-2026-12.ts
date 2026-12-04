@@ -108,4 +108,16 @@ export const MARCAS_POR_LISTA: readonly string[] = ["tommy", "reebok", "joybees"
  * `false` / 0 = como antes (4 pedidos, entrar y cerrar cada vez).
  */
 export const LOGIN_PANEL_RAPIDO_2026_12 = true;
+
+/**
+ * I · NUNCA ESPERAR A LA BASE (4-dic-2026). En vivo, Tommy: 65 s, 47,7 s y
+ * 116,6 s, con `estado` en 13,7 s y `camino: sync_completo_corriendo` sin que
+ * hubiera ningún sync (0 filas «running»). A las 10:34:57 UTC Postgres hizo un
+ * checkpoint forzado y Supabase contestó lento y con 503; la lectura del estado
+ * fallaba y «no se pudo leer» se tomaba como «hay un sync corriendo», sin
+ * tope. Ahora cada lectura y escritura del estado tiene `TOPE_ESTADO_VIVO_MS`;
+ * si no se puede leer, la pantalla recibe «fallo» al instante (Reintentar) y no
+ * se dispara nada. Solo una fila «running» de verdad dice «en curso».
+ */
+export const TOPE_ESTADO_VIVO_MS = 4_000;
 export const SESION_PANEL_VIVA_MS = 4 * 60_000;

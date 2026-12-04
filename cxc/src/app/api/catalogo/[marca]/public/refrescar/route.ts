@@ -61,7 +61,13 @@ export async function POST(req: NextRequest, { params }: { params: { marca: stri
       } else {
         const fin = (await abrirCatalogoVivo(marca, { soloEstado: true })).respuesta;
         respuesta = {
-          estado: fin.estado === "fallo" ? "fallo" : fin.estado === "en_curso" ? "en_curso" : "listo",
+          // Si cedió el paso a un sync completo que sí corre, no está «listo»: está en curso.
+          estado:
+            fin.estado === "fallo"
+              ? "fallo"
+              : fin.estado === "en_curso" || fases?.camino === "sync_completo_corriendo"
+              ? "en_curso"
+              : "listo",
           lastSync: fin.lastSync,
           ms: Date.now() - t0,
           // Solo tiempos y cuántos (4-dic-2026): para medir en vivo sin adivinar.
