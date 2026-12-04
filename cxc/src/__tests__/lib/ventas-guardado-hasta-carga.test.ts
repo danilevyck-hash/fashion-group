@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({ ultimaCarga: "2026-11-25T15:00:00Z" as string | nu
 vi.mock("@/lib/supabase-server", () => {
   const q: Record<string, unknown> = {};
   Object.assign(q, {
-    select: () => q, eq: () => q, not: () => q, order: () => q,
+    select: () => q, eq: () => q, neq: () => q, not: () => q, order: () => q,
     limit: async () => ({ data: h.ultimaCarga ? [{ finished_at: h.ultimaCarga }] : [], error: null }),
   });
   return { supabaseServer: { from: () => q } };

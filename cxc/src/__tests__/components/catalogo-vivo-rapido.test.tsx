@@ -53,22 +53,45 @@ describe("la ruta espera y contesta «listo»", () => {
   });
 });
 
-describe("Calvin y Reebok por el reporte de inventario (4-dic-2026)", () => {
+describe("Calvin por el reporte de inventario; Reebok vuelve a la lista (4-dic-2026)", () => {
   const io = leer("lib/catalogo/catalogo-vivo-io.ts");
-  it("prendido: Calvin con sus marcas 8 y 69, Reebok entero", async () => {
+  it("prendido solo para Calvin (marcas 8 y 69): Reebok en vivo tardó más por el reporte", async () => {
     const ui = await import("@/lib/ui/disponibilidad-2026-12");
     expect(ui.DISPONIBILIDAD_POR_REPORTE_2026_12).toBe(true);
-    expect(ui.MARCAS_POR_REPORTE).toEqual({ calvin: [8, 69], reebok: [] });
+    expect(ui.MARCAS_POR_REPORTE).toEqual({ calvin: [8, 69] });
+    expect(ui.MARCAS_POR_LISTA).toContain("reebok");
   });
   it("lo que falta en el reporte va por /stock; si el reporte falla, el camino de antes", () => {
     const fn = io.slice(io.indexOf("async function leerPorReporte"), io.indexOf("/** Por artículo:"));
     expect(fn).toContain("fetchExistenciaInventario(sesion, { marcas })");
     expect(fn).toContain("cerrarSesionWeb(sesion)");
     expect(fn).toMatch(/leerPorStock\(client, empresaKey, resto/);
-    expect(io).toMatch(/leerPorReporte\([^)]*\)\.catch\([\s\S]{0,400}leerPorLista[\s\S]{0,120}leerPorStock/);
+    expect(io).toMatch(/leerPorReporte\([^)]*\)\.catch\([\s\S]{0,400}return porListaOStock\(\)/);
+    const pl = io.slice(io.indexOf("const porListaOStock"), io.indexOf("let leido;"));
+    expect(pl).toContain("leerPorLista(");
+    expect(pl).toContain("leerPorStock(");
   });
   it("el reporte manda el filtro de marcas como arreglo JSON (vacío = entero)", () => {
     expect(leer("lib/switch-api/web-client.ts")).toContain("marcas: JSON.stringify((opts.marcas ?? []).map(String))");
+  });
+});
+
+describe("las fases se miden y se guardan (4-dic-2026)", () => {
+  const io = leer("lib/catalogo/catalogo-vivo-io.ts");
+  it("cada paso con su tiempo, y la respuesta las trae", () => {
+    for (const paso of ["estado", "productos", "login_panel", "reporte", "cerrar_panel", "lista", "stock", "escritura", "logout"]) {
+      expect(io).toContain(`medir(f, "${paso}"`);
+    }
+    expect(leer("app/api/catalogo/[marca]/public/refrescar/route.ts")).toMatch(/ms: Date\.now\(\) - t0,[\s\S]{0,120}fases,/);
+  });
+  it("una fila terminada en switch_sync_log (catalogo_vivo) por corrida, que nunca lanza", async () => {
+    expect(io).toMatch(/finally \{[\s\S]{0,300}guardarFases\(/);
+    expect(io).toMatch(/sync_type: tipo[\s\S]{0,400}skip_details: \[\{ campo: "fases"/);
+    const { SYNC_LOG_TYPES } = await import("@/lib/switch-api/sync-log-tipos");
+    expect(SYNC_LOG_TYPES).toContain("catalogo_vivo");
+  });
+  it("Ventas no toma una fila del catálogo vivo como carga nueva", () => {
+    expect(leer("lib/ventas/guardado-hasta-carga.ts")).toContain('.neq("sync_type", "catalogo_vivo")');
   });
 });
 

@@ -15,7 +15,7 @@ import {
   ESPERA_CATALOGO_VIVO_MS,
 } from "@/lib/ui/disponibilidad-2026-12";
 import { MARCAS_VIVAS, permitidoPorIp, type MarcaViva } from "@/lib/catalogo/catalogo-vivo";
-import { abrirCatalogoVivo } from "@/lib/catalogo/catalogo-vivo-io";
+import { abrirCatalogoVivo, type Fases } from "@/lib/catalogo/catalogo-vivo-io";
 import { invalidarCatalogoPublico } from "@/lib/catalogo/cache";
 import { entregarAWaitUntil } from "@/lib/catalogo/envio-en-segundo-plano";
 
@@ -47,8 +47,12 @@ export async function POST(req: NextRequest, { params }: { params: { marca: stri
       // la pantalla relee en el acto, sin segundo plano ni sondeo.
       const t0 = Date.now();
       const p = tarea();
+      let fases: Fases | undefined;
       const termino = await Promise.race([
-        p.then(() => true),
+        p.then((f) => {
+          fases = f;
+          return true;
+        }),
         new Promise<boolean>((r) => setTimeout(() => r(false), ESPERA_CATALOGO_VIVO_MS)),
       ]);
       if (!termino) {
@@ -60,6 +64,8 @@ export async function POST(req: NextRequest, { params }: { params: { marca: stri
           estado: fin.estado === "fallo" ? "fallo" : fin.estado === "en_curso" ? "en_curso" : "listo",
           lastSync: fin.lastSync,
           ms: Date.now() - t0,
+          // Solo tiempos y cuántos (4-dic-2026): para medir en vivo sin adivinar.
+          fases,
         };
       }
     } else if (tarea) {

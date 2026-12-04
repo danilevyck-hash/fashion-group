@@ -73,6 +73,9 @@ export const SYNC_LOG_TYPES = [
   // vigila. Barrer el CHECK es higiene opcional, no un pendiente.
   "mayor",
   "pedidos",
+  // Catálogo vivo (4-dic-2026): una fila TERMINADA por actualización al abrir
+  // un catálogo, con sus fases en `skip_details`. Migración 20270218120000.
+  "catalogo_vivo",
 ] as const;
 
 export type SyncLogType = (typeof SYNC_LOG_TYPES)[number];

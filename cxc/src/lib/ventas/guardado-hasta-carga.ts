@@ -22,6 +22,8 @@ async function ultimaCargaDeSwitch(): Promise<string | null> {
       .from("switch_sync_log")
       .select("finished_at")
       .eq("status", "success")
+      // El catálogo vivo escribe una fila cada vez que alguien abre un catálogo: no es carga de ventas.
+      .neq("sync_type", "catalogo_vivo")
       .order("finished_at", { ascending: false, nullsFirst: false })
       .limit(1);
     if (error) return null;
