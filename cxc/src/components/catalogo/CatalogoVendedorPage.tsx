@@ -330,7 +330,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
 
   // Catálogo vivo: al abrir se trae la disponibilidad de Switch y, cuando
   // llega, se relee en silencio (`CATALOGO_VIVO_2026_12`).
-  const horaViva = useCatalogoVivo(theme.api, () => { void loadProducts(true); });
+  const { lastSync: horaViva, estado: estadoVivo } = useCatalogoVivo(theme.api, () => { void loadProducts(true); });
 
   // ── Derived state — pipeline FLAT (categoría + género) ──
   // Orden y label de categoría desde el theme (chips de la marca): Reebok
@@ -813,7 +813,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
   const accionesEnLaBarra = (
     <>
       <div data-medir="acciones-catalogo" className={CLASES_MENU_MAS.computadora}>
-        {!frescuraEnFiltros && <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} forma="computadora" />}
+        {!frescuraEnFiltros && <CatalogoSyncNow catalogo={marca} vivo={horaViva} vivoEstado={estadoVivo} onSuccess={loadProducts} forma="computadora" />}
         {seleccionarBtn}
         {pedidosBtn}
         {(theme.vendorShare.enHeader || filteredCount > 0) && shareMenu}
@@ -898,7 +898,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
             es la línea de frescura, arriba del buscador. */}
         {CATALOGOS_APPLE_2026_10 && !FILTRO_A_2026_11 && (
           <div className="hidden max-sm:block mb-2">
-            <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} forma="celular" />
+            <CatalogoSyncNow catalogo={marca} vivo={horaViva} vivoEstado={estadoVivo} onSuccess={loadProducts} forma="celular" />
           </div>
         )}
 
@@ -926,8 +926,8 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
           categoryOptions={categoryOptions}
           apple={CATALOGOS_APPLE_2026_10}
           unaFila={CATALOGOS_APPLE_2026_10_B.buscadorEnUnaFila}
-          frescuraComputadora={frescuraEnFiltros ? <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} forma="celular" /> : undefined}
-          frescuraCelular={CATALOGOS_APPLE_2026_10 && FILTRO_A_2026_11 ? <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} forma="celular" /> : undefined}
+          frescuraComputadora={frescuraEnFiltros ? <CatalogoSyncNow catalogo={marca} vivo={horaViva} vivoEstado={estadoVivo} onSuccess={loadProducts} forma="celular" /> : undefined}
+          frescuraCelular={CATALOGOS_APPLE_2026_10 && FILTRO_A_2026_11 ? <CatalogoSyncNow catalogo={marca} vivo={horaViva} vivoEstado={estadoVivo} onSuccess={loadProducts} forma="celular" /> : undefined}
         />
 
         {/* ── Sync + Share/Download row ── */}
@@ -935,7 +935,7 @@ function CatalogoVendedor({ marca }: { marca: MarcaUiKey }) {
         <div className="flex items-center justify-between gap-2 mb-4">
           {/* "Actualizar ahora" del catálogo (solo con sesión admin/secretaria/
               vendedor — el catálogo público jamás lo ve). */}
-          <CatalogoSyncNow catalogo={marca} vivo={horaViva} onSuccess={loadProducts} />
+          <CatalogoSyncNow catalogo={marca} vivo={horaViva} vivoEstado={estadoVivo} onSuccess={loadProducts} />
           {/* Reebok: Compartir vive acá, así que "Pedidos" viene con él. Ojo,
               Compartir se esconde sin resultados y "Pedidos" NO: llegar a la
               lista de pedidos no depende de que el filtro tenga productos. */}

@@ -49,8 +49,12 @@ export function marcaIntento(marca: MarcaViva): string {
 export function marcaOk(marca: MarcaViva): string {
   return `catalogo-vivo-ok:${marca}`;
 }
-/** Las 8, para `HEARTBEATS_NO_CRON`. */
-export const MARCAS_CATALOGO_VIVO: readonly string[] = MARCAS_VIVAS.flatMap((m) => [marcaIntento(m), marcaOk(m)]);
+/** Marca de la falla (4-dic-2026): el intento terminó mal; la pantalla lo dice y deja reintentar. */
+export function marcaFallo(marca: MarcaViva): string {
+  return `catalogo-vivo-fallo:${marca}`;
+}
+/** Las 12, para `HEARTBEATS_NO_CRON`. */
+export const MARCAS_CATALOGO_VIVO: readonly string[] = MARCAS_VIVAS.flatMap((m) => [marcaIntento(m), marcaOk(m), marcaFallo(m)]);
 
 export interface EstadoLeido {
   /** Último éxito del sync completo (switch_sync_log). */
@@ -61,9 +65,17 @@ export interface EstadoLeido {
   intento: string | null;
   /** Último éxito por apertura. */
   ok: string | null;
+  /** Última falla por apertura (4-dic-2026). */
+  fallo?: string | null;
 }
 
 export type Decision = "pausa" | "en_curso" | "reciente" | "disparar";
+
+/** ¿El último intento terminó en falla? (la falla es igual o posterior al intento) */
+export function intentoFallido(e: Pick<EstadoLeido, "intento" | "fallo">): boolean {
+  if (!e.intento || !e.fallo) return false;
+  return Date.parse(e.fallo) >= Date.parse(e.intento);
+}
 
 /** La hora que se muestra: la más nueva de las dos actualizaciones. */
 export function ultimaActualizacion(e: Pick<EstadoLeido, "syncCompleto" | "ok">): string | null {
@@ -92,9 +104,14 @@ export function decidir(e: EstadoLeido, opts: { pausa: boolean; ahora?: number; 
   const t = (iso: string | null) => (iso ? Date.parse(iso) : NaN);
   const intento = t(e.intento);
   const ok = t(e.ok);
-  const intentoVivo = !Number.isNaN(intento) && ahora - intento < freno;
+  // Un intento que FALLÓ no frena: ni «en curso» ni cuenta como reciente.
+  const fallido = intentoFallido(e);
+  const intentoVivo = !fallido && !Number.isNaN(intento) && ahora - intento < freno;
   if (intentoVivo && (Number.isNaN(ok) || ok < intento)) return "en_curso";
-  const ultima = Math.max(...[t(e.syncCompleto), ok, intento].filter((x) => !Number.isNaN(x)), -Infinity);
+  const ultima = Math.max(
+    ...[t(e.syncCompleto), ok, fallido ? NaN : intento].filter((x) => !Number.isNaN(x)),
+    -Infinity,
+  );
   if (ahora - ultima < freno) return "reciente";
   return "disparar";
 }

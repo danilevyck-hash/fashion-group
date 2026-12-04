@@ -18,6 +18,8 @@ import {
 } from "@/lib/ui/disponibilidad-2026-12";
 import {
   decidir,
+  intentoFallido,
+  marcaFallo,
   marcaIntento,
   marcaOk,
   ultimaActualizacion,
@@ -35,7 +37,7 @@ export async function leerEstadoVivo(marca: MarcaViva): Promise<EstadoLeido> {
     supabaseServer
       .from("cron_heartbeats")
       .select("cron_name, last_success_at")
-      .in("cron_name", [marcaIntento(marca), marcaOk(marca)]),
+      .in("cron_name", [marcaIntento(marca), marcaOk(marca), marcaFallo(marca)]),
     supabaseServer
       .from("switch_sync_log")
       .select("finished_at")
@@ -63,11 +65,13 @@ export async function leerEstadoVivo(marca: MarcaViva): Promise<EstadoLeido> {
     syncCompletoCorriendo: !!corriendo.error || tipos.includes(cfg.syncType),
     intento: de(marcaIntento(marca)),
     ok: de(marcaOk(marca)),
+    fallo: de(marcaFallo(marca)),
   };
 }
 
 export interface RespuestaVivo {
-  estado: Decision | "apagado";
+  /** «fallo» = el último intento terminó mal (4-dic-2026): la pantalla ofrece «Reintentar». */
+  estado: Decision | "apagado" | "fallo";
   /** «Actualizado hace X». */
   lastSync: string | null;
 }
@@ -84,8 +88,10 @@ export async function abrirCatalogoVivo(
   const lastSync = ultimaActualizacion(estado);
   const decision = decidir(estado, { pausa: !!pausa });
   if (decision !== "disparar" || opts.soloEstado) {
-    // Un sondeo nunca dispara: solo dice cómo va.
-    return { respuesta: { estado: decision === "disparar" ? "reciente" : decision, lastSync }, tarea: null };
+    // Un sondeo nunca dispara: solo dice cómo va (y si el último intento falló).
+    const quieto = decision === "disparar" ? "reciente" : decision;
+    const fallo = opts.soloEstado && quieto !== "en_curso" && quieto !== "pausa" && intentoFallido(estado);
+    return { respuesta: { estado: fallo ? "fallo" : quieto, lastSync }, tarea: null };
   }
   // El intento se anota ANTES de entrar a Switch: es el freno de los demás.
   // ponytail: dos aperturas en el mismo instante pueden pasar las dos; la 2.ª
@@ -225,6 +231,8 @@ export async function refrescarDisponibilidad(marca: MarcaViva): Promise<void> {
     await recordCronHeartbeat(marcaOk(marca));
     invalidarCatalogoPublico(marca);
   } catch (e) {
+    // La pantalla deja de decir «Actualizando…» y ofrece «Reintentar» (4-dic-2026).
+    await recordCronHeartbeat(marcaFallo(marca)).catch(() => {});
     // Sin Telegram: el cron de 4 al día sigue siendo el que avisa si Switch falla.
     console.error(`[catalogo-vivo ${marca}] no se pudo traer la disponibilidad: ${e instanceof Error ? e.message : String(e)}`);
   } finally {

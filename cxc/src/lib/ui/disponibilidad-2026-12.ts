@@ -36,4 +36,18 @@ export const FRENO_CATALOGO_VIVO_MIN = 2;
  * tardan ~3 s. `false` = todas por artículo.
  */
 export const DISPONIBILIDAD_POR_LISTA_2026_12 = true;
+
+/**
+ * E · SE NOTA QUE SE ACTUALIZA (4-dic-2026, Daniel: «a»). Mientras corre la
+ * actualización al abrir, la línea de frescura dice «Actualizando…» con una
+ * barra fina; el catálogo NO se bloquea (se mira y se agrega) y al terminar la
+ * disponibilidad cambia en su lugar, sin recargar ni mover el scroll. Si pasa
+ * `TOPE_CATALOGO_VIVO_MS` o el servidor dice que falló: «No se pudo actualizar
+ * · Reintentar». Medido: Tommy 2,3 s · Reebok 5,9 s · Joybees 2,4 s · Calvin 4,5 s.
+ * `false` = la hora sola, como antes.
+ */
+export const CATALOGO_VIVO_SE_NOTA_2026_12 = true;
+export const TOPE_CATALOGO_VIVO_MS = 90_000;
+/** Cada cuánto se pregunta cómo va (el trabajo tarda 2–6 s). */
+export const SONDEO_CATALOGO_VIVO_MS = 3_000;
 export const MARCAS_POR_LISTA: readonly string[] = ["tommy", "reebok", "joybees"];
