@@ -19,6 +19,7 @@ import {
   DISPONIBILIDAD_POR_REPORTE_2026_12,
   LOGIN_PANEL_RAPIDO_2026_12,
   SESION_PANEL_VIVA_MS,
+  TOPE_ESTADO_VIVO_MS,
   MARCAS_POR_LISTA,
   MARCAS_POR_REPORTE,
   PAGINAS_VIVO_A_LA_VEZ,
@@ -39,7 +40,26 @@ import {
 /** Las mismas 8 llamadas a la vez que el sync completo (`STOCK_CONCURRENCIA`). */
 const CONCURRENCIA = 8;
 
+/** Rechaza si `p` no termina en `ms` (4-dic-2026): la base lenta nunca deja esperando a la pantalla. */
+export function conTopeVivo<T>(p: PromiseLike<T>, ms: number = TOPE_ESTADO_VIVO_MS): Promise<T> {
+  return new Promise<T>((ok, mal) => {
+    const t = setTimeout(() => mal(new Error(`la base no contestó en ${ms} ms`)), ms);
+    Promise.resolve(p).then(
+      (v) => { clearTimeout(t); ok(v); },
+      (e) => { clearTimeout(t); mal(e); },
+    );
+  });
+}
+
 export async function leerEstadoVivo(marca: MarcaViva): Promise<EstadoLeido> {
+  try {
+    return await conTopeVivo(leerEstadoVivoSinTope(marca));
+  } catch {
+    return { syncCompleto: null, syncCompletoCorriendo: false, lecturaFallida: true, intento: null, ok: null, fallo: null };
+  }
+}
+
+async function leerEstadoVivoSinTope(marca: MarcaViva): Promise<EstadoLeido> {
   const cfg = MARCAS_CONFIG[marca];
   const [hb, exito, corriendo] = await Promise.all([
     supabaseServer
@@ -69,8 +89,10 @@ export async function leerEstadoVivo(marca: MarcaViva): Promise<EstadoLeido> {
   const tipos = ((corriendo.data ?? []) as { sync_type: string }[]).map((f) => f.sync_type);
   return {
     syncCompleto: (exito.data as { finished_at: string | null } | null)?.finished_at ?? null,
-    // Si no se pudo leer, se trata como en curso: ante la duda, no se duplica.
-    syncCompletoCorriendo: !!corriendo.error || tipos.includes(cfg.syncType),
+    // 🩸 4-dic-2026: «no se pudo leer» NO es «hay un sync corriendo» (Tommy esperó
+    // 116 s con la base dando 503). Solo una fila «running» de verdad.
+    syncCompletoCorriendo: tipos.includes(cfg.syncType),
+    lecturaFallida: !!(hb.error || exito.error || corriendo.error),
     intento: de(marcaIntento(marca)),
     ok: de(marcaOk(marca)),
     fallo: de(marcaFallo(marca)),
@@ -138,8 +160,13 @@ export async function abrirCatalogoVivo(
   marca: MarcaViva,
   opts: { soloEstado?: boolean } = {},
 ): Promise<{ respuesta: RespuestaVivo; tarea: (() => Promise<Fases>) | null }> {
-  const [estado, pausa] = await Promise.all([leerEstadoVivo(marca), leerPausaSwitch().catch(() => null)]);
+  const [estado, pausa] = await Promise.all([
+    leerEstadoVivo(marca),
+    conTopeVivo(leerPausaSwitch()).catch(() => null),
+  ]);
   const lastSync = ultimaActualizacion(estado);
+  // Sin estado no se dispara nada y se dice en el acto: la pantalla ofrece «Reintentar».
+  if (estado.lecturaFallida) return { respuesta: { estado: "fallo", lastSync }, tarea: null };
   const decision = decidir(estado, { pausa: !!pausa });
   if (decision !== "disparar" || opts.soloEstado) {
     // Un sondeo nunca dispara: solo dice cómo va (y si el último intento falló).
@@ -151,7 +178,12 @@ export async function abrirCatalogoVivo(
   // ponytail: dos aperturas en el mismo instante pueden pasar las dos; la 2.ª
   // comparte el login (`loginEnVuelo`) y solo repite lecturas. Un candado en la
   // base, si algún día se ve.
-  await recordCronHeartbeat(marcaIntento(marca));
+  try {
+    await conTopeVivo(recordCronHeartbeat(marcaIntento(marca)));
+  } catch {
+    // Sin la marca del intento no hay freno para los demás: no se dispara.
+    return { respuesta: { estado: "fallo", lastSync }, tarea: null };
+  }
   return { respuesta: { estado: "en_curso", lastSync }, tarea: () => refrescarDisponibilidad(marca) };
 }
 
@@ -324,7 +356,7 @@ export async function refrescarDisponibilidad(marca: MarcaViva): Promise<Fases> 
     // Segunda mirada justo antes de entrar: si arrancó el sync completo de la
     // marca mientras tanto, él ya trae la disponibilidad.
     const ahora = await medir(f, "estado", () => leerEstadoVivo(marca));
-    if (ahora.syncCompletoCorriendo) {
+    if (ahora.syncCompletoCorriendo && !ahora.lecturaFallida) {
       f.camino = "sync_completo_corriendo";
       ok = true;
       return f;

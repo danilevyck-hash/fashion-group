@@ -61,6 +61,8 @@ export interface EstadoLeido {
   syncCompleto: string | null;
   /** ¿Hay un sync completo de esta marca corriendo ahora? */
   syncCompletoCorriendo: boolean;
+  /** No se pudo leer el estado a tiempo (4-dic-2026): ni se dispara ni se dice «en curso». */
+  lecturaFallida?: boolean;
   /** Último intento por apertura. */
   intento: string | null;
   /** Último éxito por apertura. */
