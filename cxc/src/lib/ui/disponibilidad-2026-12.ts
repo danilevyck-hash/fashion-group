@@ -65,4 +65,24 @@ export const SONDEO_CATALOGO_VIVO_MS = 1_000;
 export const CATALOGO_VIVO_ESPERA_2026_12 = true;
 export const ESPERA_CATALOGO_VIVO_MS = 60_000;
 export const PAGINAS_VIVO_A_LA_VEZ = 12;
+
+/**
+ * G · EL REPORTE DE INVENTARIO (4-dic-2026). En producción #995 seguía en
+ * Calvin 38,3 s (176 `/stock`) y Reebok 9,3 s (39 páginas de la lista): el API
+ * da 50 artículos por página como máximo (medido: `porPagina` 200/500/1000
+ * devuelve 50) y va de a uno en `/stock`. El panel web (Stock › Reporte de
+ * inventario) da 2.000 filas por página y filtra por marca. Medido de noche,
+ * todos los activos contra `/stock`: Calvin 176/176 iguales (marcas 8 y 69:
+ * 772 filas en 2,2 s + entrar 1,6–4,7 s; entero 9.024 filas en 7,5 s) y Reebok
+ * 220/220 (entero 1.933 filas en 0,7 s). Solo la sucursal principal, como el
+ * cron de existencia: los 396 activos medidos tenían todo en una sola.
+ * Lo que falte en el reporte se pregunta por `/stock`; si el reporte falla,
+ * el camino de antes. `false` = el camino de antes.
+ */
+export const DISPONIBILIDAD_POR_REPORTE_2026_12 = true;
+/** Marcas que van por el reporte y su filtro de marcas de Switch (vacío = entero). */
+export const MARCAS_POR_REPORTE: Readonly<Record<string, readonly number[]>> = {
+  calvin: [8, 69],
+  reebok: [],
+};
 export const MARCAS_POR_LISTA: readonly string[] = ["tommy", "reebok", "joybees"];

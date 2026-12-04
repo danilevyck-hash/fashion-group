@@ -11,9 +11,12 @@ import { leerPausaSwitch } from "@/lib/switch-api/pausa-io";
 import { recordCronHeartbeat } from "@/lib/cron-telemetry";
 import { invalidarCatalogoPublico } from "@/lib/catalogo/cache";
 import { barrerPaginasArticulos, cantidadInventario } from "@/lib/switch-api/sync-catalogo";
+import { cerrarSesionWeb, fetchExistenciaInventario, loginSwitchWeb } from "@/lib/switch-api/web-client";
 import {
   DISPONIBILIDAD_POR_LISTA_2026_12,
+  DISPONIBILIDAD_POR_REPORTE_2026_12,
   MARCAS_POR_LISTA,
+  MARCAS_POR_REPORTE,
   PAGINAS_VIVO_A_LA_VEZ,
   SOLO_DISPONIBILIDAD_2026_12,
 } from "@/lib/ui/disponibilidad-2026-12";
@@ -115,6 +118,15 @@ export function usaListaGeneral(marca: MarcaViva): boolean {
   return marca !== "reebok" || SOLO_DISPONIBILIDAD_2026_12;
 }
 
+/**
+ * ¿La disponibilidad de esta marca sale del reporte de inventario del panel?
+ * (`DISPONIBILIDAD_POR_REPORTE_2026_12`). Trae disponible Y existencia
+ * (`total` / `saldoTotal`), así que sirve también al `inventory` de Reebok.
+ */
+export function usaReporte(marca: MarcaViva): boolean {
+  return DISPONIBILIDAD_POR_REPORTE_2026_12 && marca in MARCAS_POR_REPORTE;
+}
+
 type ProductoVivo = { id: string; sku: string | null; disponibilidad: number | null };
 type Leido = { disponibilidad: number; existencia: number };
 type Client = ReturnType<typeof createSwitchClient>;
@@ -146,6 +158,40 @@ async function leerPorLista(
     return { disponibilidad: d, existencia: d };
   });
   return { conId, leidos };
+}
+
+/**
+ * Por el reporte de inventario del panel (2.000 filas por página, filtro de
+ * marcas): UNA entrada al panel y 1–5 pedidos. Lo que no venga en el reporte
+ * (otra marca de Switch, un artículo nuevo) se pregunta por `/stock`. El
+ * reporte lanza si trae menos filas de las que dice: nada se escribe a medias.
+ */
+async function leerPorReporte(
+  client: Client,
+  empresaKey: string,
+  productos: ProductoVivo[],
+  marcas: readonly number[],
+): Promise<{ conId: ProductoVivo[]; leidos: Leido[] }> {
+  const sesion = await loginSwitchWeb(empresaKey);
+  let filas;
+  try {
+    filas = await fetchExistenciaInventario(sesion, { marcas });
+  } finally {
+    await cerrarSesionWeb(sesion);
+  }
+  const disp = new Map<string, Leido>();
+  for (const f of filas) {
+    if (f.disponible == null) continue;
+    const d = Math.trunc(f.disponible);
+    disp.set(f.codigo, { disponibilidad: d, existencia: f.existencia == null ? d : Math.trunc(f.existencia) });
+  }
+  const enReporte = productos.filter((p) => disp.has(String(p.sku ?? "").trim()));
+  const resto = productos.filter((p) => !disp.has(String(p.sku ?? "").trim()));
+  const leidos: Leido[] = enReporte.map((p) => disp.get(String(p.sku).trim())!);
+  if (resto.length === 0) return { conId: enReporte, leidos };
+  const skusResto = [...new Set(resto.map((p) => String(p.sku ?? "").trim()).filter(Boolean))];
+  const extra = await leerPorStock(client, empresaKey, resto, skusResto);
+  return { conId: [...enReporte, ...extra.conId], leidos: [...leidos, ...extra.leidos] };
 }
 
 /** Por artículo: un `/stock` por producto activo, de a 8. */
@@ -211,7 +257,14 @@ export async function refrescarDisponibilidad(marca: MarcaViva): Promise<void> {
     // 🩸 3-dic-2026: si la lista se corta (p. ej. 401 «TOKEN INVALIDO» porque otro
     // entró con el mismo usuario y el cliente ya agotó sus re-entradas), no se
     // escribe nada de ella y se cae a la consulta por artículo.
-    const { conId, leidos } = usaListaGeneral(marca)
+    const { conId, leidos } = usaReporte(marca)
+      ? await leerPorReporte(client, cfg.empresaKey, productos, MARCAS_POR_REPORTE[marca]).catch((e) => {
+          console.warn(`[catalogo-vivo ${marca}] reporte de inventario falló, camino de antes: ${e instanceof Error ? e.message : String(e)}`);
+          return usaListaGeneral(marca)
+            ? leerPorLista(client, cfg.empresaKey, productos)
+            : leerPorStock(client, cfg.empresaKey, productos, skus);
+        })
+      : usaListaGeneral(marca)
       ? await leerPorLista(client, cfg.empresaKey, productos).catch((e) => {
           console.warn(`[catalogo-vivo ${marca}] lista general falló, por artículo: ${e instanceof Error ? e.message : String(e)}`);
           return leerPorStock(client, cfg.empresaKey, productos, skus);

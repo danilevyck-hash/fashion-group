@@ -53,6 +53,25 @@ describe("la ruta espera y contesta «listo»", () => {
   });
 });
 
+describe("Calvin y Reebok por el reporte de inventario (4-dic-2026)", () => {
+  const io = leer("lib/catalogo/catalogo-vivo-io.ts");
+  it("prendido: Calvin con sus marcas 8 y 69, Reebok entero", async () => {
+    const ui = await import("@/lib/ui/disponibilidad-2026-12");
+    expect(ui.DISPONIBILIDAD_POR_REPORTE_2026_12).toBe(true);
+    expect(ui.MARCAS_POR_REPORTE).toEqual({ calvin: [8, 69], reebok: [] });
+  });
+  it("lo que falta en el reporte va por /stock; si el reporte falla, el camino de antes", () => {
+    const fn = io.slice(io.indexOf("async function leerPorReporte"), io.indexOf("/** Por artículo:"));
+    expect(fn).toContain("fetchExistenciaInventario(sesion, { marcas })");
+    expect(fn).toContain("cerrarSesionWeb(sesion)");
+    expect(fn).toMatch(/leerPorStock\(client, empresaKey, resto/);
+    expect(io).toMatch(/leerPorReporte\([^)]*\)\.catch\([\s\S]{0,400}leerPorLista[\s\S]{0,120}leerPorStock/);
+  });
+  it("el reporte manda el filtro de marcas como arreglo JSON (vacío = entero)", () => {
+    expect(leer("lib/switch-api/web-client.ts")).toContain("marcas: JSON.stringify((opts.marcas ?? []).map(String))");
+  });
+});
+
 describe("la pantalla relee en el acto", () => {
   it("«listo» → recarga una vez, sin sondear, y queda sin «Actualizando…»", async () => {
     vi.useFakeTimers();
