@@ -11,9 +11,10 @@
 // estado del despacho vivo en una pantalla que ya no despacha — y era ese
 // formulario desplegado dentro de la fila lo que confundía.
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import type { Guia, GuiaItem } from "./types";
 import { usePersistedState } from "@/lib/hooks/usePersistedState";
+import { DESPACHOS_RAPIDO_2026_12 } from "@/lib/ui/despachos-rapido-2026-12";
 
 export function useGuiasState() {
   const [guias, setGuias] = useState<Guia[]>([]);
@@ -47,7 +48,13 @@ export function useGuiasState() {
 
   // `fondo` = releer sin «Cargando…» (al volver a la ventana o a la pestaña):
   // la lista, el filtro y el scroll se quedan; si falla, queda lo que había.
-  const loadGuias = useCallback(async (fondo = false) => {
+  // 🔴 `DESPACHOS_RAPIDO_2026_12`: la lista se lee al abrir «Guías de despacho»,
+  // no al entrar. Una lectura «en el fondo» antes de la primera se vuelve la
+  // primera (con «Cargando…»): si no, la pantalla se quedaría cargando.
+  const pedida = useRef(false);
+  const loadGuias = useCallback(async (fondoPedido = false) => {
+    const fondo = fondoPedido && (pedida.current || !DESPACHOS_RAPIDO_2026_12);
+    pedida.current = true;
     if (!fondo) setLoading(true);
     if (!fondo) setError(null);
     try {
@@ -61,6 +68,11 @@ export function useGuiasState() {
       if (!fondo) setLoading(false);
     }
   }, []);
+
+  /** La primera lectura, si todavía no se pidió. */
+  const cargarSiFalta = useCallback(() => {
+    if (!pedida.current) void loadGuias();
+  }, [loadGuias]);
 
   async function toggleExpand(id: string) {
     if (expandedId === id) {
@@ -173,7 +185,7 @@ export function useGuiasState() {
     showPending, setShowPending,
     expandedId, expandedGuia, expandedLoading, toggleExpand,
     toast, showToast,
-    loadGuias,
+    loadGuias, cargarSiFalta,
     confirmDeleteId, setConfirmDeleteId,
     requestDeleteGuia, confirmDeleteGuia,
     atarItem, atarGuardando, atarError,

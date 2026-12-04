@@ -67,6 +67,10 @@ type Toque =
       roles?: string[];
       disabledReason?: string | null;
       onSuccess: () => void | Promise<void>;
+      /** Con `paralelo` (4-dic-2026): relee apenas termina CADA empresa y la
+       *  línea dice cuáles faltan («Actualizando… faltan Fashion Shoes y Vistana»),
+       *  con la barra fina; lo ya cargado se puede tocar mientras tanto. */
+      alTerminarCada?: () => void | Promise<void>;
       onActualizar?: never;
     }
   | {
@@ -115,6 +119,8 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
     const t = setInterval(() => setAhora(new Date()), 60_000);
     return () => clearInterval(t);
   }, []);
+  // Las empresas que faltan mientras «Actualizar» corre por partes (`alTerminarCada`).
+  const [faltan, setFaltan] = useState<string[] | null>(null);
 
   if (!forma) {
     return (
@@ -125,12 +131,16 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
     );
   }
 
+  const porPartes = !!faltan && faltan.length > 0;
+
   const cuando = iso ? (forma === "celular" && !props.conHace ? horaDeFrescura(iso, ahora) : haceCuantoFrescura(iso, ahora)) : null;
   const ocupado = props.ocupado ?? TEXTO_ACTUALIZANDO;
   const cargando = !!props.cargando && !props.fallo;
+  // «Actualizando… faltan Fashion Shoes y Vistana» en vez de «(5/6)»: el MISMO texto, con nombres.
+  const progresoFaltan = porPartes ? ` faltan ${juntarConY(faltan!)}` : null;
   const texto = props.fallo ? TEXTO_FALLO : cargando ? TEXTO_ACTUALIZANDO : cuando ? `Actualizado ${cuando}` : null;
   const accion = props.fallo ? "Reintentar" : props.accion ?? "Actualizar";
-  const barra = cargando ? <BarraFina /> : null;
+  const barra = cargando || porPartes ? <BarraFina /> : null;
 
   // Lo que dice el toque, en reposo y mientras corre.
   const rotulo = (corriendo: boolean, progreso: string = ""): ReactNode =>
@@ -141,7 +151,7 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
       </span>
     ) : forma === "celular" ? (
       <>
-        <span className="text-gray-500">{corriendo ? `${ocupado}${progreso}` : props.fallo ? `${TEXTO_FALLO} · ${accion}` : texto ?? accion}</span>
+        <span className="text-gray-500">{corriendo ? `${ocupado}${progresoFaltan ?? progreso}` : props.fallo ? `${TEXTO_FALLO} · ${accion}` : texto ?? accion}</span>
         {GIRO_GRANDE ? (
           <span aria-label={accion} className="text-blue-600"><Giro girando={corriendo} grande /></span>
         ) : (
@@ -155,7 +165,7 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
           <>
             <Giro girando />
             &nbsp;{ocupado}
-            {progreso}
+            {progresoFaltan ?? progreso}
           </>
         ) : (
           accion
@@ -177,6 +187,8 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
         roles={props.roles}
         disabledReason={props.disabledReason}
         onSuccess={props.onSuccess}
+        alTerminarCada={props.alTerminarCada}
+        onFaltan={props.alTerminarCada ? setFaltan : undefined}
         rotulo={rotulo}
         sinPermiso={sinToque}
       />
@@ -221,6 +233,11 @@ function Linea(props: LineaDeFrescuraProps & { iso: string | null }) {
       {barra}
     </span>
   );
+}
+
+/** «A», «A y B», «A, B y C». */
+export function juntarConY(nombres: readonly string[]): string {
+  return nombres.length <= 1 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
 }
 
 /** La barra fina de «se está actualizando»: no bloquea nada (4-dic-2026). */

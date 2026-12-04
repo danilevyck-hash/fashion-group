@@ -15,7 +15,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole, type SessionPayload } from "@/lib/requireRole";
 import { supabaseServer } from "@/lib/supabase-server";
 import { montoDelPedido } from "@/lib/ui/pedidos-conteos-2026-11";
-import { leerTodoPaginado } from "@/lib/supabase-paginado";
+import { leerPaginadoEnTandas, leerTodoPaginado } from "@/lib/supabase-paginado";
+import { DESPACHOS_RAPIDO_2026_12 } from "@/lib/ui/despachos-rapido-2026-12";
 import {
   PEDIDOS_BODEGA_2026_10,
   PEDIDOS_BODEGA_ROLES,
@@ -130,7 +131,8 @@ async function leerEstadoPrevio(empresa: string, id: number): Promise<EstadoDeBo
   return (sin.data as unknown as EstadoDeBodega | null) ?? null;
 }
 
-/** 🩸 Una sola lectura PAGINADA (`db-max-rows` = 1000 corta en silencio): llave (empresa_key, pedido_switch_id). */
+/** 🩸 Una sola lectura PAGINADA (`db-max-rows` = 1000 corta en silencio): llave (empresa_key, pedido_switch_id).
+ * ANTES_DE_DESPACHOS_RAPIDO: toda la tabla; se borra al retirar el interruptor. */
 const leerEstadoCon = (cols: string) =>
   leerTodoPaginado<EstadoDeBodega>("pedidos_bodega_estado", (pedirCount, from, to) =>
     supabaseServer
@@ -141,7 +143,26 @@ const leerEstadoCon = (cols: string) =>
       .range(from, to),
   );
 
-async function leerEstadoDeBodega(): Promise<{ data: EstadoDeBodega[] | null; error: unknown }> {
+/** 🔴 `DESPACHOS_RAPIDO_2026_12`: el estado SOLO de los pedidos vivos (eran las 388 filas de toda la historia). */
+const leerEstadoDe = (cols: string, vivos: PedidosVivos) =>
+  leerPaginadoEnTandas<EstadoDeBodega, number>("pedidos_bodega_estado (pedidos vivos)", vivos.ids, (tanda, pedirCount, from, to) =>
+    supabaseServer
+      .from("pedidos_bodega_estado")
+      .select(cols, pedirCount ? { count: "exact" } : {})
+      .in("empresa_key", vivos.empresas)
+      .in("pedido_switch_id", tanda)
+      .order("empresa_key", { ascending: true })
+      .order("pedido_switch_id", { ascending: true })
+      .range(from, to),
+  );
+
+/** Las empresas que ve quien mira y los ids de sus pedidos vivos (`switch_pedidos`). */
+interface PedidosVivos {
+  empresas: string[];
+  ids: number[];
+}
+
+async function leerEstadoDeBodega(vivos?: PedidosVivos): Promise<{ data: EstadoDeBodega[] | null; error: unknown }> {
   // Falla ABIERTA igual que antes: si faltan columnas nuevas, se baja a las de siempre.
   const intentos = PEDIDOS_FLUJO_SIMPLE_2026_10
     ? [COLUMNAS_FLUJO_SIMPLE, COLUMNAS_BASE]
@@ -151,7 +172,8 @@ async function leerEstadoDeBodega(): Promise<{ data: EstadoDeBodega[] | null; er
   let error: unknown = null;
   for (const cols of intentos) {
     try {
-      return { data: await leerEstadoCon(cols), error: null };
+      // ANTES_DE_DESPACHOS_RAPIDO: sin `vivos`, toda la tabla.
+      return { data: await (vivos ? leerEstadoDe(cols, vivos) : leerEstadoCon(cols)), error: null };
     } catch (e) {
       error = e;
     }
@@ -169,15 +191,38 @@ async function leerEstadoDeBodega(): Promise<{ data: EstadoDeBodega[] | null; er
  * migración no corrió esto devuelve un mapa vacío y la columna dice «—». La
  * lista nunca se cae por una tabla que todavía no existe.
  */
-async function leerCuentaDeBultos(empresas: string[]): Promise<Map<string, number>> {
+async function leerCuentaDeBultos(empresas: string[], vivos?: PedidosVivos): Promise<Map<string, number>> {
   const cuenta = new Map<string, Set<number>>();
   if (!BULTOS_ACTIVO) return new Map();
-  const { data, error } = await supabaseServer
-    .from("pedidos_linea_bulto")
-    .select("empresa_key, pedido_switch_id, bulto")
-    .in("empresa_key", empresas)
-    .limit(50000);
-  if (error || !data) return new Map();
+  let data: Array<{ empresa_key: string; pedido_switch_id: number; bulto: number }>;
+  if (vivos) {
+    // 🩸 Era `.limit(50000)` sin paginar: `db-max-rows` = 1000 lo cortaba EN SILENCIO.
+    try {
+      data = await leerPaginadoEnTandas("pedidos_linea_bulto (pedidos vivos)", vivos.ids, (tanda, pedirCount, desde, hasta) =>
+        supabaseServer
+          .from("pedidos_linea_bulto")
+          .select("empresa_key, pedido_switch_id, codigo_barra_id, bulto", pedirCount ? { count: "exact" } : {})
+          .in("empresa_key", vivos.empresas)
+          .in("pedido_switch_id", tanda)
+          .order("empresa_key")
+          .order("pedido_switch_id")
+          .order("codigo_barra_id")
+          .order("bulto")
+          .range(desde, hasta),
+      );
+    } catch {
+      return new Map();
+    }
+  } else {
+    // ANTES_DE_DESPACHOS_RAPIDO: se borra al retirar el interruptor.
+    const r = await supabaseServer
+      .from("pedidos_linea_bulto")
+      .select("empresa_key, pedido_switch_id, bulto")
+      .in("empresa_key", empresas)
+      .limit(50000);
+    if (r.error || !r.data) return new Map();
+    data = r.data;
+  }
   for (const f of data) {
     const k = `${f.empresa_key}:${f.pedido_switch_id}`;
     (cuenta.get(k) ?? cuenta.set(k, new Set()).get(k)!).add(Number(f.bulto));
@@ -210,42 +255,18 @@ export async function GET(req: NextRequest) {
   // como el de Boston. Admin y los no listados siguen viendo las 6.
   const empresas = PEDIDOS_FLUJO_SIMPLE_2026_10 || PEDIDOS_BULTOS_2026_10 ? empresasQueVe(auth.userName, auth.role) : B2B_EMPRESA_KEYS;
 
-  // ponytail: sin paginar; los Activo medidos el 5-oct son decenas, no miles.
-  // El alias de Comisiones (REINALDO/REYNALDO/REINDALDO → una persona); falla abierto.
-  const [ped, est, alias, bultos, asignacion] = await Promise.all([
-    supabaseServer
-      .from("switch_pedidos")
-      .select("empresa_key, pedido_switch_id, secuencial, fecha, cliente_codigo, cliente_nombre, vendedor_nombre, synced_at, subtotal")
-      .in("empresa_key", [...empresas])
-      .order("fecha")
-      .limit(1000),
-    leerEstadoDeBodega(),
-    leerAliasOVacio(),
-    leerCuentaDeBultos([...empresas]),
-    // 🔴 Cuántos artículos siguen sin bulto (apaga «Verificar», solo con el
-    // flujo de bulto-por-línea) Y cuántas PIEZAS tiene el pedido (Daniel,
-    // 7-oct-2026: «¿puedes poner la cantidad de pieza?»; vale en los DOS
-    // flujos, se haya o no prendido `BULTOS_ACTIVO`). Falla ABIERTA: sin
-    // tabla o sin que alguien haya abierto el detalle, mapa vacío — la
-    // pantalla no apaga nada ni inventa piezas, muestra «—».
-    leerAsignacion([...empresas]),
-  ]);
-  // «Muestras» (24-nov-2026): cuántas referencias esperan muestra. Falla ABIERTA.
-  const abiertas = MUESTRAS_2026_11 ? await contarAbiertasPorPedido([...empresas]) : new Map<string, number>();
+  const l = DESPACHOS_RAPIDO_2026_12 ? await leerTodoRapido([...empresas]) : await leerTodoComoAntes([...empresas]);
+  const { ped, est, alias, bultos, asignacion, abiertas } = l;
   if (ped.error) return NextResponse.json({ error: "No se pudieron leer los pedidos" }, { status: 500 });
   if (est.error) return NextResponse.json({ error: "No se pudo leer el estado de bodega" }, { status: 500 });
 
   const marca = new Map((est.data ?? []).map((e) => [`${e.empresa_key}:${e.pedido_switch_id}`, e]));
-  const facturados = BULTOS_EN_EL_PEDIDO && PEDIDOS_FLUJO_SIMPLE_2026_10
-    ? await leerFacturados(
-        (ped.data ?? []).filter((p) => marca.get(`${p.empresa_key}:${p.pedido_switch_id}`)?.estado === "recibido"),
-      )
-    : new Set<string>();
+  const facturados = l.facturados;
   // 🔴 26-nov-2026: «Actualizado hace…» es la hora de la última LECTURA de
   // Switch (switch_sync_log), no el synced_at de las filas: sin pedidos nuevos
   // la fila no cambia y la línea se quedaba en «hace 8 min» tras Actualizar.
   // Sin log legible, cae a la fila más nueva (como antes).
-  let actualizado: string | null = await ultimaLecturaDePedidos([...empresas]);
+  let actualizado: string | null = l.actualizado;
   const sinLog = actualizado === null;
   const pedidos: PedidoBodega[] = (ped.data ?? []).map((p) => {
     if (sinLog && (!actualizado || p.synced_at > actualizado)) actualizado = p.synced_at;
@@ -304,6 +325,94 @@ export async function GET(req: NextRequest) {
     actualizado,
     ...(PEDIDOS_FLUJO_SIMPLE_2026_10 || PEDIDOS_BULTOS_2026_10 ? { empresas } : {}),
   });
+}
+
+interface FilaPedido {
+  empresa_key: string;
+  pedido_switch_id: number;
+  secuencial: string;
+  fecha: string;
+  cliente_codigo: string;
+  cliente_nombre: string;
+  vendedor_nombre: string | null;
+  synced_at: string;
+  subtotal: number | null;
+}
+const COLUMNAS_PEDIDO = "empresa_key, pedido_switch_id, secuencial, fecha, cliente_codigo, cliente_nombre, vendedor_nombre, synced_at, subtotal";
+
+/** Los recibidos se miran contra las facturas (para ofrecer o no cambiar sus bultos). */
+function facturadosDe(ped: readonly FilaPedido[], est: readonly EstadoDeBodega[]): Promise<Set<string>> {
+  if (!(BULTOS_EN_EL_PEDIDO && PEDIDOS_FLUJO_SIMPLE_2026_10)) return Promise.resolve(new Set<string>());
+  const marca = new Map(est.map((e) => [`${e.empresa_key}:${e.pedido_switch_id}`, e]));
+  return leerFacturados(ped.filter((p) => marca.get(`${p.empresa_key}:${p.pedido_switch_id}`)?.estado === "recibido"));
+}
+
+/**
+ * 🔴 `DESPACHOS_RAPIDO_2026_12` (4-dic-2026): primero los pedidos VIVOS
+ * (`switch_pedidos`, solo los Activo de Switch), y con sus ids todo lo demás,
+ * EN PARALELO: estado de bodega, líneas, bultos y muestras de esos pedidos y
+ * nada más. Lo que no depende de los ids (alias, hora de lectura) corre a la
+ * vez que los pedidos. Las facturas de los recibidos esperan solo al estado.
+ */
+async function leerTodoRapido(empresas: string[]) {
+  const pedP = leerTodoPaginado<FilaPedido>("switch_pedidos (despachos)", (pedirCount, desde, hasta) =>
+    supabaseServer
+      .from("switch_pedidos")
+      .select(COLUMNAS_PEDIDO, pedirCount ? { count: "exact" } : {})
+      .in("empresa_key", empresas)
+      .order("fecha")
+      .order("empresa_key")
+      .order("pedido_switch_id")
+      .range(desde, hasta),
+  ).then((data) => ({ data, error: null as unknown }), (error: unknown) => ({ data: null as FilaPedido[] | null, error }));
+  const porIds = pedP.then(async (ped) => {
+    const vivos: PedidosVivos = { empresas, ids: [...new Set((ped.data ?? []).map((p) => p.pedido_switch_id))] };
+    const estP = leerEstadoDeBodega(vivos);
+    const [est, bultos, asignacion, abiertas, facturados] = await Promise.all([
+      estP,
+      leerCuentaDeBultos(empresas, vivos),
+      leerAsignacion(empresas, vivos.ids),
+      MUESTRAS_2026_11 ? contarAbiertasPorPedido(empresas, vivos.ids) : new Map<string, number>(),
+      estP.then((est) => facturadosDe(ped.data ?? [], est.data ?? [])),
+    ]);
+    return { est, bultos, asignacion, abiertas, facturados };
+  });
+  const [ped, alias, actualizado, resto] = await Promise.all([pedP, leerAliasOVacio(), ultimaLecturaDePedidos(empresas), porIds]);
+  return { ped, alias, actualizado, ...resto };
+}
+
+/** ANTES_DE_DESPACHOS_RAPIDO: lo de antes, tal cual; se borra al retirar el interruptor. */
+async function leerTodoComoAntes(empresas: string[]) {
+  // ponytail: sin paginar; los Activo medidos el 5-oct son decenas, no miles.
+  // El alias de Comisiones (REINALDO/REYNALDO/REINDALDO → una persona); falla abierto.
+  const [ped, est, alias, bultos, asignacion] = await Promise.all([
+    supabaseServer
+      .from("switch_pedidos")
+      .select("empresa_key, pedido_switch_id, secuencial, fecha, cliente_codigo, cliente_nombre, vendedor_nombre, synced_at, subtotal")
+      .in("empresa_key", [...empresas])
+      .order("fecha")
+      .limit(1000),
+    leerEstadoDeBodega(),
+    leerAliasOVacio(),
+    leerCuentaDeBultos([...empresas]),
+    // 🔴 Cuántos artículos siguen sin bulto (apaga «Verificar», solo con el
+    // flujo de bulto-por-línea) Y cuántas PIEZAS tiene el pedido (Daniel,
+    // 7-oct-2026: «¿puedes poner la cantidad de pieza?»; vale en los DOS
+    // flujos, se haya o no prendido `BULTOS_ACTIVO`). Falla ABIERTA: sin
+    // tabla o sin que alguien haya abierto el detalle, mapa vacío — la
+    // pantalla no apaga nada ni inventa piezas, muestra «—».
+    leerAsignacion([...empresas]),
+  ]);
+  // «Muestras» (24-nov-2026): cuántas referencias esperan muestra. Falla ABIERTA.
+  const abiertas = MUESTRAS_2026_11 ? await contarAbiertasPorPedido([...empresas]) : new Map<string, number>();
+  const marca = new Map((est.data ?? []).map((e) => [`${e.empresa_key}:${e.pedido_switch_id}`, e]));
+  const facturados = BULTOS_EN_EL_PEDIDO && PEDIDOS_FLUJO_SIMPLE_2026_10 && !ped.error
+    ? await leerFacturados(
+        (ped.data ?? []).filter((p) => marca.get(`${p.empresa_key}:${p.pedido_switch_id}`)?.estado === "recibido"),
+      )
+    : new Set<string>();
+  const actualizado = await ultimaLecturaDePedidos([...empresas]);
+  return { ped: ped as { data: FilaPedido[] | null; error: unknown }, est, alias, bultos, asignacion, abiertas, facturados, actualizado };
 }
 
 /**

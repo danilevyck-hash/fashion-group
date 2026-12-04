@@ -90,6 +90,14 @@ interface SyncNowButtonProps {
   rotulo?: (corriendo: boolean, progreso: string) => ReactNode;
   /** Lo que se ve en lugar del botón para quien no puede actualizar. */
   sinPermiso?: ReactNode;
+  /**
+   * Con `paralelo` (4-dic-2026, `DESPACHOS_RAPIDO_2026_12`): se llama apenas
+   * termina BIEN cada empresa, sin esperar a las demás, para que la pantalla
+   * vuelva a leer y pinte lo que ya llegó. Al final se llama `onSuccess` igual.
+   */
+  alTerminarCada?: () => void | Promise<void>;
+  /** Con `paralelo`: las que faltan (sus `label`), cada vez que una termina; `null` al acabar. */
+  onFaltan?: (faltan: string[] | null) => void;
 }
 
 const ROLES_DEFAULT = ["admin", "secretaria"];
@@ -133,6 +141,8 @@ export default function SyncNowButton({
   disabledReason,
   subtext,
   onSuccess,
+  alTerminarCada,
+  onFaltan,
   className,
   variante = "boton",
   rotulo,
@@ -247,20 +257,21 @@ export default function SyncNowButton({
     let cantidad = 0;
     const fallidas: string[] = [];
     let hechos = 0;
-    // Un paso = una opción. Cuenta en las variables de arriba; nunca lanza.
-    const paso = async (i: number) => {
+    // Un paso = una opción. Cuenta en las variables de arriba; nunca lanza. true = salió bien.
+    const paso = async (i: number): Promise<boolean> => {
       const o = opciones[i];
       try {
         const r = await syncConEnganche(o);
         if (r.tipo === "ok") {
           if (o.empresa) actualizadas++;
           cantidad += r.cantidad ?? 0;
-          return;
+          return true;
         }
       } catch {
         /* cae abajo como error */
       }
       fallidas.push(o.label ?? o.empresa ?? o.modulo);
+      return false;
     };
     try {
       if (paralelo) {
@@ -268,10 +279,16 @@ export default function SyncNowButton({
         // sesión única no se cruza entre ellas (velocidad-2026-11). El
         // progreso cuenta las que ya terminaron.
         setProgreso({ actual: 0, total: opciones.length });
-        await Promise.all(opciones.map(async (_o, i) => {
-          await paso(i);
+        const faltan = opciones.map((o) => o.label ?? o.empresa ?? o.modulo);
+        onFaltan?.([...faltan]);
+        await Promise.all(opciones.map(async (o, i) => {
+          const bien = await paso(i);
           hechos++;
           setProgreso({ actual: hechos, total: opciones.length });
+          faltan.splice(faltan.indexOf(o.label ?? o.empresa ?? o.modulo), 1);
+          onFaltan?.([...faltan]);
+          // Lo que ya llegó se ve sin esperar a las demás (no bloquea el paso).
+          if (alTerminarCada && bien) void Promise.resolve(alTerminarCada()).catch(() => {});
         }));
       } else {
         for (let i = 0; i < opciones.length; i++) {
@@ -283,6 +300,7 @@ export default function SyncNowButton({
       await refrescarVista();
     } finally {
       setProgreso(null);
+      onFaltan?.(null);
       setRunning(false);
     }
   };

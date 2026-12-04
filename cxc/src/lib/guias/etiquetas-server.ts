@@ -31,6 +31,7 @@ import { pedidosParaEtiquetar } from "@/lib/guias/pedido-de-factura";
 import { estaEnGuia, indiceEnGuia, primerDiaDeFacturados } from "@/lib/guias/facturados-sin-guia";
 import { leerRenglonesVivos } from "@/lib/guias/facturados-sin-guia-server";
 import { hoyPanama } from "@/lib/fecha-panama";
+import { DESPACHOS_RAPIDO_2026_12 } from "@/lib/ui/despachos-rapido-2026-12";
 import { ETIQUETAS_PENDIENTES_LIMPIAS_2026_11 } from "@/lib/ui/etiquetas-pendientes-2026-11";
 import { ETIQUETAS_2026_10 } from "@/lib/guias/guias-2026-10";
 import {
@@ -199,14 +200,18 @@ export function etiquetasParaOfrecer(
 
 /** Las pendientes que se ofrecen al armar una guía. Falla ABIERTA si no se pueden leer las guías. */
 export async function leerEtiquetasParaGuia(hoy: string = hoyPanama()): Promise<EtiquetaFila[]> {
+  // 🔴 `DESPACHOS_RAPIDO_2026_12`: las guías vivas se leen A LA VEZ que las etiquetas (eran una tras otra).
+  const vivas = () =>
+    leerRenglonesVivos()
+      .then(indiceEnGuia)
+      .catch((e: unknown) => {
+        console.error("[guias/etiquetas] guías vivas:", e instanceof Error ? e.message : String(e));
+        return new Set<string>();
+      });
+  const enGuiaP = ETIQUETAS_PENDIENTES_LIMPIAS_2026_11 && DESPACHOS_RAPIDO_2026_12 ? vivas() : null;
   const pendientes = (await leerEtiquetas()).filter((e) => e.guia_numero === null);
   if (!ETIQUETAS_PENDIENTES_LIMPIAS_2026_11) return pendientes;
-  const enGuia = await leerRenglonesVivos()
-    .then(indiceEnGuia)
-    .catch((e: unknown) => {
-      console.error("[guias/etiquetas] guías vivas:", e instanceof Error ? e.message : String(e));
-      return new Set<string>();
-    });
+  const enGuia = await (enGuiaP ?? vivas());
   return etiquetasParaOfrecer(pendientes, enGuia, primerDiaDeFacturados(hoy));
 }
 

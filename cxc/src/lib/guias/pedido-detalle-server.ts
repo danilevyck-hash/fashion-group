@@ -23,9 +23,10 @@
 
 import { supabaseServer } from "@/lib/supabase-server";
 import { hoyPanama } from "@/lib/fecha-panama";
-import { leerTodoPaginado, type RespuestaPaginada } from "@/lib/supabase-paginado";
+import { leerPaginadoEnTandas, leerTodoPaginado, type RespuestaPaginada } from "@/lib/supabase-paginado";
 import { esTablaAusente } from "@/lib/contable/tabla-ausente";
-import { createSwitchClient } from "@/lib/switch-api/client";
+import { SwitchApiError, createSwitchClient } from "@/lib/switch-api/client";
+import { DESPACHOS_RAPIDO_2026_12, TANDA_LINEAS_SWITCH } from "@/lib/ui/despachos-rapido-2026-12";
 import { anularEnvio, crearEnvio } from "./etiquetas-server";
 import { validarEnvioNuevo } from "./etiquetas-por-envio";
 import { TEXTO_TRASLADO } from "./atajos-facturas";
@@ -242,15 +243,65 @@ export async function bajarLineasQueFaltan(empresaKey: string, pedidoIds: readon
     const previo = bajado.get(id);
     if (!previo || f.synced_at > previo) bajado.set(id, f.synced_at);
   }
-  let n = 0;
-  for (const id of pedidoIds) {
+  const faltan = pedidoIds.filter((id) => {
     const b = bajado.get(id);
-    if (b && ahora - Date.parse(b) <= HORAS_DETALLE_FRESCO * 3_600_000) continue;
+    return !(b && ahora - Date.parse(b) <= HORAS_DETALLE_FRESCO * 3_600_000);
+  });
+  if (DESPACHOS_RAPIDO_2026_12) return bajarEnTandas(faltan, (id) => bajarLineas(empresaKey, id));
+  // ANTES_DE_DESPACHOS_RAPIDO: de uno en uno.
+  let n = 0;
+  for (const id of faltan) {
     try {
       await bajarLineas(empresaKey, id);
       n++;
     } catch {
       /* falla abierta: la fila sigue diciendo «—» */
+    }
+  }
+  return n;
+}
+
+/** ¿Switch rechazó por la sesión (401/403, token 0005/0006) o por exceso de pedidos (429)? */
+export function esRechazoDeSwitch(e: unknown): boolean {
+  if (!(e instanceof SwitchApiError)) return false;
+  return e.httpCode === 401 || e.httpCode === 403 || e.httpCode === 429 || e.code === "0005" || e.code === "0006";
+}
+
+/**
+ * 🔴 `DESPACHOS_RAPIDO_2026_12`: baja de a `tamano` pedidos A LA VEZ (la sesión
+ * de Switch es la MISMA: el token se comparte y el login no se duplica). Si
+ * Switch rechaza alguno (401 o 429), esos se reintentan de uno en uno tras una
+ * pausa y lo que falta sigue de a UNO, como antes. Lo demás falla abierto: un
+ * pedido que no se pudo bajar no frena a los otros. «Pausar Switch» y Boston de
+ * noche frenan en la puerta de red (`rawCall`), igual que antes.
+ */
+export async function bajarEnTandas(
+  ids: readonly number[],
+  bajar: (id: number) => Promise<unknown>,
+  tamano: number = TANDA_LINEAS_SWITCH,
+  pausaMs = 1_000,
+): Promise<number> {
+  let n = 0;
+  let deA = Math.max(1, tamano);
+  for (let i = 0; i < ids.length; ) {
+    const grupo = ids.slice(i, i + deA);
+    i += grupo.length;
+    const r = await Promise.allSettled(grupo.map((id) => bajar(id)));
+    const rechazados: number[] = [];
+    r.forEach((x, j) => {
+      if (x.status === "fulfilled") n++;
+      else if (deA > 1 && esRechazoDeSwitch(x.reason)) rechazados.push(grupo[j]);
+    });
+    if (rechazados.length === 0) continue;
+    deA = 1; // Switch se quejó: de aquí en adelante, en serie.
+    if (pausaMs > 0) await new Promise((ok) => setTimeout(ok, pausaMs));
+    for (const id of rechazados) {
+      try {
+        await bajar(id);
+        n++;
+      } catch {
+        /* falla abierta: la fila sigue diciendo «—» */
+      }
     }
   }
   return n;
@@ -410,15 +461,19 @@ export interface AsignacionDelPedido {
  * 🔴 FALLA ABIERTA: sin tabla devuelve un mapa vacío y la pantalla no apaga
  * nada (`sin_bulto` viaja en `null`) ni inventa piezas.
  */
-export async function leerAsignacion(empresas: readonly string[]): Promise<Map<string, AsignacionDelPedido>> {
-  const clave = (f: { empresa_key: string; pedido_switch_id: number | string }) => `${f.empresa_key}:${f.pedido_switch_id}`;
+export async function leerAsignacion(
+  empresas: readonly string[],
+  /** 🔴 `DESPACHOS_RAPIDO_2026_12`: solo los pedidos vivos (eran las 12.189 líneas de toda la historia). */
+  pedidoIds?: readonly number[],
+): Promise<Map<string, AsignacionDelPedido>> {
+  if (pedidoIds) return armarAsignacion(...(await leerAsignacionDe(empresas, pedidoIds)));
+  // ANTES_DE_DESPACHOS_RAPIDO: toda la historia; se borra al retirar el interruptor.
   // 🩸 14-nov-2026 (revisión 110 · 61): era UNA lectura con `.limit(50000)`, y
   // `db-max-rows` = 1000 la cortaba EN SILENCIO — 1.000 de 8.113 líneas, y un
   // pedido de 665 unidades decía «12 unidades». Ahora se pagina con orden
   // estable por la llave primaria. Falla ABIERTA igual que antes.
-  type Fila = { empresa_key: string; pedido_switch_id: number; cantidad?: unknown; codigo_barra_id?: unknown };
   const paginar = (tabla: string, cols: string, orden: string[]) =>
-    leerTodoPaginado<Fila>(tabla, (pedirCount, desde, hasta) => {
+    leerTodoPaginado<FilaAsignacion>(tabla, (pedirCount, desde, hasta) => {
       let q = supabaseServer
         .from(tabla)
         .select(cols, pedirCount ? { count: "exact" } : undefined)
@@ -430,6 +485,33 @@ export async function leerAsignacion(empresas: readonly string[]): Promise<Map<s
     paginar("pedidos_lineas", "empresa_key, pedido_switch_id, codigo_barra_id, cantidad", ["empresa_key", "pedido_switch_id", "codigo_barra_id"]),
     paginar("pedidos_linea_bulto", "empresa_key, pedido_switch_id, codigo_barra_id, bulto", ["empresa_key", "pedido_switch_id", "codigo_barra_id", "bulto"]),
   ]);
+  return armarAsignacion(lin, bul);
+}
+
+type FilaAsignacion = { empresa_key: string; pedido_switch_id: number; cantidad?: unknown; codigo_barra_id?: unknown };
+type Leido = { data: FilaAsignacion[] | null; error: unknown };
+
+/** Las MISMAS dos lecturas, acotadas a los pedidos vivos (en tandas y paginadas). */
+async function leerAsignacionDe(empresas: readonly string[], ids: readonly number[]): Promise<[Leido, Leido]> {
+  if (ids.length === 0 || empresas.length === 0) return [{ data: [], error: null }, { data: [], error: null }];
+  const leer = (tabla: string, cols: string, orden: string[]) =>
+    leerPaginadoEnTandas<FilaAsignacion, number>(`${tabla} (pedidos vivos)`, ids, (tanda, pedirCount, desde, hasta) => {
+      let q = supabaseServer
+        .from(tabla)
+        .select(cols, pedirCount ? { count: "exact" } : undefined)
+        .in("empresa_key", [...empresas])
+        .in("pedido_switch_id", tanda);
+      for (const c of orden) q = q.order(c);
+      return q.range(desde, hasta) as unknown as PromiseLike<RespuestaPaginada>;
+    }).then((data) => ({ data, error: null }), (e: unknown) => ({ data: null, error: e }));
+  return Promise.all([
+    leer("pedidos_lineas", "empresa_key, pedido_switch_id, codigo_barra_id, cantidad", ["empresa_key", "pedido_switch_id", "codigo_barra_id"]),
+    leer("pedidos_linea_bulto", "empresa_key, pedido_switch_id, codigo_barra_id, bulto", ["empresa_key", "pedido_switch_id", "codigo_barra_id", "bulto"]),
+  ]);
+}
+
+function armarAsignacion(lin: Leido, bul: Leido): Map<string, AsignacionDelPedido> {
+  const clave = (f: { empresa_key: string; pedido_switch_id: number | string }) => `${f.empresa_key}:${f.pedido_switch_id}`;
   const salida = new Map<string, AsignacionDelPedido>();
   if (lin.error || !lin.data) return salida;
   for (const f of lin.data) {

@@ -2,6 +2,7 @@
 // son de `muestras.ts`; aquí solo el I/O. Escribe SOLO `pedidos_muestras` y las
 // columnas de espera de `pedidos_bodega_estado` (la espera automática).
 import { supabaseServer } from "@/lib/supabase-server";
+import { leerPaginadoEnTandas } from "@/lib/supabase-paginado";
 import { columnasEsperaMuestra } from "./pedidos-flujo-simple";
 import {
   ESTADOS_POR_MANDAR,
@@ -75,9 +76,37 @@ export async function leerPorMandar(
 }
 
 /** Cuántas muestras pendientes tiene cada pedido de la lista (para «En espera de muestra · N referencias»). */
-export async function contarAbiertasPorPedido(empresas: readonly string[]): Promise<Map<string, number>> {
+export async function contarAbiertasPorPedido(
+  empresas: readonly string[],
+  /** 🔴 `DESPACHOS_RAPIDO_2026_12`: solo los pedidos vivos, paginado (sin el `.limit(1000)` que corta en silencio). */
+  pedidoIds?: readonly number[],
+): Promise<Map<string, number>> {
   const cuenta = new Map<string, number>();
   if (empresas.length === 0) return cuenta;
+  if (pedidoIds) {
+    let filas: Array<{ empresa_key: string; pedido_switch_id: number }>;
+    try {
+      filas = await leerPaginadoEnTandas("pedidos_muestras (pedidos vivos)", pedidoIds, (tanda, pedirCount, desde, hasta) =>
+        supabaseServer
+          .from("pedidos_muestras")
+          .select("id, empresa_key, pedido_switch_id", pedirCount ? { count: "exact" } : {})
+          .in("empresa_key", [...empresas])
+          .in("pedido_switch_id", tanda)
+          .in("estado", [...ESTADOS_POR_MANDAR])
+          .eq("deleted", false)
+          .order("id", { ascending: true })
+          .range(desde, hasta),
+      );
+    } catch {
+      return cuenta; // falla ABIERTA, igual que abajo
+    }
+    for (const m of filas) {
+      const k = `${m.empresa_key}:${m.pedido_switch_id}`;
+      cuenta.set(k, (cuenta.get(k) ?? 0) + 1);
+    }
+    return cuenta;
+  }
+  // ANTES_DE_DESPACHOS_RAPIDO: se borra al retirar el interruptor.
   const { data, error } = await supabaseServer
     .from("pedidos_muestras")
     .select("empresa_key, pedido_switch_id")

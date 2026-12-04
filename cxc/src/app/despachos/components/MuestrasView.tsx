@@ -9,7 +9,7 @@
 // envía en una guía de varios pedidos»). Bodega (Angel) mira en solo lectura y
 // reclama «No llegó».
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useToast } from "@/components/ToastSystem";
 import { Aviso } from "@/components/ui/Aviso";
 import VentanaCentrada from "@/components/ui/VentanaCentrada";
@@ -22,7 +22,6 @@ import { hoyPanama } from "@/lib/fecha-panama";
 import { haceDias, haceDiasCorto, vendedorEnPantalla } from "@/lib/guias/pedidos-bodega";
 import {
   MAX_GUIA,
-  MUESTRAS_2026_11,
   MUESTRAS_COMO_PEDIDOS_2026_11,
   MUESTRAS_DEL_VENDEDOR_2026_11,
   esPorMandar,
@@ -35,30 +34,8 @@ import {
 
 type Pedido = PedidoDeMuestras;
 
-/** Lo que el vendedor tiene por mandar; `null` = esta persona no manda muestras. */
-export function useMuestrasPorMandar(activo: boolean) {
-  const [pedidos, setPedidos] = useState<Pedido[] | null>(null);
-  const [error, setError] = useState(false);
-  /** Lo dice el SERVIDOR: quien solo mira (Angel) no envía. */
-  const [soloLectura, setSoloLectura] = useState(false);
-  const recargar = useCallback(async () => {
-    if (!MUESTRAS_2026_11 || !activo) return;
-    try {
-      const r = await fetch("/api/guias/muestras", { cache: "no-store" });
-      if (r.status === 403 || r.status === 404) return setPedidos(null);
-      if (!r.ok) throw new Error(String(r.status));
-      const d = (await r.json()) as { pedidos: Pedido[]; soloLectura?: boolean };
-      setPedidos(d.pedidos ?? []);
-      setSoloLectura(d.soloLectura === true);
-      setError(false);
-    } catch {
-      setError(true);
-    }
-  }, [activo]);
-  useEffect(() => { void recargar(); }, [recargar]);
-  const total = (pedidos ?? []).reduce((s, p) => s + p.muestras.filter((m) => esPorMandar(m.estado)).length, 0);
-  return { pedidos, setPedidos, error, recargar, total, soloLectura, visible: pedidos !== null };
-}
+export { useMuestrasPorMandar } from "./useMuestrasPorMandar";
+import type { useMuestrasPorMandar } from "./useMuestrasPorMandar";
 
 const enviarN = (n: number) => (n === 1 ? "Enviar 1 muestra" : `Enviar ${n} muestras`);
 

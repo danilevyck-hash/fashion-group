@@ -10,7 +10,8 @@
 import { NBSP, TEXTOS_SIN_PARTIR } from "@/lib/ui/revision-110-ajustes";
 import { ROTULO_TODAS } from "@/lib/ventas/rotulo-empresas";
 import { useReleerAlVolver } from "@/lib/hooks/useReleerAlVolver";
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { DESPACHOS_RAPIDO_2026_12 } from "@/lib/ui/despachos-rapido-2026-12";
 import { Check, Pencil, Printer, Undo2 } from "lucide-react";
 import { ConfirmModal } from "@/components/ui";
 import { SwipeableRow, type SwipeAction } from "@/components/ui";
@@ -228,19 +229,23 @@ export default function PedidosView({
    */
   const [porConfirmar, setPorConfirmar] = useState<{ pedido: PedidoBodega; destino: EstadoBultos } | null>(null);
 
+  const lecturaPedidos = useRef(0);
+  const lecturaFacturados = useRef(0);
   async function cargarFacturados() {
+    const mia = ++lecturaFacturados.current;
     if (!PIPELINE) return;
     try {
       const r = await fetch("/api/guias/pedidos/facturados", { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
       const d = (await r.json()) as { facturados: Facturado[]; anteriores?: Facturado[]; quitadas?: FacturadoQuitado[]; puedeQuitar?: boolean };
+      if (mia !== lecturaFacturados.current) return;
       setFacturados(d.facturados);
       setAnteriores(FACTURADOS_ANTERIORES_2026_11 ? d.anteriores ?? [] : []);
       setQuitadas(d.quitadas ?? []);
       setPuedeQuitar(!!d.puedeQuitar);
       setErrorFacturados(false);
     } catch {
-      setErrorFacturados(true);
+      if (mia === lecturaFacturados.current) setErrorFacturados(true);
     }
   }
 
@@ -248,10 +253,13 @@ export default function PedidosView({
     if (!sinPlegar) setPlegarQuitadas((n) => n + 1);
     // Sin esperar: la lista de pedidos no depende de las facturas.
     void cargarFacturados();
+    // 🔴 Varias lecturas pueden cruzarse (una por empresa al «Actualizar»): solo pinta la última pedida.
+    const mia = ++lecturaPedidos.current;
     try {
       const r = await fetch("/api/guias/pedidos", { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
       const d = (await r.json()) as { pedidos: PedidoBodega[]; actualizado: string | null; empresas?: string[] };
+      if (mia !== lecturaPedidos.current) return;
       setPedidos(d.pedidos);
       setActualizado(d.actualizado);
       if (d.empresas?.length) setSusEmpresas(d.empresas);
@@ -259,7 +267,7 @@ export default function PedidosView({
     } catch {
       // El refresco de fondo (n.º 65) falla en silencio: la lista se queda y
       // el siguiente lo vuelve a intentar.
-      if (fondo) return;
+      if (fondo || mia !== lecturaPedidos.current) return;
       // Con la lista ya en pantalla (refresco al cambiar de pestaña), se deja
       // lo que hay y se avisa; solo la primera carga cae al aviso rojo.
       if (pedidos === null) setError(true);
@@ -746,6 +754,8 @@ export default function PedidosView({
       resumenExito={(n) => `${n === 1 ? "1 pedido" : `${n} pedidos`} al día`}
       roles={[...PEDIDOS_BODEGA_ROLES]}
       onSuccess={() => cargar()}
+      // 🔴 `DESPACHOS_RAPIDO_2026_12`: cada empresa que termina se pinta sin esperar a las otras.
+      alTerminarCada={DESPACHOS_RAPIDO_2026_12 && PEDIDOS_ACTUALIZAR_EN_PARALELO ? () => cargar(true, true) : undefined}
     />
   );
   const vacioDelCentro = `Sin pedidos ${CHIPS.find((c) => c.value === filtro)?.label.toLowerCase() ?? ""}`.trim();

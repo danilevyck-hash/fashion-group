@@ -29,7 +29,8 @@ function cadena(tabla: string) {
   obj.then = (ok: (v: unknown) => unknown) =>
     Promise.resolve(
       tabla === "switch_pedidos"
-        ? { data: PEDIDOS.filter((p) => !empresas || empresas.includes(p.empresa_key)), error: null }
+        // `count`: desde `DESPACHOS_RAPIDO_2026_12` los pedidos se leen paginados contra su COUNT, como en la base real.
+        ? (() => { const data = PEDIDOS.filter((p) => !empresas || empresas.includes(p.empresa_key)); return { data, error: null, count: data.length }; })()
         : { data: [], error: null, count: 0 },
     ).then(ok);
   return obj;
