@@ -1037,7 +1037,10 @@ export function filaDeExistencia(r: Record<string, unknown>): FilaExistencia | n
 }
 
 /** El reporte entero, sucursal principal. Lanza si lo leído no cuadra con `recordsTotal`. */
-export async function fetchExistenciaInventario(session: WebSession): Promise<FilaExistencia[]> {
+export async function fetchExistenciaInventario(
+  session: WebSession,
+  opts: { marcas?: readonly (number | string)[] } = {},
+): Promise<FilaExistencia[]> {
   const { empresaKey, baseUrl, cookies } = session;
   const { res: pgRes, text: pgHtml } = await webFetch(`${baseUrl}${REPORTE_INVENTARIO}`, cookies, { headers: { Accept: "text/html" } });
   if (pgRes.status !== 200) throw new SwitchWebError(empresaKey, "inventario-page", `${REPORTE_INVENTARIO} devolvió ${pgRes.status}`);
@@ -1051,7 +1054,7 @@ export async function fetchExistenciaInventario(session: WebSession): Promise<Fi
       currentPage: String(Math.floor(start / INVENTARIO_PAGINA) + 1), _token: token,
       // `sucursalId` es un <select multiple>: el servidor exige un ARRAY JSON.
       sucursalId: '["1"]', ordenadoPor: "01", articuloTipo: "",
-      proveedores: "[]", articulos: "[]", marcas: "[]", rubros: "[]", subrubros: "[]",
+      proveedores: "[]", articulos: "[]", marcas: JSON.stringify((opts.marcas ?? []).map(String)), rubros: "[]", subrubros: "[]",
       costos: "true", filtroInventario: "",
     });
     const { res, text } = await webFetch(`${baseUrl}${REPORTE_INVENTARIO}`, cookies, {

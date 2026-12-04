@@ -107,6 +107,9 @@ const PUERTAS_LOGIN_WEB = [
   "llenarPedidosGuardados",
   // Estado de cuenta de los lunes (27-nov-2026): el papel de «Imprimir» del panel.
   "imprimirEstadosDeCuenta",
+  // Catálogo vivo (4-dic-2026): Calvin y Reebok leen la disponibilidad del
+  // reporte de inventario del panel al abrir el catálogo.
+  "refrescarDisponibilidad",
 ];
 
 /**
@@ -248,6 +251,11 @@ describe("C. quién importa web-client", () => {
       // es responsable de hacerlo en la madrugada de Panamá y de mirar el
       // calendario, porque no hay ningún cron que se lo haga cumplir.
       path.join("app", "api", "diag", "egresos-varios", "route.ts"),
+      // 🔴 NO es un cron (4-dic-2026): al ABRIR el catálogo de Calvin o Reebok,
+      // `/refrescar` lee la disponibilidad del reporte de inventario del panel
+      // (2.000 filas por página; el API da 50). Mismo caso que Etiquetas: en el
+      // día, con el freno de 2 min por marca. Si el panel falla, el API de antes.
+      path.join("lib", "catalogo", "catalogo-vivo-io.ts"),
       // ESTADO DE CUENTA DE LOS LUNES (27-nov-2026): el papel de «Imprimir» del
       // panel de Switch, a PDF. Lo llama el cron `estado-cuenta-semanal`, lunes
       // 10:50 y 11:20 UTC (madrugada de Panamá), y su `?prueba=<código>` a mano.
